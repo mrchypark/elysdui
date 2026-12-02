@@ -672,4 +672,54 @@
       }
     });
   }
+  if (!window.__elyDrawerToastInit) {
+    window.__elyDrawerToastInit = true;
+    const setDrawerOpen = (drawer, open) => {
+      if (!drawer) return;
+      drawer.hidden = !open;
+      drawer.toggleAttribute('data-open', open);
+      if (drawer.id) {
+        document.querySelectorAll(`[data-ui-drawer-toggle="${CSS.escape(drawer.id)}"], [data-ui-drawer-open="${CSS.escape(drawer.id)}"]`).forEach((btn) => {
+          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+      }
+    };
+    document.addEventListener('click', (event) => {
+      const opener = event.target.closest?.('[data-ui-drawer-open]');
+      if (opener) {
+        setDrawerOpen(document.getElementById(opener.getAttribute('data-ui-drawer-open')), true);
+        return;
+      }
+      const toggler = event.target.closest?.('[data-ui-drawer-toggle]');
+      if (toggler) {
+        const drawer = document.getElementById(toggler.getAttribute('data-ui-drawer-toggle'));
+        if (drawer) setDrawerOpen(drawer, drawer.hidden);
+        return;
+      }
+      const closer = event.target.closest?.('[data-ui-drawer-close]');
+      if (closer) {
+        const id = closer.getAttribute('data-ui-drawer-close');
+        const drawer = id ? document.getElementById(id) : closer.closest('[data-ui-component="drawer"]');
+        setDrawerOpen(drawer, false);
+        return;
+      }
+      const toastClose = event.target.closest?.('[data-ui-toast-close]');
+      if (toastClose) {
+        toastClose.closest('[data-ui-component="toast"]')?.remove();
+      }
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      document.querySelectorAll('[data-ui-component="drawer"]:not([hidden])').forEach((drawer) => setDrawerOpen(drawer, false));
+    });
+    const armToasts = (scope) => {
+      (scope || document).querySelectorAll?.('[data-ui-component="toast"][data-ui-toast-duration]:not([data-ui-toast-armed])').forEach((toast) => {
+        const ms = Number(toast.getAttribute('data-ui-toast-duration'));
+        toast.setAttribute('data-ui-toast-armed', 'true');
+        if (ms > 0) setTimeout(() => toast.remove(), ms);
+      });
+    };
+    armToasts(document);
+    document.addEventListener('htmx:afterSwap', (event) => armToasts(event.target));
+  }
 })();

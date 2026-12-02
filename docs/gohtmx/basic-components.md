@@ -69,7 +69,7 @@ Every template below is registered by `ui.NewTemplates()` and rendered with `{{t
 | `combobox` | `ID`, `Name`, `Label`, `Value`, `Placeholder`, `Options` (`Value`, `Label`, `Note`, `Keywords`, `Disabled`), `Free` (`bool`), `Required`, `Disabled`, `Readonly`, `AriaLabel`, `Attrs` | Searchable ARIA combobox with `<noscript>` `<select>` fallback. `Free: true` allows arbitrary text. |
 | `multi-select` | `ID`, `Name`, `Label`, `Value`, `Options` (`Value`, `Label`, `Selected`, `Disabled`), `Required`, `Disabled`, `Attrs` | Checkbox group submitting multiple values under `Name`. |
 | `selectable-list` | `ID`, `Name`, `Label`, `Value`, `Placeholder`, `Options`, `Size`, `Required`, `Disabled`, `Attrs` | Listbox-style multi-row `<select>` with `Size`. |
-| `dialog` | `ID`, `Label`, `Content` (`template.HTML` or text), `Attrs` | Native `<dialog closedby="any">` with Close button. |
+| `dialog` | `ID`, `Class`, `Label`, `CloseLabel`, `Content` (`template.HTML` or text), `Attrs` | Native `<dialog closedby="any">` with Close button (defaults to `"Close"`). |
 | `tabs` | `ID`, `Label`, `Value` (active item `Value`), `Items` (`[]{Label, Value, Content}`), `Disabled`, `Attrs` | Accessible `tablist` + `tabpanel` switching. |
 
 ---
@@ -89,7 +89,7 @@ Every template below is registered by `ui.NewTemplates()` and rendered with `{{t
 | `breadcrumb` | `Label`, `Items` (`[]{Label, Href}`) | Items without `Href` get `aria-current="page"`. |
 | `timeline` | `Items` (`[]{Time, Label, Content}`) | Ordered timeline list (pass pre-formatted `Time`). |
 | `menu` | `ID`, `Label`, `Disabled`, `Items` (`[]{Label, Href, Value, Disabled, Attrs}`) | Popover `role="menu"` with `menuitem` buttons/links. |
-| `table` | `ID`, `Caption`, `Columns` (`[]{Label}`), `Rows` (`[]{Cells}`), `EmptyLabel` | Simple accessible HTML table. |
+| `table` | `ID`, `Class`, `Caption`, `Columns` (`[]{Label}`), `Rows` (`[]{ID, Class, Attrs, Cells, Subrow}`), `EmptyLabel` | Simple accessible HTML table. `Cells` accept `string`, `template.HTML`, or `TableCell` (`Text`, `Body`, `Colspan`, `Class`, `Attrs`); `Subrow` renders a full-width detail row. |
 | `data-table` | `ID`, `Label`, `Placeholder`, `Caption`, `Columns` (`[]{Label}`), `Rows` (`[]{Cells, Initials, Trend, Quota}`), `EmptyLabel`, `Empty`, `Compact` (`bool`), `Grouped` (`bool`), `Groups` (`[]{Label, Value, Rows}`), `FilterOptions` (`[]{Value, Label}`) | Interactive client-side filter, column visibility, sort, density, and live summary. `Compact: true` enables toolbar with status filter & export action; `Grouped: true` renders collapsible groups. |
 | `chart` | `Label`, `Type` (`"line"` \| `"bar"`), `Points` (`[]{X, Y, Width, Height, Label}`) | Lightweight SVG chart with accessible list. |
 | `calendar` | `ID`, `Name`, `Label`, `Value` (`YYYY-MM-DD`), `Min`, `Max`, `Required`, `Disabled` | Interactive month grid + native date input. |
@@ -97,6 +97,8 @@ Every template below is registered by `ui.NewTemplates()` and rendered with `{{t
 | `app-toolbar` | `ID`, `Class`, `Leading`, `Center`, `Trailing`, `Content` (`template.HTML` or text), `Attrs` | Flex-wrapping toolbar (`min-height: 3.5rem`) safe at intermediate widths (`721px–1280px`). |
 | `app-sidebar` | `ID`, `Class`, `Label`, `Header`, `Content`, `Footer` (`template.HTML` or text), `Attrs` | Scrollable sidebar column with sticky/fixed header and footer slots. |
 | `app-inspector` | `ID`, `Class`, `Label`, `Title`, `Header`, `Content` (`template.HTML` or text), `Attrs` | Right inspector rail with header and built-in `data-ely-shell-toggle="inspector"` close button. |
+| `drawer` | `ID`, `Class`, `Label`, `Title`, `Side` (`"right"` default \| `"left"`), `Open` (`bool`), `CloseLabel`, `Header`, `Body` / `Content` (`template.HTML` or text), `Footer`, `Attrs` | Non-modal slide-over drawer (`data-ui-drawer-open`/`toggle`/`close`). |
+| `toast-stack` | `ID`, `Class`, `Position` (`"bottom-right"` \| `"top-right"` \| `"bottom-left"` \| `"top-left"`), `AriaLabel`, `Items`, `Body` / `Content`, `Attrs` | Fixed live-region container rendering `toast` items (`Title`, `Body`/`Content`, `Variant`/`Tone`, `Urgent`, `Duration`, `Dismissible`, `CloseLabel`). |
 
 ---
 

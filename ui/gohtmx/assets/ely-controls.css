@@ -84,3 +84,20 @@ dialog[data-ui-component]:not([open]) { display: none; }
 @media (pointer: coarse) { [data-slot='button']:not(.button) { min-inline-size: 2.75rem; min-block-size: 2.75rem; } }
 }
 dialog[data-ui-component="dialog"], [data-ui-component] dialog { margin: auto; }
+.ui-drawer{position:fixed;inset-block:0;inset-inline-end:0;z-index:60;display:flex;flex-direction:column;inline-size:min(26rem,100vw);max-inline-size:100vw;background:var(--surface,#fff);color:var(--foreground,inherit);border-inline-start:1px solid var(--border,#e4e4e7);box-shadow:-12px 0 32px rgba(0,0,0,.12);overflow:hidden}
+.ui-drawer[data-side="left"]{inset-inline-end:auto;inset-inline-start:0;border-inline-start:0;border-inline-end:1px solid var(--border,#e4e4e7);box-shadow:12px 0 32px rgba(0,0,0,.12)}
+.ui-drawer[hidden]{display:none}
+.ui-drawer__header{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.875rem 1rem;border-block-end:1px solid var(--border,#e4e4e7)}
+.ui-drawer__title{margin:0;font-size:.9375rem;font-weight:600}
+.ui-drawer__body{flex:1 1 auto;min-block-size:0;overflow:auto;padding:1rem}
+.ui-drawer__footer{padding:.75rem 1rem;border-block-start:1px solid var(--border,#e4e4e7);display:flex;gap:.5rem;justify-content:flex-end}
+.ui-toast-stack{position:fixed;inset-block-end:1rem;inset-inline-end:1rem;z-index:70;display:flex;flex-direction:column;gap:.5rem;inline-size:min(24rem,calc(100vw - 2rem));pointer-events:none}
+.ui-toast-stack[data-position="top-right"]{inset-block-end:auto;inset-block-start:1rem}
+.ui-toast-stack[data-position="bottom-left"]{inset-inline-end:auto;inset-inline-start:1rem}
+.ui-toast-stack[data-position="top-left"]{inset-block-end:auto;inset-block-start:1rem;inset-inline-end:auto;inset-inline-start:1rem}
+.ui-toast{pointer-events:auto;display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;padding:.75rem .875rem;border-radius:.5rem;border:1px solid var(--border,#e4e4e7);background:var(--surface,#fff);color:var(--foreground,inherit);box-shadow:0 8px 24px rgba(0,0,0,.12);font-size:.875rem}
+.ui-toast[data-tone="destructive"],.ui-toast[data-tone="danger"]{border-color:var(--error,#dc2626)}
+.ui-toast__body{flex:1 1 auto;min-inline-size:0;display:grid;gap:.125rem}
+.ui-toast__title{font-weight:600}
+.ui-toast__close{border:0;background:transparent;color:inherit;cursor:pointer;padding:.125rem .25rem;line-height:1;opacity:.7}
+.ui-toast__close:hover{opacity:1}
