@@ -34,7 +34,8 @@ Before picking individual form controls or widgets, lay out the page from outsid
 | --- | --- | --- | --- |
 | **Responsive page margins** | `.shell` (HTML class) | `app.css` | `width: calc(100% - 8rem)` centered; narrows to `calc(100% - 4rem)` at `≤64rem` and `calc(100% - 2.5rem)` at `≤42rem`. |
 | **Top header bar** | `.site-header` + `.site-header__inner` | `app.css` | `4rem` height, bottom border `--color-line`, flex row (`space-between`, `gap: 2rem`). |
-| **App frame (header + sidebar + main + footer)** | `ui.Component{Chapter:"layout", Name:"AppShell"}` or custom `<aside>` + `<main>` | `foundation` family | Renders `<header>`, `<nav>` (`SidebarItems` with icons or `Items`), `<main>`, `<footer>` (`Status`). |
+| **App frame (full-page composable shell)** | `{{template "app-shell" ...}}` + `app-toolbar`, `app-sidebar`, `app-inspector` | `ui-component-assets` | Full-viewport CSS Grid (`Header`, `Sidebar`, `Main`, `Inspector`, `Footer` slots). Collapsing removes the track cleanly; panes become fixed overlays `<= 68rem`. Toggle via `data-ely-shell-toggle="sidebar\|inspector"`. |
+| **App frame (specimen / `ui.Component`)** | `ui.Component{Chapter:"layout", Name:"AppShell"}` | `foundation` family | Renders `<header>`, `<nav>`, `<main>`, `<footer>` (accepts `Header`/`Sidebar`/`Main`/`Footer` slots or `SidebarItems`). |
 | **Multi-column desktop/app columns** | `ui.Component{Chapter:"shell", Name:"ColumnShell"}` | `native` family | Side-by-side columns with optional `Sidebar: true` and per-column widths. |
 | **Resizable split workspace** | `ui.Component{Chapter:"layout", Name:"SplitPane"}` | `foundation` family | Draggable/keyboard-accessible divider (`25%–75%`, supports nested inner split). |
 | **Vertical / horizontal spacing** | `{{template "stack" ...}}` (`.ui-stack`, `.ui-stack--row`) | `ui-component-assets` | `flex-direction: column; gap: 1rem` (add `Horizontal: true` for wrapping row). |

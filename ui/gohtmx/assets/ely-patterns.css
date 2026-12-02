@@ -3,6 +3,46 @@
 .ui-calendar{inline-size:100%;min-inline-size:0}.ui-calendar>*{min-inline-size:0}.ui-calendar-value{display:grid;gap:.5rem}.ui-calendar-days{grid-template-columns:repeat(7,minmax(0,1fr))}.ui-calendar[data-ui-component] .ui-calendar-days [data-slot='button']:not(.native-preview *){inline-size:100%;min-height:2.25rem;padding:.4rem 0;white-space:nowrap}
 .ui-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.ui-code{white-space:pre-wrap;overflow-wrap:anywhere;font-family:'JetBrains Mono',monospace;font-size:.8rem;border:1px solid var(--color-line);border-radius:.5rem;padding:1rem;display:block;max-width:100%;min-width:0}@media(max-width:42rem){.ui-grid{grid-template-columns:1fr}}
 .ui-grid>*{min-inline-size:0;max-inline-size:100%}
+[data-ui-component="app-shell"].ely-app-shell{display:grid;gap:0;align-content:stretch;min-block-size:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"header" "main" "footer";background:var(--color-paper);color:var(--color-ink)}
+.ely-app-shell[data-has-sidebar="true"]:not([data-sidebar-collapsed="true"]){grid-template-columns:var(--ely-shell-sidebar-w,15.5rem) minmax(0,1fr);grid-template-areas:"header header" "sidebar main" "footer footer"}
+.ely-app-shell[data-has-inspector="true"]:not([data-inspector-collapsed="true"]){grid-template-columns:minmax(0,1fr) var(--ely-shell-inspector-w,20rem);grid-template-areas:"header header" "main inspector" "footer footer"}
+.ely-app-shell[data-has-sidebar="true"]:not([data-sidebar-collapsed="true"])[data-has-inspector="true"]:not([data-inspector-collapsed="true"]){grid-template-columns:var(--ely-shell-sidebar-w,15.5rem) minmax(0,1fr) var(--ely-shell-inspector-w,20rem);grid-template-areas:"header header header" "sidebar main inspector" "footer footer footer"}
+.ely-app-shell__header{grid-area:header;min-inline-size:0;border-bottom:1px solid var(--color-line);background:var(--surface)}
+.ely-app-shell__sidebar{position:relative;grid-area:sidebar;min-inline-size:0;min-block-size:0;overflow:auto;border-inline-end:1px solid var(--color-line);background:var(--surface)}
+.ely-app-shell__resizer{position:absolute;inset-block:0;inset-inline-end:0;inline-size:12px;cursor:col-resize;touch-action:none;background:transparent;z-index:3}
+.ely-app-shell__resizer::after{content:'';position:absolute;inset-block:0;inset-inline-end:0;inline-size:2px;background:var(--focus);opacity:0;transition:opacity .12s ease}
+.ely-app-shell__resizer:hover::after,.ely-app-shell__resizer:focus-visible::after,.ely-app-shell__resizer.is-dragging::after{opacity:1}
+.ely-app-shell__resizer:focus-visible{outline:none}
+.ely-app-shell__main{grid-area:main;min-inline-size:0;min-block-size:0;padding:1.25rem}
+.ely-app-shell__inspector{grid-area:inspector;min-inline-size:0;min-block-size:0;overflow:auto;border-inline-start:1px solid var(--color-line);background:var(--surface)}
+.ely-app-shell__footer{grid-area:footer;min-inline-size:0;border-top:1px solid var(--color-line);padding:.75rem 1rem;background:var(--surface)}
+.ely-app-shell[data-sidebar-collapsed="true"] .ely-app-shell__sidebar,.ely-app-shell[data-inspector-collapsed="true"] .ely-app-shell__inspector{display:none}
+[data-ui-component="app-toolbar"].ely-app-toolbar{display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:space-between;gap:.5rem .75rem;min-block-size:3.25rem;padding:.5rem 1rem}
+.ely-app-toolbar__group{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;min-inline-size:0}
+.ely-app-toolbar__group>[data-slot="button"]{align-self:center}
+.ely-app-toolbar button[data-ely-shell-toggle]:not([data-slot="button"]){display:inline-flex;align-items:center;justify-content:center;gap:.35rem;min-block-size:2rem;padding:.25rem .75rem;border:1px solid var(--border);border-radius:var(--ely-control-radius,.375rem);background:transparent;color:var(--color-ink);font-size:.8125rem;font-weight:500;cursor:pointer}
+.ely-app-toolbar button[data-ely-shell-toggle]:not([data-slot="button"]):hover{background:var(--accent-tint)}
+.ely-app-sidebar{display:flex;flex-direction:column;block-size:100%;min-block-size:0}
+.ely-app-sidebar__header{padding:.75rem;border-bottom:1px solid var(--color-line)}
+.ely-app-sidebar__body{flex:1 1 auto;min-block-size:0;overflow:auto;padding:.75rem}
+.ely-app-sidebar__footer{padding:.75rem;border-top:1px solid var(--color-line)}
+.ely-app-inspector{display:flex;flex-direction:column;block-size:100%;min-block-size:0}
+.ely-app-inspector__header{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.75rem 1rem;border-bottom:1px solid var(--color-line)}
+.ely-app-inspector__body{flex:1 1 auto;min-block-size:0;overflow:auto;padding:1rem}
+.ely-app-inspector__close{border:0;background:transparent;color:var(--color-muted);font-size:1.25rem;line-height:1;padding:.25rem .45rem;border-radius:var(--ely-control-radius,.375rem);cursor:pointer}
+.ely-app-inspector__close:hover{background:var(--accent-tint);color:var(--color-ink)}
+@media (max-width:68rem){
+  [data-ui-component="app-shell"].ely-app-shell{--ely-shell-sidebar-w:13.5rem}
+  [data-ui-component="app-shell"].ely-app-shell[data-has-inspector="true"]:not([data-inspector-collapsed="true"]){grid-template-columns:minmax(0,1fr);grid-template-areas:"header" "main" "footer"}
+  [data-ui-component="app-shell"].ely-app-shell[data-has-sidebar="true"]:not([data-sidebar-collapsed="true"])[data-has-inspector="true"]:not([data-inspector-collapsed="true"]){grid-template-columns:var(--ely-shell-sidebar-w,13.5rem) minmax(0,1fr);grid-template-areas:"header header" "sidebar main" "footer footer"}
+  .ely-app-shell__header{position:sticky;top:0;z-index:50}
+  .ely-app-shell__inspector{position:fixed;inset-block:0;inset-inline-end:0;z-index:40;inline-size:min(22rem,88vw);padding-block-start:3.5rem;box-shadow:0 12px 32px rgb(0 0 0/.24)}
+}
+@media (max-width:48rem){
+  [data-ui-component="app-shell"].ely-app-shell,[data-ui-component="app-shell"].ely-app-shell[data-has-sidebar="true"]:not([data-sidebar-collapsed="true"]),[data-ui-component="app-shell"].ely-app-shell[data-has-sidebar="true"]:not([data-sidebar-collapsed="true"])[data-has-inspector="true"]:not([data-inspector-collapsed="true"]){grid-template-columns:minmax(0,1fr);grid-template-areas:"header" "main" "footer"}
+  .ely-app-shell__sidebar{position:fixed;inset-block:0;inset-inline-start:0;z-index:40;inline-size:min(20rem,86vw);padding-block-start:3.5rem;box-shadow:0 12px 32px rgb(0 0 0/.24)}
+  .ely-app-shell__resizer{display:none}
+}
 
 .ui-calendar-header{display:grid;grid-template-columns:1.75rem minmax(0,1fr) 1.75rem;align-items:center;gap:.5rem;text-align:center}
 [data-ui-component="menu"]>[data-ui-menu-trigger]{display:inline-flex;align-items:center;gap:.5rem;min-height:2.25rem;padding:.375rem .75rem;border:1px solid var(--color-line,#cdd2df);border-radius:.5rem;background:var(--surface,#fff);color:var(--color-ink,inherit);font:inherit;cursor:pointer;white-space:nowrap}

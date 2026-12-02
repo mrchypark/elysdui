@@ -41,3 +41,33 @@
   <template data-ui-calendar-day>{{template "button" (dict "Type" "button" "Variant" "ghost")}}</template>
 </section>
 {{end}}
+{{define "app-shell"}}
+<div{{if .ID}} id="{{.ID}}"{{end}} class="ely-app-shell{{if .Class}} {{.Class}}{{end}}" data-ui-component="app-shell"{{if .Sidebar}} data-has-sidebar="true"{{end}}{{if .Inspector}} data-has-inspector="true"{{end}}{{if .SidebarCollapsed}} data-sidebar-collapsed="true"{{end}}{{if .InspectorCollapsed}} data-inspector-collapsed="true"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
+  {{if .Header}}<header class="ely-app-shell__header">{{.Header}}</header>{{end}}
+  {{if .Sidebar}}<aside class="ely-app-shell__sidebar" aria-label="{{or .SidebarLabel "Sidebar"}}">{{.Sidebar}}<div class="ely-app-shell__resizer" data-ely-shell-resizer="sidebar" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" aria-valuemin="180" aria-valuemax="480" aria-valuenow="248" tabindex="0"></div></aside>{{end}}
+  <main{{if .MainID}} id="{{.MainID}}"{{end}} class="ely-app-shell__main">{{.Main}}</main>
+  {{if .Inspector}}<aside class="ely-app-shell__inspector" aria-label="{{or .InspectorLabel "Inspector"}}">{{.Inspector}}</aside>{{end}}
+  {{if .Footer}}<footer class="ely-app-shell__footer">{{.Footer}}</footer>{{end}}
+</div>
+{{end}}
+{{define "app-toolbar"}}
+<div{{if .ID}} id="{{.ID}}"{{end}} class="ely-app-toolbar{{if .Class}} {{.Class}}{{end}}" data-ui-component="app-toolbar"{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
+  {{if .Leading}}<div class="ely-app-toolbar__group ely-app-toolbar__leading">{{.Leading}}</div>{{end}}
+  {{if .Center}}<div class="ely-app-toolbar__group ely-app-toolbar__center">{{.Center}}</div>{{end}}
+  {{if .Trailing}}<div class="ely-app-toolbar__group ely-app-toolbar__trailing">{{.Trailing}}</div>{{end}}
+  {{if .Content}}{{.Content}}{{end}}
+</div>
+{{end}}
+{{define "app-sidebar"}}
+<nav{{if .ID}} id="{{.ID}}"{{end}} class="ely-app-sidebar{{if .Class}} {{.Class}}{{end}}" aria-label="{{or .Label "Navigation"}}"{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
+  {{if .Header}}<div class="ely-app-sidebar__header">{{.Header}}</div>{{end}}
+  <div class="ely-app-sidebar__body">{{.Content}}</div>
+  {{if .Footer}}<div class="ely-app-sidebar__footer">{{.Footer}}</div>{{end}}
+</nav>
+{{end}}
+{{define "app-inspector"}}
+<section{{if .ID}} id="{{.ID}}"{{end}} class="ely-app-inspector{{if .Class}} {{.Class}}{{end}}" aria-label="{{or .Label .Title "Inspector"}}"{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
+  {{if or .Title .Header}}<header class="ely-app-inspector__header">{{if .Header}}{{.Header}}{{else}}<strong>{{.Title}}</strong><button type="button" class="ely-app-inspector__close" data-ely-shell-toggle="inspector" aria-label="Close inspector">×</button>{{end}}</header>{{end}}
+  <div class="ely-app-inspector__body">{{.Content}}</div>
+</section>
+{{end}}

@@ -93,6 +93,10 @@ Every template below is registered by `ui.NewTemplates()` and rendered with `{{t
 | `data-table` | `ID`, `Label`, `Placeholder`, `Caption`, `Columns` (`[]{Label}`), `Rows` (`[]{Cells, Initials, Trend, Quota}`), `EmptyLabel`, `Empty`, `Compact` (`bool`), `Grouped` (`bool`), `Groups` (`[]{Label, Value, Rows}`), `FilterOptions` (`[]{Value, Label}`) | Interactive client-side filter, column visibility, sort, density, and live summary. `Compact: true` enables toolbar with status filter & export action; `Grouped: true` renders collapsible groups. |
 | `chart` | `Label`, `Type` (`"line"` \| `"bar"`), `Points` (`[]{X, Y, Width, Height, Label}`) | Lightweight SVG chart with accessible list. |
 | `calendar` | `ID`, `Name`, `Label`, `Value` (`YYYY-MM-DD`), `Min`, `Max`, `Required`, `Disabled` | Interactive month grid + native date input. |
+| `app-shell` | `ID`, `MainID`, `Class`, `Header`, `Sidebar`, `Main`, `Inspector`, `Footer` (`template.HTML` or text), `SidebarCollapsed` (`bool`), `InspectorCollapsed` (`bool`), `SidebarLabel`, `InspectorLabel`, `Attrs` | Full-viewport composable CSS Grid shell (`data-sidebar-collapsed` / `data-inspector-collapsed` remove collapsed tracks so `main` stays `minmax(0, 1fr)`). On `<= 68rem`, panes become fixed overlay drawers. Toggle with `data-ely-shell-toggle="sidebar\|inspector"`. |
+| `app-toolbar` | `ID`, `Class`, `Leading`, `Center`, `Trailing`, `Content` (`template.HTML` or text), `Attrs` | Flex-wrapping toolbar (`min-height: 3.5rem`) safe at intermediate widths (`721px–1280px`). |
+| `app-sidebar` | `ID`, `Class`, `Label`, `Header`, `Content`, `Footer` (`template.HTML` or text), `Attrs` | Scrollable sidebar column with sticky/fixed header and footer slots. |
+| `app-inspector` | `ID`, `Class`, `Label`, `Title`, `Header`, `Content` (`template.HTML` or text), `Attrs` | Right inspector rail with header and built-in `data-ely-shell-toggle="inspector"` close button. |
 
 ---
 
