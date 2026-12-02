@@ -27,3 +27,26 @@ func TestElyButtonVariantsRetainSharedStyles(t *testing.T) {
 		}
 	}
 }
+
+func TestElyButtonLinkTargetAndRel(t *testing.T) {
+	blankDoc := renderSharedForm(t, "button", "Label", "Docs", "Href", "https://example.com", "Target", "_blank")
+	blankLinks := formNodes(blankDoc, "a")
+	if len(blankLinks) != 1 {
+		t.Fatalf("expected 1 <a>, got %d", len(blankLinks))
+	}
+	requireFormAttr(t, blankLinks[0], "href", "https://example.com")
+	requireFormAttr(t, blankLinks[0], "target", "_blank")
+	requireFormAttr(t, blankLinks[0], "rel", "noopener noreferrer")
+
+	customDoc := renderSharedForm(t, "button", "Label", "Ext", "Href", "https://example.com", "Target", "_blank", "Rel", "noopener")
+	customLinks := formNodes(customDoc, "a")
+	requireFormAttr(t, customLinks[0], "rel", "noopener")
+
+	disabledDoc := renderSharedForm(t, "button", "Label", "Off", "Href", "https://example.com", "Target", "_blank", "Disabled", true)
+	disabledLinks := formNodes(disabledDoc, "a")
+	for _, attr := range []string{"href", "target", "rel"} {
+		if _, ok := formAttr(disabledLinks[0], attr); ok {
+			t.Errorf("disabled link button should omit %q", attr)
+		}
+	}
+}
