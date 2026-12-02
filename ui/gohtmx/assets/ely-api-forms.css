@@ -6,7 +6,7 @@
 [data-ely-family='forms'] .ely-api-number,[data-ely-family='forms'] .ely-api-swatches,[data-ely-family='forms'] .ely-api-duration{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
 [data-ely-family='forms'] .ely-api-swatches button{display:inline-flex;align-items:center;gap:.375rem}
 [data-ely-family='forms'] .ely-api-swatch-chip{inline-size:28px;block-size:28px;flex:none;border:1px solid color-mix(in srgb,var(--color-ink) 18%,transparent);border-radius:.25rem}
-[data-ely-family='forms'] .ely-api-number .ely-api-field{flex:1;min-inline-size:8rem}[data-ely-family='forms'] .ely-api-number.is-scrub{inline-size:min(100%,16.25rem);display:grid;grid-template-columns:auto minmax(0,1fr);gap:.5rem}[data-ely-family='forms'] .ely-api-number.is-scrub [data-ely-scrub]{align-self:center;cursor:ew-resize;font-weight:500;user-select:none}[data-ely-family='forms'] .ely-api-number.is-scrub input{min-inline-size:0}
+[data-ely-family='forms'] .ely-api-number .ely-api-field{flex:1;min-inline-size:8rem}[data-ely-family='forms'] .ely-api-number.is-scrub{inline-size:min(100%,16.25rem);display:grid;grid-template-columns:auto minmax(0,1fr);gap:.5rem}[data-ely-family='forms'] .ely-api-number.is-scrub [data-ely-scrub]{align-self:center;cursor:ew-resize;touch-action:none;font-weight:500;user-select:none}[data-ely-family='forms'] .ely-api-number.is-scrub input{min-inline-size:0}
 [data-ely-family='forms'] .ely-api-currency{display:flex;align-items:center;max-inline-size:26rem;border:1px solid var(--border);border-radius:.4rem;overflow:hidden}
 [data-ely-family='forms'] .ely-api-currency>span{display:block;flex:none;white-space:nowrap;padding-inline:.5rem;color:var(--color-muted)}
 [data-ely-family='forms'] .ely-api-currency input{min-inline-size:0;border:0;border-radius:0}

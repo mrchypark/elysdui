@@ -42,3 +42,4 @@
 .ely-map__tile[data-map-tile-state="error"] span{font-size:20px}
 .ely-map[data-map-tile-provider]:not([data-map-tile-provider=""]) [data-map-land]{display:none}
 @media (forced-colors:active){.ely-map{--map-bg:Canvas;--map-fg:CanvasText;--map-muted:GrayText;--map-border:ButtonBorder}}
+.ely-map__overlay{position:absolute;inset-block-end:.65rem;inset-inline-start:.65rem;z-index:3;max-inline-size:calc(100% - 1.3rem);pointer-events:auto}

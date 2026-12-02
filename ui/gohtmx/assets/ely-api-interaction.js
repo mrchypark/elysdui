@@ -1261,6 +1261,13 @@ register('interaction', (root, registerCleanup, ownerContext) => {
       change(root, {name: 'tab', value: tab.value || String(tabs.indexOf(tab)), selected: true});
       return;
     }
+    const bottomItem = target?.closest('[data-interaction-bottom-item]');
+    if (bottomItem) {
+      if (bottomItem.disabled || bottomItem.getAttribute('aria-disabled') === 'true') { event.preventDefault(); return; }
+      bottomItem.closest('[data-interaction-bottom-nav]')?.querySelectorAll('[data-interaction-bottom-item]').forEach(item => item.setAttribute('aria-current', item === bottomItem ? 'page' : 'false'));
+      change(root, {name: 'destination', value: bottomItem.value || bottomItem.getAttribute('href') || '', selected: true});
+      return;
+    }
     const page = target?.closest('[data-interaction-page]');
     if (page) {
       page.closest('.ely-interaction__pagination')?.querySelectorAll('[data-interaction-page]').forEach(item => item.setAttribute('aria-current', item === page ? 'page' : 'false'));

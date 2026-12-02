@@ -450,3 +450,6 @@
 }
 
 @media(max-width:48rem){[data-ely-family='foundation'] .ely-foundation__aspect-demo{flex-wrap:wrap}[data-ely-family='foundation'] .ely-foundation__aspect{max-inline-size:100%}[data-ely-family='foundation'] :is(.ely-foundation__master-detail,.ely-foundation__dock){grid-template-columns:minmax(0,1fr)}}
+[data-ely-family='foundation'] .ely-foundation__pull-refresh{position:relative;overflow:hidden}
+[data-ely-family='foundation'] .ely-foundation__pull-indicator{display:flex;align-items:center;justify-content:center;block-size:1.5rem;font-size:.75rem;color:var(--color-muted)}
+[data-ely-family='foundation'] .ely-foundation__pull-body{overflow:auto;max-block-size:18rem;transition:transform .15s ease-out}

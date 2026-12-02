@@ -739,3 +739,14 @@
 @media(max-width:48rem){[data-ely-family="interaction"] [role=tablist]{flex-wrap:wrap}[data-ely-family="interaction"] .ely-interaction__notification header{flex-wrap:wrap}}
 
 :is(:root[data-theme=dark],.dark) [data-ely-family="interaction"] .ely-interaction--feedback-source .is-success{--feedback-tone:#4ade80}
+[data-ely-family="interaction"] nav[data-interaction-bottom-nav].ely-interaction__bottom-nav{display:flex;align-items:stretch;justify-content:space-around;gap:.25rem;padding:.25rem .5rem 0;border-top:1px solid var(--border);background:var(--surface)}
+[data-ely-family="interaction"] nav[data-interaction-bottom-nav] .ely-interaction__bottom-item,
+[data-ely-family="interaction"] nav[data-interaction-bottom-nav] button.ely-interaction__bottom-item{position:relative;flex:1 1 0;min-inline-size:0;min-block-size:2.75rem;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:.25rem;padding:.25rem .5rem;border:0;border-radius:var(--ely-control-radius,.375rem);background:transparent;box-shadow:none;color:var(--color-muted);font-size:.75rem;font-weight:400;line-height:1.2;text-decoration:none;cursor:pointer}
+[data-ely-family="interaction"] nav[data-interaction-bottom-nav] .ely-interaction__bottom-item:hover:not(:disabled),
+[data-ely-family="interaction"] nav[data-interaction-bottom-nav] button.ely-interaction__bottom-item:hover:not(:disabled){background:var(--accent-tint);color:var(--color-ink)}
+[data-ely-family="interaction"] nav[data-interaction-bottom-nav] .ely-interaction__bottom-item[aria-current="page"],
+[data-ely-family="interaction"] nav[data-interaction-bottom-nav] button.ely-interaction__bottom-item[aria-current="page"]{background:transparent;color:var(--color-accent);font-weight:500}
+[data-ely-family="interaction"] nav[data-interaction-bottom-nav] .ely-interaction__bottom-icon.is-icon{width:1.25rem;height:1.25rem;margin-right:0;flex:0 0 auto}
+[data-ely-family="interaction"] .ely-interaction__bottom-badge{position:absolute;top:.25rem;right:calc(50% - 1.25rem);min-inline-size:1.1rem;height:1.1rem;padding:0 .25rem;border-radius:999px;background:var(--error);color:var(--on-accent);font-size:.6875rem;font-weight:600;line-height:1.1rem;text-align:center}
+[data-ely-family="interaction"] .ely-interaction__delete-message footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5rem;margin-top:1rem}
+[data-ely-family="interaction"] .ely-interaction__delete-status{display:block;font-size:.75rem;color:var(--error)}
