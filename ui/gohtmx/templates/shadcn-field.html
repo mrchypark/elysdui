@@ -1,4 +1,4 @@
-{{/* Field labels belong inside a native label wrapping its control. */}}
-{{define "field-label"}}<span data-slot="field-label">{{.Label}} <small>{{if .Required}}Required{{else}}Optional{{end}}</small></span>{{end}}
+{{/* Field labels belong inside a native label wrapping its control, or pass For to emit <label for="...">. */}}
+{{define "field-label"}}{{if .For}}<label data-slot="field-label" for="{{.For}}"{{if .Class}} class="{{.Class}}"{{end}}>{{.Label}} <small>{{if .Required}}Required{{else}}Optional{{end}}</small></label>{{else}}<span data-slot="field-label"{{if .Class}} class="{{.Class}}"{{end}}>{{.Label}} <small>{{if .Required}}Required{{else}}Optional{{end}}</small></span>{{end}}{{end}}
 {{define "field-description"}}<p data-slot="field-description"{{if .ID}} id="{{.ID}}"{{end}}>{{.Text}}</p>{{end}}
-{{define "datalist"}}<datalist id="{{.ID}}">{{range .Options}}<option value="{{.}}">{{end}}</datalist>{{end}}
+{{define "datalist"}}<datalist id="{{.ID}}">{{range .Options}}{{$o := datalistOption .}}<option value="{{$o.Value}}"{{if $o.Label}} label="{{$o.Label}}"{{end}}>{{end}}</datalist>{{end}}

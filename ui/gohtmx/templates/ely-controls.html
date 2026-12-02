@@ -101,13 +101,13 @@
 {{end}}
 
 {{define "dialog"}}
-<dialog id="{{.ID}}" data-ui-component="dialog" closedby="any"{{if .Class}} class="{{.Class}}"{{end}}{{if .Label}} aria-label="{{.Label}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{.Content}}<form method="dialog">{{template "button" (dict "Type" "submit" "Label" (tr . "CloseLabel" "close" "Close"))}}</form></dialog>
+<dialog id="{{.ID}}" data-ui-component="dialog" closedby="any"{{if .Class}} class="{{.Class}}"{{end}}{{if .Label}} aria-label="{{.Label}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{if .Title}}<h2 class="ui-dialog__title">{{.Title}}</h2>{{end}}{{if .Body}}{{.Body}}{{else}}{{.Content}}{{end}}{{if .Footer}}<footer class="ui-dialog__footer">{{.Footer}}</footer>{{end}}{{if not .HideClose}}<form method="dialog">{{template "button" (dict "Type" "submit" "Label" (tr . "CloseLabel" "close" "Close"))}}</form>{{end}}</dialog>
 {{end}}
 
 {{define "tabs"}}
-<div id="{{.ID}}" data-ui-component="tabs"{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
+<div id="{{.ID}}" data-ui-component="tabs"{{if .Class}} class="{{.Class}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
   {{if .Label}}<p id="{{.ID}}-label" class="ely-control-label">{{.Label}}</p>{{end}}
-  <div role="tablist"{{if .Label}} aria-labelledby="{{.ID}}-label"{{end}}>{{range $i, $item := .Items}}{{template "button" (dict "ID" (printf "%s-tab-%d" $.ID $i) "Type" "button" "Variant" "ghost" "Role" "tab" "Label" $item.Label "Disabled" $.Disabled "Attrs" (dict "data-ui-tab" "true" "aria-controls" (printf "%s-panel-%d" $.ID $i) "aria-selected" (printf "%t" (or (eq $item.Value $.Value) (and (not $.Value) (eq $i 0))))))}}{{end}}</div>
-  {{range $i, $item := .Items}}<section id="{{$.ID}}-panel-{{$i}}" role="tabpanel" aria-labelledby="{{$.ID}}-tab-{{$i}}" data-ui-tab-panel{{if not (or (eq $item.Value $.Value) (and (not $.Value) (eq $i 0)))}} hidden{{end}}>{{$item.Content}}</section>{{end}}
+  <div role="tablist"{{if .Label}} aria-labelledby="{{.ID}}-label"{{end}}>{{range $i, $item := .Items}}{{$selected := or (eq $item.Value $.Value) (and (not $.Value) (eq $i 0))}}{{if $item.Href}}{{$attrs := dict}}{{if $selected}}{{$attrs = withProps $attrs "aria-current" "page"}}{{end}}{{range $k, $v := $item.Attrs}}{{$attrs = withProps $attrs $k $v}}{{end}}{{template "button" (dict "ID" (printf "%s-tab-%d" $.ID $i) "Variant" "ghost" "Href" $item.Href "Label" $item.Label "Class" $item.Class "Disabled" $.Disabled "Attrs" $attrs)}}{{else}}{{$attrs := dict "data-ui-tab" "true" "aria-controls" (printf "%s-panel-%d" $.ID $i) "aria-selected" (printf "%t" $selected)}}{{range $k, $v := $item.Attrs}}{{$attrs = withProps $attrs $k $v}}{{end}}{{template "button" (dict "ID" (printf "%s-tab-%d" $.ID $i) "Type" "button" "Variant" "ghost" "Role" "tab" "Label" $item.Label "Class" $item.Class "Disabled" $.Disabled "Attrs" $attrs)}}{{end}}{{end}}</div>
+  {{range $i, $item := .Items}}{{if or (not $item.Href) $item.Content $item.PanelAttrs}}<section id="{{$.ID}}-panel-{{$i}}" role="tabpanel" aria-labelledby="{{$.ID}}-tab-{{$i}}" data-ui-tab-panel{{if $item.PanelClass}} class="{{$item.PanelClass}}"{{end}}{{if not (or (eq $item.Value $.Value) (and (not $.Value) (eq $i 0)))}} hidden{{end}}{{range $k, $v := $item.PanelAttrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{$item.Content}}</section>{{end}}{{end}}
 </div>
 {{end}}

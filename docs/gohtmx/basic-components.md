@@ -18,9 +18,9 @@ Every template below is registered by `ui.NewTemplates()` and rendered with `{{t
 | `switch` | `ID`, `Name`, `Value`, `Size` (`"default"` \| `"sm"`), `Checked`, `Required`, `Disabled`, `Readonly`, `Autofocus`, `Form`, `AriaLabel`, `AriaLabelledby`, `AriaDescribedby`, `Attrs` | Renders `<input type="checkbox" switch role="switch">`. |
 | `slider` | `ID`, `Name`, `Value` (`*int`), `Min` (`*int`, default `0`), `Max` (`*int`, default `100`), `Step` (`string`, e.g. `"5"` or `"any"`), `Disabled`, `Required`, `Form`, `List`, `AriaLabel`, `AriaLabelledby`, `AriaDescribedby`, `AriaValuetext`, `Attrs` | **Must pass `*int`** for `Value`, `Min`, `Max` in Go. |
 | `progress` | `ID`, `Class`, `Max` (default `100`), `Value` (`*int`), `AriaLabel`, `Hidden` (`bool`), `Attrs` | **Must pass `*int`** for `Value`; `nil` renders indeterminate `<progress>`. |
-| `field-label` | `Label`, `Required` (`bool`) | Renders `<span data-slot="field-label">` with `Required` / `Optional` suffix. |
+| `field-label` | `Label`, `For`, `Class`, `Required` (`bool`) | Renders `<label for="...">` when `For` is set, else `<span data-slot="field-label">`, with `Required` / `Optional` suffix. |
 | `field-description` | `ID`, `Text` | Helper `<p>` referenced by `AriaDescribedby`. |
-| `datalist` | `ID`, `Options` (`[]string`) | Native `<datalist>` paired with `input` `List`. |
+| `datalist` | `ID`, `Options` (`[]string`, `[]ui.Option`, or `[]{Value, Label}`) | Native `<datalist>` paired with `input` `List`. |
 
 ### Example: Form Controls
 
@@ -69,8 +69,8 @@ Every template below is registered by `ui.NewTemplates()` and rendered with `{{t
 | `combobox` | `ID`, `Name`, `Label`, `Value`, `Placeholder`, `Options` (`Value`, `Label`, `Note`, `Keywords`, `Disabled`), `Free` (`bool`), `Required`, `Disabled`, `Readonly`, `AriaLabel`, `Attrs` | Searchable ARIA combobox with `<noscript>` `<select>` fallback. `Free: true` allows arbitrary text. |
 | `multi-select` | `ID`, `Name`, `Label`, `Value`, `Options` (`Value`, `Label`, `Selected`, `Disabled`), `Required`, `Disabled`, `Attrs` | Checkbox group submitting multiple values under `Name`. |
 | `selectable-list` | `ID`, `Name`, `Label`, `Value`, `Placeholder`, `Options`, `Size`, `Required`, `Disabled`, `Attrs` | Listbox-style multi-row `<select>` with `Size`. |
-| `dialog` | `ID`, `Class`, `Label`, `CloseLabel`, `Content` (`template.HTML` or text), `Attrs` | Native `<dialog closedby="any">` with Close button (defaults to `"Close"`). |
-| `tabs` | `ID`, `Label`, `Value` (active item `Value`), `Items` (`[]{Label, Value, Content}`), `Disabled`, `Attrs` | Accessible `tablist` + `tabpanel` switching. |
+| `dialog` | `ID`, `Class`, `Label`, `Title`, `CloseLabel`, `HideClose` (`bool`), `Body` / `Content` (`template.HTML` or text), `Footer` (`template.HTML`), `Attrs` | Native `<dialog closedby="any">` with optional `Title`, `Footer`, and Close button (unless `HideClose`). |
+| `tabs` | `ID`, `Class`, `Label`, `Value` (active item `Value`), `Items` (`[]{Label, Value, Href, Class, Attrs, Content, PanelClass, PanelAttrs}`), `Disabled`, `Attrs` | Accessible `tablist` + `tabpanel` switching, or link/HTMX navigation tabs when `Href` is set (`aria-current="page"`). |
 
 ---
 
@@ -78,16 +78,16 @@ Every template below is registered by `ui.NewTemplates()` and rendered with `{{t
 
 | Template | Key Props & Types | Behavior & Notes |
 | --- | --- | --- |
-| `card` | `ID`, `Class`, `Title`, `Description`, `Content` | `<article class="ui-card">` container. |
+| `card` | `ID`, `Tag` (`"article"` \| `"a"` \| `"header"` \| `"section"` \| `"div"`), `Href`, `Class`, `Title`, `Description`, `Body` / `Content`, `Attrs` | Card container (defaults to `<a>` when `Href` is set, else `<article>`). |
 | `stack` | `Horizontal` (`bool`), `Class`, `Content` | Flex stack (`.ui-stack` / `.ui-stack--row`). |
 | `grid` | `Class`, `Content` | Responsive grid (`.ui-grid`). |
-| `code-block` | `Label`, `Content` | Focusable `<pre><code>` region. |
+| `code-block` | `ID`, `Class`, `Label`, `Content`, `Attrs` | Focusable `<pre><code>` region. |
 | `avatar` | `Src`, `Label`, `Text` | Image avatar (`Src`) or initials (`Text`). |
 | `alert` | `ID`, `Class`, `Title`, `Content`, `Urgent` (`bool`), `Attrs` | `role="alert"` when `Urgent`, else `role="status"`. |
-| `empty-state` | `Title`, `Description`, `Content` | Empty state container. |
+| `empty-state` | `ID`, `Class`, `Title`, `Description`, `Body` / `Content`, `Attrs` | Empty state container (omits `<p>` when `Description` is empty). |
 | `accordion` | `ID`, `Items` (`[]{Label, Content, Open}`) | Native `<details>` accordion stack. |
 | `breadcrumb` | `Label`, `Items` (`[]{Label, Href}`) | Items without `Href` get `aria-current="page"`. |
-| `timeline` | `Items` (`[]{Time, Label, Content}`) | Ordered timeline list (pass pre-formatted `Time`). |
+| `timeline` | `ID`, `Class`, `Attrs`, `Items` (`[]{ID, Class, Attrs, Time, Label, Content, Body}`) | Ordered timeline list (pass pre-formatted `Time`; `Body` renders trusted HTML outside `<p>`). |
 | `menu` | `ID`, `Label`, `Disabled`, `Items` (`[]{Label, Href, Value, Disabled, Attrs}`) | Popover `role="menu"` with `menuitem` buttons/links. |
 | `table` | `ID`, `Class`, `Caption`, `Columns` (`[]{Label}`), `Rows` (`[]{ID, Class, Attrs, Cells, Subrow}`), `EmptyLabel` | Simple accessible HTML table. `Cells` accept `string`, `template.HTML`, or `TableCell` (`Text`, `Body`, `Colspan`, `Class`, `Attrs`); `Subrow` renders a full-width detail row. |
 | `data-table` | `ID`, `Label`, `Placeholder`, `Caption`, `Columns` (`[]{Label}`), `Rows` (`[]{Cells, Initials, Trend, Quota}`), `EmptyLabel`, `Empty`, `Compact` (`bool`), `Grouped` (`bool`), `Groups` (`[]{Label, Value, Rows}`), `FilterOptions` (`[]{Value, Label}`) | Interactive client-side filter, column visibility, sort, density, and live summary. `Compact: true` enables toolbar with status filter & export action; `Grouped: true` renders collapsible groups. |

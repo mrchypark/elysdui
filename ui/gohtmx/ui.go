@@ -111,6 +111,33 @@ func tableCellInfo(v any) TableCell {
 	}
 }
 
+func datalistOptionInfo(v any) Option {
+	switch opt := v.(type) {
+	case Option:
+		return opt
+	case *Option:
+		if opt != nil {
+			return *opt
+		}
+		return Option{}
+	case string:
+		return Option{Value: opt}
+	case map[string]any:
+		out := Option{}
+		if s, ok := opt["Value"].(string); ok {
+			out.Value = s
+		}
+		if s, ok := opt["Label"].(string); ok {
+			out.Label = s
+		}
+		return out
+	case nil:
+		return Option{}
+	default:
+		return Option{Value: fmt.Sprint(v)}
+	}
+}
+
 var extraAttributeName = regexp.MustCompile(`^(data|aria|hx)-[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // htmxEventAttributeName matches the htmx event handler family. htmx runs the
@@ -472,7 +499,7 @@ func translateLabel(data any, prop, key, fallback string) string {
 
 func Funcs() template.FuncMap {
 	return template.FuncMap{
-		"qrSVG": qrSVG, "barcodeSVG": barcodeSVG, "markdownHTML": markdownHTML, "tableCell": tableCellInfo,
+		"qrSVG": qrSVG, "barcodeSVG": barcodeSVG, "markdownHTML": markdownHTML, "tableCell": tableCellInfo, "datalistOption": datalistOptionInfo,
 		"withProps": func(source map[string]any, values ...any) (map[string]any, error) {
 			if len(values)%2 != 0 {
 				return nil, fmt.Errorf("withProps requires key/value pairs")
