@@ -26,6 +26,8 @@ import (
 type Option struct {
 	Value    string
 	Label    string
+	Body     template.HTML
+	Class    string
 	Selected bool
 	Disabled bool
 	Icon     string

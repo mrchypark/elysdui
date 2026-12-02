@@ -6,9 +6,11 @@
 
       type BadgeArgs struct {
           Text                 string
-          Variant              string // default | secondary | destructive | outline | ghost | link
-          Tag                  string // "span" (default) | "a" | "div" | "button"
+          Body                 template.HTML // optional trusted child HTML; overrides Text when set
+          Variant              string        // default | secondary | destructive | outline | ghost | link
+          Tag                  string        // "span" (default) | "a" | "div" | "button"
           Href                 string
+          Class                string
           ID, AriaLabel        string
           AriaLabelledby       string
           Attrs                map[string]string
@@ -26,13 +28,42 @@
     "outline" "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground"
     "ghost" "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground"
     "link" "text-primary underline-offset-4 [a&]:hover:underline" -}}
-<span
+{{- if eq $tag "a" -}}
+<a
   {{- if .ID}} id="{{.ID}}"{{end}}
-  {{- if and (eq $tag "a") .Href}} href="{{.Href}}"{{end}}
+  {{- if .Href}} href="{{.Href}}"{{end}}
   {{- if .AriaLabel}} aria-label="{{.AriaLabel}}"{{end}}
   {{- if .AriaLabelledby}} aria-labelledby="{{.AriaLabelledby}}"{{end}}
   data-slot="badge" data-variant="{{$variant}}"
-  class="{{$base}} {{index $variants $variant}}"
+  class="{{$base}} {{index $variants $variant}}{{if .Class}} {{.Class}}{{end}}"
   {{- range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end -}}
->{{.Text}}</span>
+>{{if .Body}}{{.Body}}{{else}}{{.Text}}{{end}}</a>
+{{- else if eq $tag "button" -}}
+<button type="{{or .Type "button"}}"
+  {{- if .ID}} id="{{.ID}}"{{end}}
+  {{- if .AriaLabel}} aria-label="{{.AriaLabel}}"{{end}}
+  {{- if .AriaLabelledby}} aria-labelledby="{{.AriaLabelledby}}"{{end}}
+  data-slot="badge" data-variant="{{$variant}}"
+  class="{{$base}} {{index $variants $variant}}{{if .Class}} {{.Class}}{{end}}"
+  {{- range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end -}}
+>{{if .Body}}{{.Body}}{{else}}{{.Text}}{{end}}</button>
+{{- else if eq $tag "div" -}}
+<div
+  {{- if .ID}} id="{{.ID}}"{{end}}
+  {{- if .AriaLabel}} aria-label="{{.AriaLabel}}"{{end}}
+  {{- if .AriaLabelledby}} aria-labelledby="{{.AriaLabelledby}}"{{end}}
+  data-slot="badge" data-variant="{{$variant}}"
+  class="{{$base}} {{index $variants $variant}}{{if .Class}} {{.Class}}{{end}}"
+  {{- range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end -}}
+>{{if .Body}}{{.Body}}{{else}}{{.Text}}{{end}}</div>
+{{- else -}}
+<span
+  {{- if .ID}} id="{{.ID}}"{{end}}
+  {{- if .AriaLabel}} aria-label="{{.AriaLabel}}"{{end}}
+  {{- if .AriaLabelledby}} aria-labelledby="{{.AriaLabelledby}}"{{end}}
+  data-slot="badge" data-variant="{{$variant}}"
+  class="{{$base}} {{index $variants $variant}}{{if .Class}} {{.Class}}{{end}}"
+  {{- range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end -}}
+>{{if .Body}}{{.Body}}{{else}}{{.Text}}{{end}}</span>
+{{- end -}}
 {{end}}
