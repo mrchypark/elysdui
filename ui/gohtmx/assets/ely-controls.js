@@ -557,5 +557,119 @@
       const opener = elyDialogOpeners.get(dialog);
       if (opener?.isConnected && !isControlDisabled(opener)) opener.focus?.();
     }, true);
+
+    const shellAttr = pane => pane === 'inspector' ? 'data-inspector-collapsed' : 'data-sidebar-collapsed';
+    const syncShellToggles = (shell, pane, collapsed) => {
+      const id = shell.id;
+      document.querySelectorAll(`[data-ely-shell-toggle="${pane}"]`).forEach(btn => {
+        const targetId = btn.getAttribute('data-ely-shell-target');
+        const matches = targetId ? targetId === id : btn.closest('[data-ui-component="app-shell"]') === shell;
+        if (matches) btn.setAttribute('aria-expanded', String(!collapsed));
+      });
+    };
+    const toggleShellPane = (shell, pane) => {
+      const attr = shellAttr(pane);
+      const collapsed = shell.getAttribute(attr) !== 'true';
+      if (collapsed) shell.setAttribute(attr, 'true');
+      else shell.removeAttribute(attr);
+      syncShellToggles(shell, pane, collapsed);
+      shell.dispatchEvent(new CustomEvent('ely:shell-change', { bubbles: true, detail: { id: shell.id, pane, collapsed } }));
+    };
+    document.addEventListener('click', (event) => {
+      const toggle = event.target.closest?.('[data-ely-shell-toggle]');
+      if (!toggle || isControlDisabled(toggle)) return;
+      const pane = toggle.getAttribute('data-ely-shell-toggle') === 'inspector' ? 'inspector' : 'sidebar';
+      const targetId = toggle.getAttribute('data-ely-shell-target');
+      const shell = targetId ? document.getElementById(targetId) : toggle.closest('[data-ui-component="app-shell"]');
+      if (shell) toggleShellPane(shell, pane);
+    });
+    const tabletShellQuery = window.matchMedia?.('(max-width: 68rem)');
+    const mobileShellQuery = window.matchMedia?.('(max-width: 48rem)');
+    const collapseNarrowShells = () => {
+      document.querySelectorAll('[data-ui-component="app-shell"]').forEach(shell => {
+        if (mobileShellQuery?.matches && shell.getAttribute('data-has-sidebar') === 'true' && shell.getAttribute('data-sidebar-collapsed') !== 'true') {
+          shell.setAttribute('data-sidebar-collapsed', 'true');
+          syncShellToggles(shell, 'sidebar', true);
+        }
+        if (tabletShellQuery?.matches && shell.getAttribute('data-has-inspector') === 'true' && shell.getAttribute('data-inspector-collapsed') !== 'true') {
+          shell.setAttribute('data-inspector-collapsed', 'true');
+          syncShellToggles(shell, 'inspector', true);
+        }
+      });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', collapseNarrowShells, { once: true });
+    else collapseNarrowShells();
+    mobileShellQuery?.addEventListener?.('change', collapseNarrowShells);
+    tabletShellQuery?.addEventListener?.('change', collapseNarrowShells);
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && (tabletShellQuery?.matches || mobileShellQuery?.matches)) {
+        document.querySelectorAll('[data-ui-component="app-shell"]').forEach(shell => {
+          if (tabletShellQuery?.matches && shell.getAttribute('data-has-inspector') === 'true' && shell.getAttribute('data-inspector-collapsed') !== 'true') toggleShellPane(shell, 'inspector');
+          if (mobileShellQuery?.matches && shell.getAttribute('data-has-sidebar') === 'true' && shell.getAttribute('data-sidebar-collapsed') !== 'true') toggleShellPane(shell, 'sidebar');
+        });
+        return;
+      }
+      if ((event.metaKey || event.ctrlKey) && !event.altKey) {
+        const key = event.key.toLowerCase();
+        const trigger = document.querySelector(`[data-ely-shell-toggle][data-ely-shell-shortcut="${CSS.escape(key)}"]`);
+        if (trigger && !isControlDisabled(trigger)) {
+          event.preventDefault();
+          trigger.click();
+        }
+      }
+    });
+
+    let shellResize = null;
+    const applySidebarWidth = (shell, resizer, width, notify) => {
+      const clamped = Math.round(Math.min(480, Math.max(180, width)));
+      shell.style.setProperty('--ely-shell-sidebar-w', clamped + 'px');
+      resizer.setAttribute('aria-valuenow', String(clamped));
+      if (notify) shell.dispatchEvent(new CustomEvent('ely:shell-resize', { bubbles: true, detail: { id: shell.id, pane: 'sidebar', width: clamped } }));
+    };
+    document.addEventListener('pointerdown', (event) => {
+      const resizer = event.target.closest?.('[data-ely-shell-resizer="sidebar"]');
+      if (!resizer || event.button !== 0) return;
+      const shell = resizer.closest('[data-ui-component="app-shell"]');
+      const sidebar = resizer.closest('.ely-app-shell__sidebar');
+      if (!shell || !sidebar) return;
+      event.preventDefault();
+      shellResize = { shell, resizer, startX: event.clientX, startWidth: sidebar.getBoundingClientRect().width, current: sidebar.getBoundingClientRect().width };
+      resizer.classList.add('is-dragging');
+      if (event.isTrusted) resizer.setPointerCapture?.(event.pointerId);
+    });
+    window.addEventListener('pointermove', (event) => {
+      if (!shellResize) return;
+      const dir = getComputedStyle(shellResize.shell).direction === 'rtl' ? -1 : 1;
+      const next = shellResize.startWidth + (event.clientX - shellResize.startX) * dir;
+      shellResize.current = Math.round(Math.min(480, Math.max(180, next)));
+      applySidebarWidth(shellResize.shell, shellResize.resizer, shellResize.current, false);
+    });
+    const endShellResize = () => {
+      if (!shellResize) return;
+      const { shell, resizer, current } = shellResize;
+      shellResize = null;
+      resizer.classList.remove('is-dragging');
+      applySidebarWidth(shell, resizer, current, true);
+    };
+    window.addEventListener('pointerup', endShellResize);
+    window.addEventListener('pointercancel', endShellResize);
+    document.addEventListener('keydown', (event) => {
+      const resizer = event.target.closest?.('[data-ely-shell-resizer="sidebar"]');
+      if (!resizer) return;
+      const shell = resizer.closest('[data-ui-component="app-shell"]');
+      const sidebar = resizer.closest('.ely-app-shell__sidebar');
+      if (!shell || !sidebar) return;
+      const step = event.shiftKey ? 20 : 10;
+      const cur = Number(resizer.getAttribute('aria-valuenow')) || Math.round(sidebar.getBoundingClientRect().width);
+      let next = null;
+      if (event.key === 'ArrowRight') next = cur + step;
+      else if (event.key === 'ArrowLeft') next = cur - step;
+      else if (event.key === 'Home') next = 180;
+      else if (event.key === 'End') next = 480;
+      if (next !== null) {
+        event.preventDefault();
+        applySidebarWidth(shell, resizer, next, true);
+      }
+    });
   }
 })();
