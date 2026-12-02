@@ -1,6 +1,9 @@
 package ui
 
-import "testing"
+import (
+	"html/template"
+	"testing"
+)
 
 func TestElyButtonVariantsRetainSharedStyles(t *testing.T) {
 	for alias, shared := range map[string]string{"primary": "default", "danger": "destructive", "subtle": "secondary"} {
@@ -48,5 +51,28 @@ func TestElyButtonLinkTargetAndRel(t *testing.T) {
 		if _, ok := formAttr(disabledLinks[0], attr); ok {
 			t.Errorf("disabled link button should omit %q", attr)
 		}
+	}
+}
+
+func TestElyButtonBodySlot(t *testing.T) {
+	btnDoc := renderSharedForm(t, "button", "Label", "Fallback", "Body", template.HTML(`Alerts <strong>3</strong>`))
+	if len(formNodes(btnDoc, "button")) != 1 {
+		t.Fatalf("expected 1 <button>")
+	}
+	if len(formNodes(btnDoc, "strong")) != 1 {
+		t.Fatalf("expected <strong> child inside <button> when Body is template.HTML")
+	}
+
+	linkDoc := renderSharedForm(t, "button", "Href", "/files", "Body", template.HTML(`<span class="name">doc.pdf</span><span class="mime">application/pdf</span>`))
+	if len(formNodes(linkDoc, "a")) != 1 {
+		t.Fatalf("expected 1 <a> in link mode")
+	}
+	if len(formNodes(linkDoc, "span")) != 2 {
+		t.Fatalf("expected 2 <span> children inside <a> when Body is template.HTML")
+	}
+
+	escapedDoc := renderSharedForm(t, "button", "Body", `<strong>3</strong>`)
+	if len(formNodes(escapedDoc, "strong")) != 0 {
+		t.Fatalf("plain string Body must stay auto-escaped")
 	}
 }

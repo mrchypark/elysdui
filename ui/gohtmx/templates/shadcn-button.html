@@ -6,6 +6,7 @@
 
       type ButtonArgs struct {
           Label    string
+          Body     template.HTML // optional trusted child HTML; overrides Label when set
           Href     string // optional: render a navigation link with button styling
           Target   string // optional link target (e.g. "_blank"); "_blank" defaults Rel to "noopener noreferrer"
           Rel      string // optional link rel attribute
@@ -88,7 +89,7 @@
 {{- $size := or .Size "default" -}}
 {{- $type := or .Type "button" -}}
 {{- $base := "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&.htmx-request]:pointer-events-none [&.htmx-request]:opacity-70" -}}
-{{if .Href}}<a{{if or .Disabled .AriaDisabled}} role="link" tabindex="{{if .Disabled}}-1{{else}}0{{end}}"{{else}} href="{{.Href}}"{{if .Target}} target="{{.Target}}"{{end}}{{$rel := .Rel}}{{if and (eq .Target "_blank") (not $rel)}}{{$rel = "noopener noreferrer"}}{{end}}{{if $rel}} rel="{{$rel}}"{{end}}{{end}}{{if .ID}} id="{{.ID}}"{{end}}{{if or .Disabled .AriaDisabled}} aria-disabled="true"{{end}}{{if .AriaLabelledby}} aria-labelledby="{{.AriaLabelledby}}"{{end}}{{if .AriaDescribedby}} aria-describedby="{{.AriaDescribedby}}"{{end}}{{if .AriaExpanded}} aria-expanded="{{if deref .AriaExpanded}}true{{else}}false{{end}}"{{end}}{{if .AriaHaspopup}} aria-haspopup="{{.AriaHaspopup}}"{{end}}{{if .AriaControls}} aria-controls="{{.AriaControls}}"{{end}}{{if .PressedMixed}} aria-pressed="mixed"{{else if .Pressed}} aria-pressed="{{if deref .Pressed}}true{{else}}false{{end}}"{{end}} class="{{$base}} {{index $variants $variant}} {{index $sizes $size}}{{if .Class}} {{.Class}}{{end}}" data-slot="button"{{if and .Role (not (or .Disabled .AriaDisabled))}} role="{{.Role}}"{{end}}{{if and .TabIndex (not (or .Disabled .AriaDisabled))}} tabindex="{{.TabIndex}}"{{end}} data-variant="{{$variant}}" data-size="{{$size}}"{{if .AriaLabel}} aria-label="{{.AriaLabel}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{.Label}}</a>{{else}}
+{{if .Href}}<a{{if or .Disabled .AriaDisabled}} role="link" tabindex="{{if .Disabled}}-1{{else}}0{{end}}"{{else}} href="{{.Href}}"{{if .Target}} target="{{.Target}}"{{end}}{{$rel := .Rel}}{{if and (eq .Target "_blank") (not $rel)}}{{$rel = "noopener noreferrer"}}{{end}}{{if $rel}} rel="{{$rel}}"{{end}}{{end}}{{if .ID}} id="{{.ID}}"{{end}}{{if or .Disabled .AriaDisabled}} aria-disabled="true"{{end}}{{if .AriaLabelledby}} aria-labelledby="{{.AriaLabelledby}}"{{end}}{{if .AriaDescribedby}} aria-describedby="{{.AriaDescribedby}}"{{end}}{{if .AriaExpanded}} aria-expanded="{{if deref .AriaExpanded}}true{{else}}false{{end}}"{{end}}{{if .AriaHaspopup}} aria-haspopup="{{.AriaHaspopup}}"{{end}}{{if .AriaControls}} aria-controls="{{.AriaControls}}"{{end}}{{if .PressedMixed}} aria-pressed="mixed"{{else if .Pressed}} aria-pressed="{{if deref .Pressed}}true{{else}}false{{end}}"{{end}} class="{{$base}} {{index $variants $variant}} {{index $sizes $size}}{{if .Class}} {{.Class}}{{end}}" data-slot="button"{{if and .Role (not (or .Disabled .AriaDisabled))}} role="{{.Role}}"{{end}}{{if and .TabIndex (not (or .Disabled .AriaDisabled))}} tabindex="{{.TabIndex}}"{{end}} data-variant="{{$variant}}" data-size="{{$size}}"{{if .AriaLabel}} aria-label="{{.AriaLabel}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{if .Body}}{{.Body}}{{else}}{{.Label}}{{end}}</a>{{else}}
 <button type="{{$type}}"
         class="{{$base}} {{index $variants $variant}} {{index $sizes $size}}{{if .Class}} {{.Class}}{{end}}"
         {{- if .ID}} id="{{.ID}}"{{end}}
@@ -121,7 +122,7 @@
         {{- if .AriaControls}} aria-controls="{{.AriaControls}}"{{end}}
         data-slot="button"{{if .Role}} role="{{.Role}}"{{end}}{{if .TabIndex}} tabindex="{{.TabIndex}}"{{end}} data-variant="{{$variant}}" data-size="{{$size}}"
         {{- range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end -}}
->{{.Label}}</button>
+>{{if .Body}}{{.Body}}{{else}}{{.Label}}{{end}}</button>
 {{end}}
 {{end}}
 
