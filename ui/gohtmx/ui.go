@@ -37,6 +37,80 @@ type Option struct {
 	Group    string
 }
 
+// TableCell configures a table cell with either plain escaped Text or trusted Body HTML.
+type TableCell struct {
+	Text    string
+	Body    template.HTML
+	Colspan int
+	Class   string
+	Attrs   map[string]string
+}
+
+// TableSubrow configures an optional full-width detail row beneath a table row.
+type TableSubrow struct {
+	ID      string
+	Class   string
+	Hidden  bool
+	Attrs   map[string]string
+	Content string
+	Body    template.HTML
+}
+
+// TableRow configures a table body row.
+type TableRow struct {
+	ID     string
+	Class  string
+	Attrs  map[string]string
+	Cells  []any
+	Subrow *TableSubrow
+}
+
+func tableCellInfo(v any) TableCell {
+	switch cell := v.(type) {
+	case TableCell:
+		return cell
+	case *TableCell:
+		if cell != nil {
+			return *cell
+		}
+		return TableCell{}
+	case template.HTML:
+		return TableCell{Body: cell}
+	case string:
+		return TableCell{Text: cell}
+	case map[string]any:
+		out := TableCell{}
+		if s, ok := cell["Text"].(string); ok {
+			out.Text = s
+		}
+		if b, ok := cell["Body"].(template.HTML); ok {
+			out.Body = b
+		} else if s, ok := cell["Body"].(string); ok && out.Text == "" {
+			out.Text = s
+		}
+		if b, ok := cell["HTML"].(template.HTML); ok && out.Body == "" {
+			out.Body = b
+		}
+		switch n := cell["Colspan"].(type) {
+		case int:
+			out.Colspan = n
+		case int64:
+			out.Colspan = int(n)
+		}
+		if s, ok := cell["Class"].(string); ok {
+			out.Class = s
+		}
+		if a, ok := cell["Attrs"].(map[string]string); ok {
+			out.Attrs = a
+		}
+		return out
+	case nil:
+		return TableCell{}
+	default:
+		return TableCell{Text: fmt.Sprint(v)}
+	}
+}
+
 var extraAttributeName = regexp.MustCompile(`^(data|aria|hx)-[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // htmxEventAttributeName matches the htmx event handler family. htmx runs the
@@ -398,7 +472,7 @@ func translateLabel(data any, prop, key, fallback string) string {
 
 func Funcs() template.FuncMap {
 	return template.FuncMap{
-		"qrSVG": qrSVG, "barcodeSVG": barcodeSVG, "markdownHTML": markdownHTML,
+		"qrSVG": qrSVG, "barcodeSVG": barcodeSVG, "markdownHTML": markdownHTML, "tableCell": tableCellInfo,
 		"withProps": func(source map[string]any, values ...any) (map[string]any, error) {
 			if len(values)%2 != 0 {
 				return nil, fmt.Errorf("withProps requires key/value pairs")

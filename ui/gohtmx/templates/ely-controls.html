@@ -101,7 +101,7 @@
 {{end}}
 
 {{define "dialog"}}
-<dialog id="{{.ID}}" data-ui-component="dialog" closedby="any"{{if .Label}} aria-label="{{.Label}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{.Content}}<form method="dialog">{{template "button" (dict "Type" "submit" "Label" "Close")}}</form></dialog>
+<dialog id="{{.ID}}" data-ui-component="dialog" closedby="any"{{if .Class}} class="{{.Class}}"{{end}}{{if .Label}} aria-label="{{.Label}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{.Content}}<form method="dialog">{{template "button" (dict "Type" "submit" "Label" (tr . "CloseLabel" "close" "Close"))}}</form></dialog>
 {{end}}
 
 {{define "tabs"}}
