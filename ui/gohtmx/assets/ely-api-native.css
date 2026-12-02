@@ -825,3 +825,11 @@
 [data-ely-family='native'] .ely-native-platform:not([data-platform='Windows']):not([data-platform='Linux']) .ely-native-platform-buttons i{color:#171717}
 
 :is(:root[data-theme=dark],.dark) [data-ely-family='native'] pre[data-native-syntax-mode='light'] [data-native-code-token]{color:#181613}
+[data-ely-family='native'] .ely-native-transcript{display:flex;flex-direction:column;gap:.75rem}
+[data-ely-family='native'] .ely-native-transcript-turn{padding:.65rem .85rem;border:1px solid var(--color-line);border-radius:var(--ely-control-radius,.5rem);background:var(--surface)}
+[data-ely-family='native'] .ely-native-transcript-turn[data-speaker-role='me']{background:var(--accent-tint)}
+[data-ely-family='native'] .ely-native-transcript-turn header{display:flex;align-items:baseline;justify-content:space-between;gap:.5rem;margin-bottom:.25rem;font-size:.8125rem}
+[data-ely-family='native'] .ely-native-transcript-turn time{color:var(--color-muted)}
+[data-ely-family='native'] [data-native-transcript] button.ely-native-transcript-word{display:inline;min-height:0;padding:.0625rem .25rem;border:0;border-radius:.25rem;background:transparent;box-shadow:none;color:inherit;font:inherit;line-height:1.5;cursor:pointer}
+[data-ely-family='native'] [data-native-transcript] button.ely-native-transcript-word:hover{background:var(--accent-tint)}
+[data-ely-family='native'] [data-native-transcript] button.ely-native-transcript-word[data-active='true']{background:var(--color-accent);color:var(--on-accent);font-weight:500}

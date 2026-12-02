@@ -466,6 +466,63 @@ register('foundation', root => {
   root.addEventListener('pointerout', onPointerOut);
   root.addEventListener('wheel', onWheel, {passive: false});
   let stopped = false;
+  const pullRefresh = root.querySelector('[data-foundation-pull-refresh]');
+  if (pullRefresh) {
+    const body = pullRefresh.querySelector('[data-foundation-pull-body]');
+    const indicator = pullRefresh.querySelector('[data-foundation-pull-indicator]');
+    const threshold = 48;
+    let pullStartY = null, pullDistance = 0, armed = false;
+    const setPull = (dist, state) => {
+      pullDistance = dist;
+      armed = dist >= threshold;
+      if (indicator) {
+        indicator.hidden = dist <= 0 && state !== 'refreshing';
+        indicator.dataset.state = state || (armed ? 'armed' : 'pulling');
+        indicator.textContent = state === 'refreshing' ? 'Refreshing…' : armed ? 'Release to refresh' : 'Pull to refresh';
+      }
+      if (body) body.style.transform = dist > 0 ? `translateY(${Math.min(dist, 72)}px)` : '';
+    };
+    const startPull = y => { if (body && body.scrollTop <= 0) pullStartY = y; };
+    const movePull = y => { if (pullStartY !== null && body && body.scrollTop <= 0) { const dy = y - pullStartY; if (dy > 0) setPull(dy, dy >= threshold ? 'armed' : 'pulling'); } };
+    const endPull = () => {
+      if (pullStartY === null) return;
+      pullStartY = null;
+      if (armed) {
+        setPull(0, 'refreshing');
+        pullRefresh.dispatchEvent(new CustomEvent('ely:pull-refresh', {bubbles: true}));
+        emit(root, pullRefresh.dataset.elyRefreshAction || 'refresh', {refreshed: true});
+      } else {
+        setPull(0, '');
+      }
+    };
+    const onTouchStart = e => startPull(e.touches?.[0]?.clientY ?? 0);
+    const onTouchMove = e => movePull(e.touches?.[0]?.clientY ?? 0);
+    const onPointerStart = e => { if (e.button === 0) { startPull(e.clientY); if (e.isTrusted) body?.setPointerCapture?.(e.pointerId); } };
+    const onPointerMovePull = e => { if (pullStartY !== null) movePull(e.clientY); };
+    const onDone = () => setPull(0, '');
+    body?.addEventListener('touchstart', onTouchStart, {passive: true});
+    body?.addEventListener('touchmove', onTouchMove, {passive: true});
+    body?.addEventListener('touchend', endPull);
+    body?.addEventListener('touchcancel', onDone);
+    body?.addEventListener('pointerdown', onPointerStart);
+    window.addEventListener('pointermove', onPointerMovePull);
+    window.addEventListener('pointerup', endPull);
+    window.addEventListener('pointercancel', onDone);
+    pullRefresh.addEventListener('htmx:afterRequest', onDone);
+    root.addEventListener('ely:result', onDone);
+    cleanups.push(() => {
+      body?.removeEventListener('touchstart', onTouchStart);
+      body?.removeEventListener('touchmove', onTouchMove);
+      body?.removeEventListener('touchend', endPull);
+      body?.removeEventListener('touchcancel', onDone);
+      body?.removeEventListener('pointerdown', onPointerStart);
+      window.removeEventListener('pointermove', onPointerMovePull);
+      window.removeEventListener('pointerup', endPull);
+      window.removeEventListener('pointercancel', onDone);
+      pullRefresh.removeEventListener('htmx:afterRequest', onDone);
+      root.removeEventListener('ely:result', onDone);
+    });
+  }
   const stop = () => {
     if (stopped) return;
     stopped = true;

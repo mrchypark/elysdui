@@ -105,6 +105,14 @@ func ComponentDefinitions() ([]ComponentDefinition, error) {
 	return definitions, r.err
 }
 
+var extensionComponents = map[string]ComponentDefinition{
+	"navigation/BottomNavBar":     {Chapter: "navigation", Name: "BottomNavBar", Family: "interaction", Template: "ely-api-navigation", Aliases: []string{"BottomBar"}},
+	"navigation/BottomBar":        {Chapter: "navigation", Name: "BottomNavBar", Family: "interaction", Template: "ely-api-navigation", Aliases: []string{"BottomBar"}},
+	"overlays/DeleteMessageDialog": {Chapter: "overlays", Name: "DeleteMessageDialog", Family: "interaction", Template: "ely-api-overlays"},
+	"media/MediaTranscript":       {Chapter: "media", Name: "MediaTranscript", Family: "native", Template: "ely-api-media"},
+	"layout/PullToRefresh":        {Chapter: "layout", Name: "PullToRefresh", Family: "foundation", Template: "ely-api-layout"},
+}
+
 func ResolveComponent(chapter, name string) (ComponentDefinition, error) {
 	r := registry()
 	if r.err != nil {
@@ -119,6 +127,10 @@ func ResolveComponent(chapter, name string) (ComponentDefinition, error) {
 			d.Aliases = append([]string(nil), d.Aliases...)
 			return d, nil
 		}
+		if d, ok := extensionComponents[chapter+"/"+name]; ok {
+			d.Aliases = append([]string(nil), d.Aliases...)
+			return d, nil
+		}
 		return ComponentDefinition{}, fmt.Errorf("unknown component %q", chapter+"/"+name)
 	}
 	if matches := r.names[name]; len(matches) == 1 {
@@ -127,6 +139,18 @@ func ResolveComponent(chapter, name string) (ComponentDefinition, error) {
 		return d, nil
 	} else if len(matches) > 1 {
 		return ComponentDefinition{}, fmt.Errorf("component %q requires Chapter", name)
+	}
+	for _, d := range extensionComponents {
+		if d.Name == name {
+			d.Aliases = append([]string(nil), d.Aliases...)
+			return d, nil
+		}
+		for _, alias := range d.Aliases {
+			if alias == name {
+				d.Aliases = append([]string(nil), d.Aliases...)
+				return d, nil
+			}
+		}
 	}
 	return ComponentDefinition{}, fmt.Errorf("unknown component %q", name)
 }

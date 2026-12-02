@@ -471,11 +471,13 @@ register('communication',root=>{
       const walker=root.ownerDocument.createTreeWalker(body,NodeFilter.SHOW_TEXT),texts=[];
       let current;while((current=walker.nextNode()))if(current.parentElement&&!current.parentElement.closest('button,a,.ely-mention-pill'))texts.push(current);
       for(const text of texts){
-        const value=text.nodeValue||'',re=/(^|\s)@([\p{L}\p{M}\p{N}_.-]{1,64})/gu;let last=0,match,fragment=null;
+        const value=text.nodeValue||'',re=/(^|[\s(\[{"',:;])@([\p{L}\p{M}\p{N}_.-]{1,64})/gu;let last=0,match,fragment=null;
         while((match=re.exec(value))){
+          const rawHandle=match[2],handle=rawHandle.replace(/[.-]+$/,'');if(!handle)continue;
+          const trimLen=rawHandle.length-handle.length;
           if(!fragment)fragment=root.ownerDocument.createDocumentFragment();
           const before=value.slice(last,match.index)+match[1];if(before)fragment.append(root.ownerDocument.createTextNode(before));
-          const pill=root.ownerDocument.createElement('button');pill.type='button';pill.className='ely-mention-pill';pill.dataset.elyMention=match[2];pill.value=match[2];pill.disabled=root.dataset.elyDisabled==='true';pill.setAttribute('aria-haspopup','dialog');pill.setAttribute('aria-expanded','false');pill.textContent=match[2];fragment.append(pill);last=re.lastIndex;
+          const pill=root.ownerDocument.createElement('button');pill.type='button';pill.className='ely-mention-pill';pill.dataset.elyMention=handle;pill.value=handle;pill.disabled=root.dataset.elyDisabled==='true';pill.setAttribute('aria-haspopup','dialog');pill.setAttribute('aria-expanded','false');pill.textContent=handle;fragment.append(pill);last=re.lastIndex-trimLen;
         }
         if(fragment){if(last<value.length)fragment.append(root.ownerDocument.createTextNode(value.slice(last)));text.replaceWith(fragment);}
       }
