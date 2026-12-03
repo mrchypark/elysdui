@@ -543,6 +543,7 @@ func translateLabel(data any, prop, key, fallback string) string {
 func Funcs() template.FuncMap {
 	return template.FuncMap{
 		"qrSVG": qrSVG, "barcodeSVG": barcodeSVG, "markdownHTML": markdownHTML, "tableCell": tableCellInfo, "tableColumn": tableColumnInfo, "datalistOption": datalistOptionInfo,
+		"attrs": buildAttrs, "slot": renderSlot, "openTag": openContainerTag, "closeTag": closeContainerTag,
 		"withProps": func(source map[string]any, values ...any) (map[string]any, error) {
 			if len(values)%2 != 0 {
 				return nil, fmt.Errorf("withProps requires key/value pairs")
