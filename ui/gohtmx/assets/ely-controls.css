@@ -113,8 +113,10 @@ dialog[data-ui-component="dialog"], [data-ui-component] dialog { margin: auto; }
 .ui-stepper[data-orientation="vertical"]{flex-direction:column}
 .ui-stepper__step{display:flex;align-items:flex-start;gap:.5rem}
 .ui-stepper__marker{display:inline-flex;align-items:center;justify-content:center;inline-size:1.5rem;block-size:1.5rem;border-radius:999px;border:1px solid var(--border,#d4d4d8);font-size:.75rem;font-weight:600;flex-shrink:0}
-.ui-stepper__step[data-status="completed"] .ui-stepper__marker,.ui-stepper__step[data-status="done"] .ui-stepper__marker{background:var(--color-ink,currentColor);color:var(--surface,#fff);border-color:transparent}
-.ui-stepper__step[data-status="current"] .ui-stepper__marker,.ui-stepper__step[data-status="active"] .ui-stepper__marker{border-color:var(--color-ink,currentColor);font-weight:700}
+.ui-stepper__step[data-status="completed"] .ui-stepper__marker,.ui-stepper__step[data-status="done"] .ui-stepper__marker,.ui-stepper__step[data-status="succeeded"] .ui-stepper__marker,.ui-stepper__step[data-status="success"] .ui-stepper__marker{background:var(--approved,var(--color-ink,currentColor));color:var(--surface,#fff);border-color:transparent}
+.ui-stepper__step[data-status="current"] .ui-stepper__marker,.ui-stepper__step[data-status="active"] .ui-stepper__marker,.ui-stepper__step[data-status="running"] .ui-stepper__marker{border-color:var(--focus,var(--color-ink,currentColor));color:var(--focus,inherit);font-weight:700}
+.ui-stepper__step[data-status="waiting"] .ui-stepper__marker{border-color:var(--warning,#a25f12);background:var(--warning-tint,transparent);color:var(--warning,#a25f12)}
+.ui-stepper__step[data-status="failed"] .ui-stepper__marker,.ui-stepper__step[data-status="error"] .ui-stepper__marker{border-color:var(--error,#ba3e38);background:var(--error-tint,transparent);color:var(--error,#ba3e38)}
 .ui-popover-wrap{position:relative;display:inline-block}
 .ui-popover{margin:0;padding:.75rem 1rem;border:1px solid var(--border,#d4d4d8);border-radius:.5rem;background:var(--surface,#fff);color:var(--color-ink,inherit);box-shadow:0 8px 24px rgba(0,0,0,.12)}
 .ui-field{display:grid;gap:.375rem}

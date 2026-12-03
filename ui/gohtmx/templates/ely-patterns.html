@@ -9,7 +9,7 @@
 {{define "empty-state"}}<section {{attrs . "ui-empty"}}>{{if .Title}}{{openHeading . "h3"}}{{.Title}}{{closeHeading . "h3"}}{{end}}{{if .Description}}<p>{{.Description}}</p>{{end}}{{if .Body}}{{.Body}}{{else}}{{.Content}}{{end}}</section>{{end}}
 {{define "accordion"}}<div class="ui-stack{{if .Class}} {{.Class}}{{end}}"{{if .ID}} id="{{.ID}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{range .Items}}<details{{if .ID}} id="{{.ID}}"{{end}} class="ui-card{{if .Class}} {{.Class}}{{end}}"{{if .Open}} open{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}><summary>{{.Label}}</summary><div>{{if .Body}}{{.Body}}{{else}}{{.Content}}{{end}}</div></details>{{end}}</div>{{end}}
 {{define "breadcrumb"}}<nav{{if .ID}} id="{{.ID}}"{{end}}{{if .Class}} class="{{.Class}}"{{end}} aria-label="{{or .Label "Breadcrumb"}}"{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}><ol class="ui-breadcrumb">{{range .Items}}<li>{{if .Href}}<a href="{{.Href}}"{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{.Label}}</a>{{else}}<span aria-current="page">{{.Label}}</span>{{end}}</li>{{end}}</ol></nav>{{end}}
-{{define "timeline"}}<ol{{if .ID}} id="{{.ID}}"{{end}} class="ui-timeline{{if .Class}} {{.Class}}{{end}}"{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{range .Items}}<li{{if .ID}} id="{{.ID}}"{{end}}{{if .Class}} class="{{.Class}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{if .Time}}<time>{{.Time}}</time>{{end}}{{if .Label}}<strong>{{.Label}}</strong>{{end}}{{if .Content}}<p>{{.Content}}</p>{{end}}{{.Body}}</li>{{end}}</ol>{{end}}
+{{define "timeline"}}<ol{{if .ID}} id="{{.ID}}"{{end}} class="ui-timeline{{if .Marker}} ui-timeline--markers{{end}}{{if .Class}} {{.Class}}{{end}}"{{if .Marker}} data-markers="true"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{range .Items}}<li{{if .ID}} id="{{.ID}}"{{end}}{{if .Class}} class="{{.Class}}"{{end}}{{if .Status}} data-status="{{.Status}}"{{end}}{{if .Active}} data-active="true" aria-current="step"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{if $.Marker}}<span class="ui-timeline__marker" aria-hidden="true"></span><div class="ui-timeline__card">{{end}}{{if .Time}}<time>{{.Time}}</time>{{end}}{{if .Label}}<strong>{{.Label}}</strong>{{end}}{{if .Content}}<p>{{.Content}}</p>{{end}}{{.Body}}{{if $.Marker}}</div>{{end}}</li>{{end}}</ol>{{end}}
 {{define "menu"}}
 <div class="ui-menu{{if .Class}} {{.Class}}{{end}}" data-ui-component="menu" id="{{.ID}}"{{if .Placement}} data-placement="{{.Placement}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
   {{template "button" (dict "Label" .Label "Type" "button" "Disabled" .Disabled "PopoverTarget" (printf "%s-popup" .ID) "AriaHaspopup" "menu" "Attrs" (dict "aria-controls" (printf "%s-popup" .ID) "aria-expanded" "false" "data-ui-menu-trigger" ""))}}
@@ -154,3 +154,15 @@
 </nav>
 {{end}}
 {{define "sidebar-tree"}}{{template "nav-tree" .}}{{end}}
+{{define "workbench"}}<div {{attrs . "ui-workbench"}} data-ui-component="workbench"{{if .AriaLabel}} aria-label="{{.AriaLabel}}"{{end}}>{{if .List}}<aside class="ui-workbench__list">{{.List}}</aside>{{end}}<div class="ui-workbench__stage">{{if .Stage}}{{.Stage}}{{else}}{{.Body}}{{end}}</div>{{if .Inspector}}<aside class="ui-workbench__inspector">{{.Inspector}}</aside>{{end}}</div>{{end}}
+{{define "studio-layout"}}{{template "workbench" .}}{{end}}
+{{define "graph"}}
+<figure {{attrs . "ui-graph"}} data-ui-component="graph">
+  {{if .Label}}<figcaption>{{.Label}}</figcaption>{{end}}
+  <svg class="ui-graph__svg" viewBox="{{or .ViewBox "0 0 640 360"}}" role="img" aria-label="{{or .AriaLabel .Label "Graph"}}">
+    <g class="ui-graph__edges">{{range .Edges}}<line class="ui-graph__edge{{if .Class}} {{.Class}}{{end}}" x1="{{.X1}}" y1="{{.Y1}}" x2="{{.X2}}" y2="{{.Y2}}"{{if .Kind}} data-kind="{{.Kind}}"{{end}}{{if .Active}} data-active="true"{{end}}{{if .Dimmed}} data-dimmed="true"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{if .Label}}<title>{{.Label}}</title>{{end}}</line>{{end}}</g>
+    <g class="ui-graph__nodes">{{range .Nodes}}<g class="ui-graph__node{{if .Class}} {{.Class}}{{end}}"{{if .ID}} data-node-id="{{.ID}}"{{end}}{{if .Kind}} data-kind="{{.Kind}}"{{end}}{{if .Active}} data-active="true"{{end}}{{if .Dimmed}} data-dimmed="true"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}><circle cx="{{.X}}" cy="{{.Y}}" r="{{or .Radius 18}}"/><text x="{{.X}}" y="{{.Y}}" dy=".35em" text-anchor="middle">{{.Label}}</text></g>{{end}}</g>
+  </svg>
+</figure>
+{{end}}
+{{define "node-graph"}}{{template "graph" .}}{{end}}
