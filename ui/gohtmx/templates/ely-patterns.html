@@ -106,3 +106,50 @@
   {{range $i, $step := $items}}{{$status := or $step.Status "pending"}}<li{{if $step.ID}} id="{{$step.ID}}"{{end}} class="ui-stepper__step{{if $step.Class}} {{$step.Class}}{{end}}" data-status="{{$status}}"{{if or (eq $status "current") (eq $status "active")}} aria-current="step"{{end}}{{range $k, $v := $step.Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}><span class="ui-stepper__marker" aria-hidden="true">{{add $i 1}}</span><div class="ui-stepper__body">{{if $step.Href}}<a href="{{$step.Href}}">{{$step.Label}}</a>{{else}}<strong>{{$step.Label}}</strong>{{end}}{{if $step.Description}}<p class="ui-muted">{{$step.Description}}</p>{{end}}{{$step.Body}}</div></li>{{end}}
 </ol>
 {{end}}
+{{define "diff-row"}}
+<div {{attrs . "ui-diff-row"}} data-status="{{or .Status "changed"}}">
+  <div class="ui-diff-row__label">{{if .ExcludeName}}<label class="ui-diff-row__exclude">{{template "checkbox" (dict "Name" .ExcludeName "Value" .ExcludeValue "Checked" .ExcludeChecked "AriaLabel" (or .ExcludeLabel (tr . "ExcludeLabel" "exclude" "Exclude")))}} <span>{{.Label}}</span></label>{{else}}<strong>{{.Label}}</strong>{{end}}</div>
+  <div class="ui-diff-row__before" aria-label="{{tr . "BeforeLabel" "before" "Before"}}">{{if .BeforeBody}}{{.BeforeBody}}{{else}}{{.Before}}{{end}}</div>
+  <div class="ui-diff-row__after" aria-label="{{tr . "AfterLabel" "after" "After"}}">{{if .AfterBody}}{{.AfterBody}}{{else}}{{.After}}{{end}}</div>
+</div>
+{{end}}
+{{define "diff"}}
+<section {{attrs . "ui-diff"}}>
+  {{if or .Title .Status .Actor .Reason .HeaderBody}}<header class="ui-diff__header">{{if .HeaderBody}}{{.HeaderBody}}{{else}}<div>{{if .Title}}<strong>{{.Title}}</strong>{{end}}{{if .Actor}} <span class="ui-muted">{{.Actor}}</span>{{end}}{{if .Reason}}<p class="ui-muted">{{.Reason}}</p>{{end}}</div>{{if .Status}}{{template "badge" (dict "Text" .Status "Variant" (or .StatusVariant "outline"))}}{{end}}{{end}}</header>{{end}}
+  {{if or .Content .Summary}}<p class="ui-muted">{{or .Summary .Content}}</p>{{end}}
+  {{if .Rows}}<div class="ui-diff__rows">{{range .Rows}}{{template "diff-row" .}}{{end}}</div>{{end}}
+  {{.Body}}
+  {{if .Footer}}<footer class="ui-diff__footer">{{.Footer}}</footer>{{end}}
+</section>
+{{end}}
+{{define "stat-card"}}
+{{if .Href}}<a {{if .Urgent}}{{attrs . "ui-stat-card is-urgent"}}{{else}}{{attrs . "ui-stat-card"}}{{end}} href="{{.Href}}"{{if .Tone}} data-tone="{{.Tone}}"{{end}}>{{else}}<article {{if .Urgent}}{{attrs . "ui-stat-card is-urgent"}}{{else}}{{attrs . "ui-stat-card"}}{{end}}{{if .Tone}} data-tone="{{.Tone}}"{{end}}>{{end}}
+  <span class="ui-stat-card__label">{{.Label}}</span>
+  <strong class="ui-stat-card__value">{{.Value}}</strong>
+  {{if .Delta}}<span class="ui-stat-card__delta">{{.Delta}}</span>{{end}}
+  {{if .Description}}<small class="ui-muted">{{.Description}}</small>{{end}}
+  {{.Body}}
+{{if .Href}}</a>{{else}}</article>{{end}}
+{{end}}
+{{define "kpi-card"}}{{template "stat-card" .}}{{end}}
+{{define "description-list"}}
+<dl {{attrs . "ui-dl"}} data-columns="{{or .Columns 2}}">
+  {{range .Items}}<div {{attrs . "ui-dl__item"}}><dt>{{or .Label .Term}}</dt><dd{{if .Numeric}} class="ui-tabular"{{end}}>{{if .Body}}{{.Body}}{{else if .Code}}<code>{{or .Value .Detail}}</code>{{else}}{{or .Value .Detail}}{{end}}</dd></div>{{end}}
+</dl>
+{{end}}
+{{define "dl"}}{{template "description-list" .}}{{end}}
+{{define "action-bar"}}
+<footer {{attrs . "ui-action-bar"}}>
+  {{if .Leading}}<div class="ui-action-bar__leading">{{.Leading}}</div>{{end}}
+  {{if or .Summary .Note}}<div class="ui-action-bar__summary">{{or .Summary .Note}}</div>{{end}}
+  <div class="ui-action-bar__actions">{{if .Actions}}{{.Actions}}{{else if .Trailing}}{{.Trailing}}{{else}}{{slot . "Body" "Content"}}{{end}}</div>
+</footer>
+{{end}}
+{{define "sticky-footer"}}{{template "action-bar" .}}{{end}}
+{{define "nav-tree"}}
+<nav {{attrs . "ui-nav-tree"}} aria-label="{{or .AriaLabel .Label (tr . "AriaLabel" "navigation" "Navigation")}}">
+  {{range .Groups}}<details class="ui-nav-tree__group"{{if or .Open (not .Collapsed)}} open{{end}}><summary><span>{{.Label}}</span>{{if .Count}}<span class="ui-muted">{{.Count}}</span>{{end}}</summary><ul class="ui-nav-tree__list">{{range .Items}}<li {{attrs . "ui-nav-tree__item"}}>{{if .Href}}<a class="ui-nav-tree__link" href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}><span>{{.Label}}</span>{{if .Count}}<small class="ui-muted">{{.Count}}</small>{{end}}</a>{{else}}<span class="ui-nav-tree__link">{{.Label}}</span>{{end}}{{if .Trailing}}<div class="ui-nav-tree__trailing">{{.Trailing}}</div>{{end}}{{.Body}}</li>{{end}}</ul></details>{{end}}
+  {{if .Items}}<ul class="ui-nav-tree__list">{{range .Items}}<li {{attrs . "ui-nav-tree__item"}}>{{if .Href}}<a class="ui-nav-tree__link" href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}><span>{{.Label}}</span>{{if .Count}}<small class="ui-muted">{{.Count}}</small>{{end}}</a>{{else}}<span class="ui-nav-tree__link">{{.Label}}</span>{{end}}{{if .Trailing}}<div class="ui-nav-tree__trailing">{{.Trailing}}</div>{{end}}{{.Body}}</li>{{end}}</ul>{{end}}
+</nav>
+{{end}}
+{{define "sidebar-tree"}}{{template "nav-tree" .}}{{end}}

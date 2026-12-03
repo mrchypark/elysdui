@@ -118,3 +118,16 @@
   <div id="{{.ID}}-panel" class="ui-popover{{if .PanelClass}} {{.PanelClass}}{{end}}" popover="{{or .PopoverMode "auto"}}"{{if .Label}} aria-label="{{.Label}}"{{end}}{{range $k, $v := .PanelAttrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{if .Body}}{{.Body}}{{else}}{{.Content}}{{end}}</div>
 </div>
 {{end}}
+
+{{define "chip"}}
+{{if or .Dismissible .RemoveAttrs .Href}}<span {{attrs . "ui-chip"}}>{{if .Href}}<a class="ui-chip__link" href="{{.Href}}">{{if .Body}}{{.Body}}{{else}}{{.Label}}{{end}}</a>{{else}}<span>{{if .Body}}{{.Body}}{{else}}{{.Label}}{{end}}</span>{{end}}{{if or .Dismissible .RemoveAttrs}}<button type="button" class="ui-chip__remove" aria-label="{{or .RemoveAriaLabel (printf "%s %s" (tr . "RemoveLabel" "remove" "Remove") .Label)}}"{{range $k, $v := .RemoveAttrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>×</button>{{end}}</span>{{else}}<button type="button" {{attrs . "ui-chip"}} aria-pressed="{{if .Pressed}}true{{else}}false{{end}}"{{if .Name}} name="{{.Name}}"{{end}}{{if .Value}} value="{{.Value}}"{{end}}{{if .Disabled}} disabled{{end}}>{{if .Body}}{{.Body}}{{else}}{{.Label}}{{end}}</button>{{end}}
+{{end}}
+
+{{define "chip-group"}}
+<div {{attrs . "ui-chip-group"}} data-ui-component="chip-group" role="group" aria-label="{{or .AriaLabel .Label "Filters"}}">
+  {{range .Items}}{{template "chip" .}}{{else}}{{if .EmptyText}}<span class="ui-chip-group__empty">{{.EmptyText}}</span>{{end}}{{end}}
+  {{.Body}}
+</div>
+{{end}}
+
+{{define "pin-bar"}}{{template "chip-group" .}}{{end}}
