@@ -89,10 +89,19 @@ func emitTokenLines(b *strings.Builder, t ThemeTokens) {
 			fmt.Fprintf(b, "%s:%s;", p[0], v)
 		}
 	}
+	if strings.TrimSpace(t.Line) != "" {
+		b.WriteString("--border:var(--color-line);--line:var(--color-line);")
+	}
+	if strings.TrimSpace(t.Ink) != "" {
+		b.WriteString("--ink:var(--color-ink);")
+	}
+	if strings.TrimSpace(t.Paper) != "" {
+		b.WriteString("--paper:var(--color-paper);")
+	}
 }
 
-// BrandThemeCSS renders :root and :root[data-theme='dark'] CSS variable rules for p
-// without overriding [data-ely-family] or forcing color-scheme.
+// BrandThemeCSS renders :root, :root[data-theme='dark'], and prefers-color-scheme:dark
+// CSS variable rules for p without overriding [data-ely-family] or forcing color-scheme.
 func BrandThemeCSS(p BrandPalette) template.CSS {
 	var b strings.Builder
 	var lightBuf, darkBuf strings.Builder
@@ -110,6 +119,9 @@ func BrandThemeCSS(p BrandPalette) template.CSS {
 		b.WriteString(":root[data-theme='dark']{")
 		b.WriteString(darkBuf.String())
 		b.WriteString("}")
+		b.WriteString("\n@media (prefers-color-scheme:dark){:root:not([data-theme='light']){")
+		b.WriteString(darkBuf.String())
+		b.WriteString("}}")
 	}
 	return template.CSS(b.String())
 }

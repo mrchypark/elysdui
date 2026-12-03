@@ -33,7 +33,7 @@ func TestIssues118To123(t *testing.T) {
 			t.Errorf("brand-theme missing %q:\n%s", want, s)
 		}
 	}
-	if strings.Contains(s, "[data-ely-family]") || strings.Contains(s, "color-scheme") {
+	if strings.Contains(s, "[data-ely-family]") || strings.Contains(s, "color-scheme:light") || strings.Contains(s, "color-scheme: light") {
 		t.Errorf("brand-theme must not clobber [data-ely-family] or force color-scheme:\n%s", s)
 	}
 
