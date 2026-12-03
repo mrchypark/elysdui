@@ -24,9 +24,10 @@ import (
 
 // Option supplies a submitted value, a label, and optional choice icons.
 type Option struct {
-	Value    string
-	Label    string
-	Body     template.HTML
+	Value       string
+	Label       string
+	Description string
+	Body        template.HTML
 	Class    string
 	Selected bool
 	Disabled bool
@@ -555,6 +556,7 @@ func Funcs() template.FuncMap {
 	return template.FuncMap{
 		"qrSVG": qrSVG, "barcodeSVG": barcodeSVG, "markdownHTML": markdownHTML, "tableCell": tableCellInfo, "tableColumn": tableColumnInfo, "datalistOption": datalistOptionInfo,
 		"attrs": buildAttrs, "slot": renderSlot, "openTag": openContainerTag, "closeTag": closeContainerTag, "openHeading": openHeadingTag, "closeHeading": closeHeadingTag,
+		"brandThemeStyle": BrandThemeStyle, "brandThemeCSS": BrandThemeCSS,
 		"withProps": func(source any, values ...any) (map[string]any, error) {
 			if len(values)%2 != 0 {
 				return nil, fmt.Errorf("withProps requires key/value pairs")

@@ -43,7 +43,7 @@
 </section>
 {{end}}
 {{define "app-shell"}}
-<div{{if .ID}} id="{{.ID}}"{{end}} class="ely-app-shell{{if .Class}} {{.Class}}{{end}}" data-ui-component="app-shell"{{if .Sidebar}} data-has-sidebar="true"{{end}}{{if .Inspector}} data-has-inspector="true"{{end}}{{if .SidebarCollapsed}} data-sidebar-collapsed="true"{{end}}{{if .InspectorCollapsed}} data-inspector-collapsed="true"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
+<div{{if .ID}} id="{{.ID}}"{{end}} class="ely-app-shell{{if .Class}} {{.Class}}{{end}}" data-ui-component="app-shell"{{if .Sidebar}} data-has-sidebar="true"{{end}}{{if .Inspector}} data-has-inspector="true"{{end}}{{if .SidebarCollapsed}} data-sidebar-collapsed="true"{{end}}{{if .InspectorCollapsed}} data-inspector-collapsed="true"{{end}}{{if or .StickyPanes .Sticky}} data-sticky-panes="true"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
   {{if .Header}}<header class="ely-app-shell__header">{{.Header}}</header>{{end}}
   {{if .Sidebar}}<aside class="ely-app-shell__sidebar" aria-label="{{or .SidebarLabel "Sidebar"}}">{{.Sidebar}}<div class="ely-app-shell__resizer" data-ely-shell-resizer="sidebar" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" aria-valuemin="180" aria-valuemax="480" aria-valuenow="248" tabindex="0"></div></aside>{{end}}
   <main{{if .MainID}} id="{{.MainID}}"{{end}} class="ely-app-shell__main">{{.Main}}</main>
@@ -73,7 +73,7 @@
 </section>
 {{end}}
 {{define "drawer"}}
-<aside{{if .ID}} id="{{.ID}}"{{end}} data-ui-component="drawer" data-side="{{or .Side "right"}}" class="ui-drawer{{if .Class}} {{.Class}}{{end}}" role="region" aria-label="{{or .Label .Title "Drawer"}}"{{if not .Open}} hidden{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
+<aside{{if .ID}} id="{{.ID}}"{{end}} data-ui-component="drawer" data-mode="{{or .Mode "overlay"}}" data-side="{{or .Side "right"}}" class="ui-drawer{{if .Class}} {{.Class}}{{end}}" role="region" aria-label="{{or .Label .Title "Drawer"}}"{{if not .Open}} hidden{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
   <header class="ui-drawer__header">{{if .Title}}<h2 class="ui-drawer__title">{{.Title}}</h2>{{end}}{{.Header}}{{template "button" (dict "Type" "button" "Variant" "ghost" "Size" "icon-sm" "Label" "×" "AriaLabel" (tr . "CloseLabel" "close" "Close") "Attrs" (dict "data-ui-drawer-close" (or .ID "")))}}</header>
   <div class="ui-drawer__body">{{if .Body}}{{.Body}}{{else}}{{.Content}}{{end}}</div>
   {{if .Footer}}<footer class="ui-drawer__footer">{{.Footer}}</footer>{{end}}
