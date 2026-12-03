@@ -37,6 +37,49 @@ type Option struct {
 	Group    string
 }
 
+// TableColumn configures a table header cell.
+type TableColumn struct {
+	Label string
+	Body  template.HTML
+	Class string
+	Attrs map[string]string
+}
+
+func tableColumnInfo(v any) TableColumn {
+	switch col := v.(type) {
+	case TableColumn:
+		return col
+	case *TableColumn:
+		if col != nil {
+			return *col
+		}
+		return TableColumn{}
+	case string:
+		return TableColumn{Label: col}
+	case map[string]any:
+		out := TableColumn{}
+		if s, ok := col["Label"].(string); ok {
+			out.Label = s
+		}
+		if b, ok := col["Body"].(template.HTML); ok {
+			out.Body = b
+		} else if s, ok := col["Body"].(string); ok && out.Label == "" {
+			out.Label = s
+		}
+		if s, ok := col["Class"].(string); ok {
+			out.Class = s
+		}
+		if a, ok := col["Attrs"].(map[string]string); ok {
+			out.Attrs = a
+		}
+		return out
+	case nil:
+		return TableColumn{}
+	default:
+		return TableColumn{Label: fmt.Sprint(v)}
+	}
+}
+
 // TableCell configures a table cell with either plain escaped Text or trusted Body HTML.
 type TableCell struct {
 	Text    string
@@ -138,7 +181,7 @@ func datalistOptionInfo(v any) Option {
 	}
 }
 
-var extraAttributeName = regexp.MustCompile(`^(data|aria|hx)-[a-z0-9]+(-[a-z0-9]+)*$`)
+var extraAttributeName = regexp.MustCompile(`^(?:role|draggable|(data|aria|hx)-[a-z0-9]+(-[a-z0-9]+)*)$`)
 
 // htmxEventAttributeName matches the htmx event handler family. htmx runs the
 // attribute value as JavaScript, so these names are never allowed.
@@ -499,7 +542,7 @@ func translateLabel(data any, prop, key, fallback string) string {
 
 func Funcs() template.FuncMap {
 	return template.FuncMap{
-		"qrSVG": qrSVG, "barcodeSVG": barcodeSVG, "markdownHTML": markdownHTML, "tableCell": tableCellInfo, "datalistOption": datalistOptionInfo,
+		"qrSVG": qrSVG, "barcodeSVG": barcodeSVG, "markdownHTML": markdownHTML, "tableCell": tableCellInfo, "tableColumn": tableColumnInfo, "datalistOption": datalistOptionInfo,
 		"withProps": func(source map[string]any, values ...any) (map[string]any, error) {
 			if len(values)%2 != 0 {
 				return nil, fmt.Errorf("withProps requires key/value pairs")

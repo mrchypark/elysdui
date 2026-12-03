@@ -22,6 +22,8 @@
 <span class="relative inline-flex size-4 shrink-0 align-middle">
   <input type="checkbox" class="{{$base}}{{if .Class}} {{.Class}}{{end}}"
          {{- if .ID}} id="{{.ID}}"{{end}}
+         {{- if .Title}} title="{{.Title}}"{{end}}
+         {{- if .Hidden}} hidden{{end}}
          {{- if .Name}} name="{{.Name}}"{{end}}
          {{- if .Value}} value="{{.Value}}"{{end}}
          {{- if .Checked}} checked{{end}}

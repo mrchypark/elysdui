@@ -22,6 +22,8 @@
 <span data-slot="switch" data-size="{{$size}}" class="{{$trackBase}} {{$trackSize}}{{if .Class}} {{.Class}}{{end}}">
   <input type="checkbox" switch role="switch" class="{{$inputBase}}"
          {{- if .ID}} id="{{.ID}}"{{end}}
+         {{- if .Title}} title="{{.Title}}"{{end}}
+         {{- if .Hidden}} hidden{{end}}
          {{- if .Name}} name="{{.Name}}"{{end}}
          {{- if .Value}} value="{{.Value}}"{{end}}
          {{- if .Checked}} checked{{end}}

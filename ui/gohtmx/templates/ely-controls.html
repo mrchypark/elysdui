@@ -6,14 +6,14 @@
 {{define "clearable-input"}}
 <div id="{{.ID}}" data-ui-component="clearable-input"{{if .Class}} class="{{.Class}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
   {{if .Label}}<label for="{{.ID}}-input">{{.Label}}</label>{{end}}
-  <div class="ely-control-row">{{template "input" (withProps . "ID" (printf "%s-input" .ID) "Attrs" nil)}}{{template "button" (dict "Type" "button" "Label" "Clear" "Variant" "ghost" "Size" "icon-sm" "Disabled" (or .Disabled .Readonly) "Attrs" (dict "data-ui-action" "clear" "aria-label" "Clear value"))}}</div>
+  <div class="ely-control-row">{{template "input" (withProps . "ID" (printf "%s-input" .ID) "Attrs" nil)}}{{template "button" (dict "Type" "button" "Label" (tr . "ClearLabel" "clear" "Clear") "Variant" "ghost" "Size" "icon-sm" "Disabled" (or .Disabled .Readonly) "Attrs" (dict "data-ui-action" "clear" "aria-label" (tr . "ClearAriaLabel" "clear_value" "Clear value")))}}</div>
 </div>
 {{end}}
 
 {{define "password-input"}}
 <div id="{{.ID}}" data-ui-component="password-input"{{if .Class}} class="{{.Class}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
   {{if .Label}}<label for="{{.ID}}-input">{{.Label}}</label>{{end}}
-  <div class="ely-control-row">{{template "input" (withProps . "ID" (printf "%s-input" .ID) "Type" "password" "Attrs" nil)}}{{template "button" (dict "Type" "button" "Label" "Show" "Variant" "ghost" "Size" "icon-sm" "Disabled" .Disabled "Attrs" (dict "data-ui-action" "password-toggle" "aria-label" "Show password" "aria-pressed" "false"))}}</div>
+  <div class="ely-control-row">{{template "input" (withProps . "ID" (printf "%s-input" .ID) "Type" "password" "Attrs" nil)}}{{template "button" (dict "Type" "button" "Label" (tr . "ShowLabel" "show" "Show") "Variant" "ghost" "Size" "icon-sm" "Disabled" .Disabled "Attrs" (dict "data-ui-action" "password-toggle" "aria-label" (tr . "ShowAriaLabel" "show_password" "Show password") "aria-pressed" "false"))}}</div>
 </div>
 {{end}}
 
@@ -38,9 +38,9 @@
 {{define "key-value-input"}}
 <div id="{{.ID}}" data-ui-component="key-value-input"{{if .Class}} class="{{.Class}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
   {{if .Label}}<p class="ely-control-label">{{.Label}}</p>{{end}}
-  <div data-ui-key-values>{{range $i, $item := .Items}}{{$removeLabel := "Remove pair"}}{{if $item.Key}}{{$removeLabel = printf "Remove %s pair" $item.Key}}{{end}}{{$rowDisabled := or $.Disabled $item.Disabled}}<div class="ely-control-row" data-ui-key-value>{{template "input" (dict "ID" (printf "%s-key-%d" $.ID $i) "Name" (printf "%s[key]" $.Name) "Value" $item.Key "Placeholder" $.Placeholder "Disabled" $rowDisabled)}}{{template "input" (dict "ID" (printf "%s-value-%d" $.ID $i) "Name" (printf "%s[value]" $.Name) "Value" $item.Value "Placeholder" $.Placeholder "Disabled" $rowDisabled)}}{{template "button" (dict "Type" "button" "Label" "Remove" "Disabled" $rowDisabled "Attrs" (dict "data-ui-action" "remove-pair" "aria-label" $removeLabel))}}</div>{{end}}</div>
-  <template data-ui-key-value-template><div class="ely-control-row" data-ui-key-value>{{template "input" (dict "Name" (printf "%s[key]" .Name) "Placeholder" .Placeholder "Disabled" .Disabled)}}{{template "input" (dict "Name" (printf "%s[value]" .Name) "Placeholder" .Placeholder "Disabled" .Disabled)}}{{template "button" (dict "Type" "button" "Label" "Remove" "Disabled" .Disabled "Attrs" (dict "data-ui-action" "remove-pair" "aria-label" "Remove pair"))}}</div></template>
-  {{template "button" (dict "Type" "button" "Label" "Add" "Disabled" .Disabled "Attrs" (dict "data-ui-action" "add-pair"))}}
+  <div data-ui-key-values>{{range $i, $item := .Items}}{{$removeLabel := tr $ "RemoveAriaLabel" "remove_pair" "Remove pair"}}{{if $item.Key}}{{$removeLabel = printf "Remove %s pair" $item.Key}}{{end}}{{$rowDisabled := or $.Disabled $item.Disabled}}<div class="ely-control-row" data-ui-key-value>{{template "input" (dict "ID" (printf "%s-key-%d" $.ID $i) "Name" (printf "%s[key]" $.Name) "Value" $item.Key "Placeholder" $.Placeholder "Disabled" $rowDisabled)}}{{template "input" (dict "ID" (printf "%s-value-%d" $.ID $i) "Name" (printf "%s[value]" $.Name) "Value" $item.Value "Placeholder" $.Placeholder "Disabled" $rowDisabled)}}{{template "button" (dict "Type" "button" "Label" (tr $ "RemoveLabel" "remove" "Remove") "Disabled" $rowDisabled "Attrs" (dict "data-ui-action" "remove-pair" "aria-label" $removeLabel))}}</div>{{end}}</div>
+  <template data-ui-key-value-template><div class="ely-control-row" data-ui-key-value>{{template "input" (dict "Name" (printf "%s[key]" .Name) "Placeholder" .Placeholder "Disabled" .Disabled)}}{{template "input" (dict "Name" (printf "%s[value]" .Name) "Placeholder" .Placeholder "Disabled" .Disabled)}}{{template "button" (dict "Type" "button" "Label" (tr . "RemoveLabel" "remove" "Remove") "Disabled" .Disabled "Attrs" (dict "data-ui-action" "remove-pair" "aria-label" (tr . "RemoveAriaLabel" "remove_pair" "Remove pair")))}}</div></template>
+  {{template "button" (dict "Type" "button" "Label" (tr . "AddLabel" "add" "Add") "Disabled" .Disabled "Attrs" (dict "data-ui-action" "add-pair"))}}
 </div>
 {{end}}
 
@@ -48,7 +48,7 @@
 <div id="{{.ID}}" data-ui-component="file-dropzone"{{if .Class}} class="{{.Class}}"{{end}}{{if .DropZone}} data-ui-dropzone{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
   {{if .Label}}<label for="{{.ID}}-input">{{.Label}}</label>{{end}}
   {{template "input" (dict "ID" (printf "%s-input" .ID) "Name" .Name "Type" "file" "AriaLabel" (or .AriaLabel .Label "Choose files") "Class" $fileClass "Accept" .Accept "Multiple" .Multiple "Required" .Required "Disabled" .Disabled "Attrs" (dict "data-ui-file-input" "true"))}}
-  {{if .DropZone}}<span class="ui-dropzone-icon" aria-hidden="true"></span><span>{{if .Multiple}}Drop files here{{else}}Drop a file here{{end}}</span>{{if .Hint}}<small>{{.Hint}}</small>{{end}}{{template "button" (dict "Type" "button" "Label" "Browse" "Variant" "outline" "Disabled" .Disabled "Attrs" (dict "data-ui-file-browse" "true"))}}{{end}}
+  {{if .DropZone}}<span class="ui-dropzone-icon" aria-hidden="true"></span><span>{{if .Multiple}}{{tr . "DropMultipleLabel" "drop_files_here" "Drop files here"}}{{else}}{{tr . "DropSingleLabel" "drop_file_here" "Drop a file here"}}{{end}}</span>{{if .Hint}}<small>{{.Hint}}</small>{{end}}{{template "button" (dict "Type" "button" "Label" (tr . "BrowseLabel" "browse" "Browse") "Variant" "outline" "Disabled" .Disabled "Attrs" (dict "data-ui-file-browse" "true"))}}{{end}}
   <output data-ui-file-names></output><output data-ui-file-error role="status" aria-live="polite"></output>
 </div>
 {{end}}
@@ -70,9 +70,9 @@
   {{if .Label}}<label for="{{.ID}}-fallback">{{.Label}}</label>{{end}}
   <div class="ui-signature-surface"><canvas id="{{.ID}}-canvas" data-ui-signature aria-label="{{or .Label "Signature"}}"{{if .Disabled}} aria-disabled="true"{{end}}></canvas><span class="ui-signature-guide" aria-hidden="true">×&nbsp; Sign here</span></div>
   {{template "input" (dict "Type" "hidden" "Name" .Name "Value" .Value "Disabled" true "Attrs" (dict "data-ui-signature-value" ""))}}
-  {{template "button" (dict "Type" "button" "Label" "Clear" "AriaLabel" "Clear signature" "Variant" "ghost" "Disabled" .Disabled "Attrs" (dict "data-ui-signature-clear" ""))}}
-  <output data-ui-signature-count aria-live="polite">0 strokes</output>
-  <details class="ui-signature-typing"{{if .Value}} open{{end}}><summary>Type a signature</summary>{{template "textarea" (dict "ID" (printf "%s-fallback" .ID) "Name" .Name "AriaLabel" (or .Label "Typed signature") "Value" .Value "Placeholder" .Placeholder "Required" .Required "Disabled" .Disabled)}}</details>
+  {{template "button" (dict "Type" "button" "Label" (tr . "ClearLabel" "clear" "Clear") "AriaLabel" (tr . "ClearAriaLabel" "clear_signature" "Clear signature") "Variant" "ghost" "Disabled" .Disabled "Attrs" (dict "data-ui-signature-clear" ""))}}
+  <output data-ui-signature-count aria-live="polite">{{tr . "StrokesLabel" "zero_strokes" "0 strokes"}}</output>
+  <details class="ui-signature-typing"{{if .Value}} open{{end}}><summary>{{tr . "TypeSignatureLabel" "type_signature" "Type a signature"}}</summary>{{template "textarea" (dict "ID" (printf "%s-fallback" .ID) "Name" .Name "AriaLabel" (or .Label "Typed signature") "Value" .Value "Placeholder" .Placeholder "Required" .Required "Disabled" .Disabled)}}</details>
 </div>
 {{end}}
 
@@ -107,7 +107,7 @@
 {{define "tabs"}}
 <div id="{{.ID}}" data-ui-component="tabs"{{if .Class}} class="{{.Class}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
   {{if .Label}}<p id="{{.ID}}-label" class="ely-control-label">{{.Label}}</p>{{end}}
-  <div role="tablist"{{if .Label}} aria-labelledby="{{.ID}}-label"{{end}}>{{range $i, $item := .Items}}{{$selected := or (eq $item.Value $.Value) (and (not $.Value) (eq $i 0))}}{{if $item.Href}}{{$attrs := dict}}{{if $selected}}{{$attrs = withProps $attrs "aria-current" "page"}}{{end}}{{range $k, $v := $item.Attrs}}{{$attrs = withProps $attrs $k $v}}{{end}}{{template "button" (dict "ID" (printf "%s-tab-%d" $.ID $i) "Variant" "ghost" "Href" $item.Href "Label" $item.Label "Class" $item.Class "Disabled" $.Disabled "Attrs" $attrs)}}{{else}}{{$attrs := dict "data-ui-tab" "true" "aria-controls" (printf "%s-panel-%d" $.ID $i) "aria-selected" (printf "%t" $selected)}}{{range $k, $v := $item.Attrs}}{{$attrs = withProps $attrs $k $v}}{{end}}{{template "button" (dict "ID" (printf "%s-tab-%d" $.ID $i) "Type" "button" "Variant" "ghost" "Role" "tab" "Label" $item.Label "Class" $item.Class "Disabled" $.Disabled "Attrs" $attrs)}}{{end}}{{end}}</div>
+  <div role="tablist"{{if .Label}} aria-labelledby="{{.ID}}-label"{{end}}>{{range $i, $item := .Items}}{{$selected := or (eq $item.Value $.Value) (and (not $.Value) (eq $i 0))}}{{if $item.Href}}{{$attrs := dict}}{{if $selected}}{{$attrs = withProps $attrs "aria-current" "page"}}{{end}}{{range $k, $v := $item.Attrs}}{{$attrs = withProps $attrs $k $v}}{{end}}{{template "button" (dict "ID" (printf "%s-tab-%d" $.ID $i) "Variant" "ghost" "Href" $item.Href "Label" $item.Label "Class" $item.Class "Disabled" (or $.Disabled $item.Disabled) "AriaDisabled" $item.AriaDisabled "Attrs" $attrs)}}{{else}}{{$attrs := dict "data-ui-tab" "true" "aria-controls" (printf "%s-panel-%d" $.ID $i) "aria-selected" (printf "%t" $selected)}}{{range $k, $v := $item.Attrs}}{{$attrs = withProps $attrs $k $v}}{{end}}{{template "button" (dict "ID" (printf "%s-tab-%d" $.ID $i) "Type" "button" "Variant" "ghost" "Role" "tab" "Label" $item.Label "Class" $item.Class "Disabled" (or $.Disabled $item.Disabled) "AriaDisabled" $item.AriaDisabled "Attrs" $attrs)}}{{end}}{{end}}</div>
   {{range $i, $item := .Items}}{{if or (not $item.Href) $item.Content $item.PanelAttrs}}<section id="{{$.ID}}-panel-{{$i}}" role="tabpanel" aria-labelledby="{{$.ID}}-tab-{{$i}}" data-ui-tab-panel{{if $item.PanelClass}} class="{{$item.PanelClass}}"{{end}}{{if not (or (eq $item.Value $.Value) (and (not $.Value) (eq $i 0)))}} hidden{{end}}{{range $k, $v := $item.PanelAttrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{$item.Content}}</section>{{end}}{{end}}
 </div>
 {{end}}

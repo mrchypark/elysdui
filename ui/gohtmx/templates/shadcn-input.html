@@ -73,6 +73,8 @@
 <input type="{{$type}}"
        class="{{$base}}{{if .Class}} {{.Class}}{{end}}"
        {{- if .ID}} id="{{.ID}}"{{end}}
+       {{- if .Title}} title="{{.Title}}"{{end}}
+       {{- if .Hidden}} hidden{{end}}
        {{- if .Name}} name="{{.Name}}"{{end}}
        {{- if ne .Value nil}} value="{{.Value}}"{{end}}
        {{- if .Placeholder}} placeholder="{{.Placeholder}}"{{end}}
