@@ -81,7 +81,10 @@ func Build() (Manifest, []TestFixture, error) {
 		templateName := c.Template
 		fixed := map[string]any{"ID": "generated-control"}
 		if c.Component != "" {
-			d, _ := ui.ResolveComponent(c.Chapter, c.Component)
+			d, err := ui.ResolveComponent(c.Chapter, c.Component)
+			if err != nil {
+				return manifest, nil, fmt.Errorf("%s: %w", key, err)
+			}
 			templateName = d.Template
 			fixed["Kind"], fixed["Chapter"], fixed["Variant"], fixed["ComponentName"] = d.Name, d.Chapter, c.Component, c.Component
 		}
@@ -95,7 +98,10 @@ func Build() (Manifest, []TestFixture, error) {
 			if err != nil {
 				return manifest, nil, err
 			}
-			m := v.(map[string]any)
+			m, ok := v.(map[string]any)
+			if !ok {
+				return manifest, nil, fmt.Errorf("%s: fixture props must be an object", key)
+			}
 			canonical = append(canonical, m)
 			full = merge(full, infer(m))
 		}
@@ -120,7 +126,10 @@ func Build() (Manifest, []TestFixture, error) {
 			if err != nil {
 				return manifest, nil, fmt.Errorf("fixture %s: %w", key, err)
 			}
-			encoded, _ := json.Marshal(props)
+			encoded, err := json.Marshal(props)
+			if err != nil {
+				return manifest, nil, fmt.Errorf("fixture %s: %w", key, err)
+			}
 			hash := string(encoded)
 			if previous, exists := seen[hash]; exists {
 				fixtures[previous].Sources = append(fixtures[previous].Sources, f.Source)
@@ -138,19 +147,34 @@ func Build() (Manifest, []TestFixture, error) {
 	})
 	// Hash source content, not modification times, and never the generated files.
 	hash := sha256.New()
-	data, _ := ui.Files.ReadFile("components.json")
+	data, err := ui.Files.ReadFile("components.json")
+	if err != nil {
+		return manifest, nil, err
+	}
 	hash.Write(data)
-	entries, _ := ui.Files.ReadDir("templates")
+	entries, err := ui.Files.ReadDir("templates")
+	if err != nil {
+		return manifest, nil, err
+	}
 	for _, entry := range entries {
 		if !entry.IsDir() {
-			data, _ := ui.Files.ReadFile("templates/" + entry.Name())
+			data, err := ui.Files.ReadFile("templates/" + entry.Name())
+			if err != nil {
+				return manifest, nil, err
+			}
 			hash.Write([]byte(entry.Name()))
 			hash.Write(data)
 		}
 	}
-	evidence, _ := json.Marshal(fixtures)
+	evidence, err := json.Marshal(fixtures)
+	if err != nil {
+		return manifest, nil, err
+	}
 	hash.Write(evidence)
-	basic, _ := json.Marshal(BasicFixtures())
+	basic, err := json.Marshal(BasicFixtures())
+	if err != nil {
+		return manifest, nil, err
+	}
 	hash.Write(basic)
 	manifest.SourceHash = hex.EncodeToString(hash.Sum(nil))
 
@@ -172,7 +196,10 @@ func Encode() (manifest, fixtures []byte, err error) {
 	compress := func(data []byte) ([]byte, error) {
 		var b bytes.Buffer
 		w := gzip.NewWriter(&b)
-		if _, err := w.Write(append(data, '\n')); err != nil {
+		if _, err := w.Write(data); err != nil {
+			return nil, err
+		}
+		if _, err := w.Write([]byte{'\n'}); err != nil {
 			return nil, err
 		}
 		if err := w.Close(); err != nil {

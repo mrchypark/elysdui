@@ -314,3 +314,50 @@ func TestReviewedStructuredDataAndNestedSelectors(t *testing.T) {
 		}
 	}
 }
+
+func TestOneOfDistinctObjectsRejectsDefaultedRequiredDiscriminator(t *testing.T) {
+	r := NewRegistry()
+	err := r.Register(Definition{
+		Name: "ambiguous-oneof",
+		Properties: map[string]Property{
+			"item": {
+				OneOf: []Property{
+					{
+						Type: Object,
+						Properties: map[string]Property{
+							"kind": {Type: String, Enum: []string{"a"}, Required: true, Default: "a"},
+						},
+					},
+					{
+						Type: Object,
+						Properties: map[string]Property{
+							"kind": {Type: String, Enum: []string{"b"}, Required: true, Default: "b"},
+						},
+					},
+				},
+			},
+		},
+	})
+	if err == nil {
+		t.Fatal("expected defaulted required discriminator in oneOf to be rejected")
+	}
+}
+
+func TestOneOfWorkBudgetMonotonic(t *testing.T) {
+	b := newValueBudget()
+	// Simulate failed oneOf attempt that rolls back values/bytes, but keeps work.
+	attempt := *b
+	if err := attempt.consume(8); err != nil {
+		t.Fatal(err)
+	}
+	if b.values != 0 || b.bytes != 0 {
+		t.Fatalf("expected parent values/bytes unchanged, got %+v", *b)
+	}
+	if *b.work != 1 {
+		t.Fatalf("expected shared work counter = 1, got %d", *b.work)
+	}
+	*b.work = MaxValues * 8
+	if err := attempt.consume(8); err == nil {
+		t.Fatal("expected monotonic work budget limit error")
+	}
+}

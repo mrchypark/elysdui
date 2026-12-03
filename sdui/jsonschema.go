@@ -217,6 +217,10 @@ func propertySchema(property Property) map[string]any {
 				schema["pattern"] = dataToken.String()
 			case "numeric-token":
 				schema["pattern"] = numericToken.String()
+				if limit > 128 {
+					schema["maxLength"] = 128
+					schema["x-ely-maxBytes"] = 128
+				}
 			}
 			if property.formatRule != nil && property.formatRule.Pattern != "" {
 				schema["pattern"] = property.formatRule.Pattern

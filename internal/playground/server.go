@@ -92,7 +92,8 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if h, _, e := net.SplitHostPort(host); e == nil {
 		host = h
 	}
-	if host != "localhost" && host != "127.0.0.1" && host != "::1" {
+	host = strings.Trim(host, "[]")
+	if !strings.EqualFold(host, "localhost") && host != "127.0.0.1" && host != "::1" {
 		http.Error(w, "loopback Host required", 403)
 		return
 	}
@@ -110,7 +111,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "POST" {
 		origin := r.Header.Get("Origin")
 		u, e := url.Parse(origin)
-		if origin != "" && (e != nil || u.Scheme != "http" || u.Host != r.Host) {
+		if origin != "" && (e != nil || u.Scheme != "http" || !strings.EqualFold(u.Host, r.Host)) {
 			respond(w, 403, map[string]string{"error": "Same-origin requests required"})
 			return
 		}
@@ -256,9 +257,11 @@ func (s *server) preview(w http.ResponseWriter, r *http.Request) {
 	}
 	// Measure submitted screen JSON (including authored whitespace) and renderer markup,
 	// API envelope, HTTP headers, assets, or browser-native request compression.
+	enc := httpencoding.NewEncoderSet(options)
+	defer enc.Close()
 	sizes := map[string]any{}
 	for name, source := range map[string][]byte{"json": input.Screen, "html": rendered.Bytes()} {
-		result, e := measure(source, options)
+		result, e := measureWithEncoder(enc, source, options)
 		if e != nil {
 			fail(e)
 			return
@@ -284,6 +287,10 @@ func (s *server) preview(w http.ResponseWriter, r *http.Request) {
 func measure(source []byte, options httpencoding.Options) (map[string]any, error) {
 	enc := httpencoding.NewEncoderSet(options)
 	defer enc.Close()
+	return measureWithEncoder(enc, source, options)
+}
+
+func measureWithEncoder(enc *httpencoding.EncoderSet, source []byte, options httpencoding.Options) (map[string]any, error) {
 	variants := map[string][]byte{"identity": source}
 	result := map[string]any{"identity": len(source)}
 	for _, coding := range []string{"gzip", "br", "zstd"} {
@@ -351,7 +358,7 @@ func previewDocumentWithTheme(source, assets string, readAsset func(string) ([]b
 				attrs := c.Attr[:0]
 				for _, a := range c.Attr {
 					k := strings.ToLower(a.Key)
-					if strings.HasPrefix(k, "on") || k == "href" || k == "src" || k == "srcset" || k == "action" || k == "formaction" || k == "poster" || k == "ping" || k == "target" || k == "autofocus" || k == "style" {
+					if strings.HasPrefix(k, "on") || k == "href" || k == "xlink:href" || k == "src" || k == "srcset" || k == "action" || k == "formaction" || k == "poster" || k == "background" || k == "usemap" || k == "ping" || k == "target" || k == "autofocus" || k == "style" {
 						continue
 					}
 					attrs = append(attrs, a)
@@ -375,6 +382,9 @@ func previewDocumentWithTheme(source, assets string, readAsset func(string) ([]b
 		css.WriteByte('\n')
 	}
 	css.WriteString(themeCSS)
+	if strings.Contains(strings.ToLower(css.String()), "</style") {
+		return "", fmt.Errorf("playground: invalid stylesheet content")
+	}
 	sum := sha256.Sum256(css.Bytes())
 	var b bytes.Buffer
 	fmt.Fprintf(&b, `<!doctype html><html lang="en" data-theme="%s"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-%s'; img-src 'none'; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><style>%s</style></head><body>`, mode, base64.StdEncoding.EncodeToString(sum[:]), css.String())

@@ -6,13 +6,57 @@ import (
 	"bytes"
 	"compress/gzip"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/andybalholm/brotli"
 	"github.com/klauspost/compress/zstd"
 )
+
+var (
+	gzipPools   sync.Map // int -> *sync.Pool
+	brotliPools sync.Map // int -> *sync.Pool
+	zstdCache   sync.Map // int -> *zstd.Encoder
+)
+
+func gzipPoolFor(level int) *sync.Pool {
+	if p, ok := gzipPools.Load(level); ok {
+		return p.(*sync.Pool)
+	}
+	p := &sync.Pool{}
+	actual, _ := gzipPools.LoadOrStore(level, p)
+	return actual.(*sync.Pool)
+}
+
+func brotliPoolFor(level int) *sync.Pool {
+	if p, ok := brotliPools.Load(level); ok {
+		return p.(*sync.Pool)
+	}
+	p := &sync.Pool{
+		New: func() any { return brotli.NewWriterLevel(io.Discard, level) },
+	}
+	actual, _ := brotliPools.LoadOrStore(level, p)
+	return actual.(*sync.Pool)
+}
+
+func zstdEncoderFor(level int) (*zstd.Encoder, error) {
+	if enc, ok := zstdCache.Load(level); ok {
+		return enc.(*zstd.Encoder), nil
+	}
+	enc, err := zstd.NewWriter(nil, zstd.WithEncoderLevel(zstd.EncoderLevelFromZstd(level)))
+	if err != nil {
+		return nil, err
+	}
+	actual, loaded := zstdCache.LoadOrStore(level, enc)
+	if loaded {
+		_ = enc.Close()
+		return actual.(*zstd.Encoder), nil
+	}
+	return enc, nil
+}
 
 // Encode encodes one complete representation. identity returns data unchanged.
 func Encode(data []byte, coding string) ([]byte, error) {
@@ -22,40 +66,59 @@ func Encode(data []byte, coding string) ([]byte, error) {
 
 // EncodeWithOptions encodes using validated, normalized options.
 func EncodeWithOptions(data []byte, coding string, options Options) ([]byte, error) {
-	var b bytes.Buffer
 	switch coding {
 	case "identity":
 		return data, nil
 	case "gzip":
-		w, err := gzip.NewWriterLevel(&b, options.GzipLevel)
-		if err != nil {
-			return nil, err
+		var b bytes.Buffer
+		pool := gzipPoolFor(options.GzipLevel)
+		var w *gzip.Writer
+		if pooled := pool.Get(); pooled != nil {
+			w = pooled.(*gzip.Writer)
+			w.Reset(&b)
+		} else {
+			var err error
+			w, err = gzip.NewWriterLevel(&b, options.GzipLevel)
+			if err != nil {
+				return nil, err
+			}
 		}
+		defer func() {
+			w.Reset(io.Discard)
+			pool.Put(w)
+		}()
 		if _, err := w.Write(data); err != nil {
 			return nil, err
 		}
 		if err := w.Close(); err != nil {
 			return nil, err
 		}
+		return b.Bytes(), nil
 	case "br":
-		w := brotli.NewWriterLevel(&b, options.BrotliLevel)
+		var b bytes.Buffer
+		pool := brotliPoolFor(options.BrotliLevel)
+		w := pool.Get().(*brotli.Writer)
+		w.Reset(&b)
+		defer func() {
+			w.Reset(io.Discard)
+			pool.Put(w)
+		}()
 		if _, err := w.Write(data); err != nil {
 			return nil, err
 		}
 		if err := w.Close(); err != nil {
 			return nil, err
 		}
+		return b.Bytes(), nil
 	case "zstd":
-		w, err := zstd.NewWriter(nil, zstd.WithEncoderConcurrency(1), zstd.WithEncoderLevel(zstd.EncoderLevelFromZstd(options.ZstdLevel)))
+		w, err := zstdEncoderFor(options.ZstdLevel)
 		if err != nil {
 			return nil, err
 		}
-		defer w.Close()
 		return w.EncodeAll(data, nil), nil
 	default:
 		return nil, fmt.Errorf("unsupported content coding %q", coding)
 	}
-	return b.Bytes(), nil
 }
 
 // Negotiate chooses zstd, br, gzip or identity, in server preference order when
@@ -69,35 +132,71 @@ func Negotiate(header string) (string, bool) {
 // or excluded; *;q=0 also excludes implicit identity. Malformed qualities are
 // treated as zero and conflicting duplicates use the least permissive quality.
 func NegotiateAvailable(header string, available ...string) (string, bool) {
+	return negotiateParsed(parseAcceptEncoding(header), available...)
+}
+
+func parseAcceptEncoding(header string) map[string]int {
 	qualities := make(map[string]int)
-	for _, item := range strings.Split(header, ",") {
-		parts := strings.Split(item, ";")
-		coding := strings.ToLower(strings.TrimSpace(parts[0]))
-		if coding == "" {
-			continue
-		}
-		q := 1000
-		if len(parts) > 1 {
-			key, value, found := strings.Cut(strings.TrimSpace(parts[1]), "=")
-			if len(parts) != 2 || !found || !strings.EqualFold(strings.TrimSpace(key), "q") {
-				q = 0
-			} else {
-				q = quality(strings.TrimSpace(value))
+	count := 0
+	for rest := header; rest != "" && count < 64; {
+		var item string
+		var hasMore bool
+		item, rest, hasMore = strings.Cut(rest, ",")
+		count++
+		rawCoding, rawParams, hasParams := strings.Cut(item, ";")
+		coding := strings.ToLower(strings.TrimSpace(rawCoding))
+		if coding != "" {
+			q := 1000
+			if hasParams {
+				param, extra, hasExtra := strings.Cut(rawParams, ";")
+				_ = extra
+				key, value, found := strings.Cut(strings.TrimSpace(param), "=")
+				if hasExtra || !found || !strings.EqualFold(strings.TrimSpace(key), "q") {
+					q = 0
+				} else {
+					q = quality(strings.TrimSpace(value))
+				}
+			}
+			if previous, ok := qualities[coding]; !ok || q < previous {
+				qualities[coding] = q
 			}
 		}
-		if previous, ok := qualities[coding]; !ok || q < previous {
-			qualities[coding] = q
+		if !hasMore {
+			break
 		}
 	}
+	return qualities
+}
+
+func codingQuality(qualities map[string]int, coding string) int {
+	lower := strings.ToLower(coding)
+	if q, explicit := qualities[lower]; explicit {
+		return q
+	}
+	if lower == "identity" {
+		wildcard, wildcardSet := qualities["*"]
+		if !wildcardSet || wildcard > 0 {
+			if wildcardSet {
+				return wildcard
+			}
+			return 1000
+		}
+		return 0
+	}
+	return qualities["*"]
+}
+
+func negotiateParsed(qualities map[string]int, available ...string) (string, bool) {
 	best, bestQ := "", 0
 	identity := false
 	for _, coding := range available {
-		if coding == "identity" {
+		lower := strings.ToLower(coding)
+		if lower == "identity" {
 			identity = true
 		}
-		q, explicit := qualities[coding]
+		q, explicit := qualities[lower]
 		if !explicit {
-			if coding == "identity" {
+			if lower == "identity" {
 				continue
 			}
 			q = qualities["*"]

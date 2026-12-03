@@ -31,12 +31,25 @@ var numericToken = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?$`)
 var dataToken = regexp.MustCompile(`^([A-Za-z0-9_][A-Za-z0-9_. -]{0,127}|#[A-Fa-f0-9]{3,8})$`)
 
 // A normalization budget is shared across properties by the compiler/renderer.
-// Union probes use independent copies, so rejected candidates do not consume it.
-type valueBudget struct{ values, bytes int }
+// Union probes use independent copies for output size, while sharing a monotonic
+// work counter so nested oneOf backtracking remains bounded.
+type valueBudget struct {
+	values, bytes int
+	work          *int
+}
 
-func newValueBudget() *valueBudget { return &valueBudget{} }
+func newValueBudget() *valueBudget {
+	work := 0
+	return &valueBudget{work: &work}
+}
 func (b *valueBudget) consume(bytes int) error {
 	b.values++
+	if b.work != nil {
+		*b.work++
+		if *b.work > MaxValues*8 {
+			return fmt.Errorf("normalization work exceeds %d", MaxValues*8)
+		}
+	}
 	if err := b.addBytes(bytes); err != nil {
 		return err
 	}
@@ -328,18 +341,18 @@ func disjointEnums(a, b []string) bool {
 	return true
 }
 func distinctObjects(a, b Property) bool {
-	// A required field rejected by the other closed shape proves disjointness.
+	// A required field without a default rejected by the other closed shape proves disjointness.
 	for key, p := range a.Properties {
 		q, exists := b.Properties[key]
-		if p.Required && !exists && b.AdditionalProperties == nil {
+		if p.Required && p.Default == nil && !exists && b.AdditionalProperties == nil {
 			return true
 		}
-		if p.Required && q.Required && p.Type == String && q.Type == String && disjointEnums(p.Enum, q.Enum) {
+		if p.Required && p.Default == nil && q.Required && q.Default == nil && p.Type == String && q.Type == String && disjointEnums(p.Enum, q.Enum) {
 			return true
 		}
 	}
 	for key, q := range b.Properties {
-		if q.Required {
+		if q.Required && q.Default == nil {
 			if _, exists := a.Properties[key]; !exists && a.AdditionalProperties == nil {
 				return true
 			}
@@ -587,7 +600,8 @@ func normalizeValue(p Property, value any, budget *valueBudget, depth int) (any,
 			result[target] = normalized
 			seen[key] = true
 		}
-		for key, child := range p.Properties {
+		for _, key := range sortedKeys(p.Properties) {
+			child := p.Properties[key]
 			if seen[key] {
 				continue
 			}
@@ -798,9 +812,8 @@ func copyNormalizedValue(value any, budget *valueBudget, depth int) (any, error)
 	case nil, bool, int, float64:
 		return v, nil
 	case string:
-		budget.bytes += len(v)
-		if budget.bytes > MaxNormalizationBytes {
-			return nil, fmt.Errorf("normalized data exceeds limit")
+		if err := budget.addBytes(len(v)); err != nil {
+			return nil, err
 		}
 		return v, nil
 	case []any:
@@ -816,7 +829,9 @@ func copyNormalizedValue(value any, budget *valueBudget, depth int) (any, error)
 	case map[string]any:
 		result := make(map[string]any, len(v))
 		for key, item := range v {
-			budget.bytes += len(key)
+			if err := budget.addBytes(len(key)); err != nil {
+				return nil, err
+			}
 			child, err := copyNormalizedValue(item, budget, depth+1)
 			if err != nil {
 				return nil, err

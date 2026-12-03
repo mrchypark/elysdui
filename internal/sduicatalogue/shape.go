@@ -151,10 +151,19 @@ func ensure(p Property, parts []string, hint string) Property {
 		return p
 	}
 	if len(p.OneOf) > 0 {
+		matched := false
 		for i, v := range p.OneOf {
 			if (parts[0] == "*" && (v.Type == "array" || v.Type == "object")) || (parts[0] != "*" && v.Type == "object") {
 				p.OneOf[i] = ensure(v, parts, hint)
+				matched = true
 			}
+		}
+		if !matched {
+			kind := "object"
+			if parts[0] == "*" {
+				kind = "array"
+			}
+			p.OneOf = append(p.OneOf, ensure(Property{Type: kind}, parts, hint))
 		}
 		return p
 	}
@@ -298,6 +307,10 @@ func schemaFor(full Property, a *analysis, allowHTML bool) (map[string]Property,
 				}
 				if next == "Target" && a.fixed["Chapter"] == "overlays" {
 					excluded = append(excluded, Exclusion{next, "arbitrary DOM selectors require a host-owned scoped target"})
+					continue
+				}
+				if next == "Target" && a.fixed["Chapter"] == nil {
+					excluded = append(excluded, Exclusion{next, "link target attributes are host-owned"})
 					continue
 				}
 				if !used(a, next) {
@@ -469,6 +482,9 @@ func project(p Property, v any, path string) (any, []Exclusion, error) {
 		}
 		return out, excluded, nil
 	case "array":
+		if p.Items == nil {
+			return v, nil, nil
+		}
 		arr, ok := v.([]any)
 		if !ok {
 			return v, nil, nil

@@ -10,6 +10,9 @@ import (
 func main() {
 	dir := flag.String("dir", "dist/playground", "output directory")
 	flag.Parse()
+	if flag.NArg() > 0 || *dir == "" {
+		log.Fatal("usage: sdui-playground-static [-dir DIR]")
+	}
 	if err := playground.ExportStatic(*dir); err != nil {
 		log.Fatal(err)
 	}

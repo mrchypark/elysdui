@@ -152,9 +152,17 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			if len(s.sessions) >= maxDemoSessions {
-				s.mu.Unlock()
-				http.Error(w, "demo session capacity reached; restart the example", http.StatusServiceUnavailable)
-				return
+				var oldestKey string
+				var oldestExpiry time.Time
+				for key, value := range s.sessions {
+					if oldestKey == "" || value.Expires.Before(oldestExpiry) {
+						oldestKey = key
+						oldestExpiry = value.Expires
+					}
+				}
+				if oldestKey != "" {
+					delete(s.sessions, oldestKey)
+				}
 			}
 			s.sessions[id] = &session{CSRF: csrf, Expires: now.Add(demoSessionTTL)}
 			s.mu.Unlock()
@@ -185,13 +193,13 @@ func (s *server) authenticate(r *http.Request) (string, error) {
 }
 
 func (s *server) csrf(r *http.Request) (string, error) {
-	principal, err := s.authenticate(r)
+	cookie, err := r.Cookie(sessionCookie)
 	if err != nil {
-		return "", err
+		return "", errors.New("visit the local demo page first")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	value, err := s.sessionLocked(principal)
+	value, err := s.sessionLocked(cookie.Value)
 	if err != nil {
 		return "", err
 	}
@@ -244,6 +252,54 @@ func (s *server) load(_ context.Context, request sdui.Request) (map[string]any, 
 func (s *server) save(_ context.Context, request sdui.Request) (sdui.Result, error) {
 	name := strings.TrimSpace(request.Values.Get("name"))
 	enabled := request.Values.Get("enabled") == "on"
+	validationErr := ""
+	switch {
+	case name == "":
+		validationErr = "Enter a display name."
+	case len(name) > 80:
+		validationErr = "Display name must be 80 bytes or less."
+	}
+	if validationErr == "" {
+		for _, field := range []string{"name", "enabled", "intent", "delay"} {
+			if len(request.Values[field]) > 1 {
+				validationErr = "Use one value for " + field + "."
+				break
+			}
+		}
+	}
+	if validationErr == "" {
+		if len(request.Values["tag"]) > 16 {
+			validationErr = "Choose at most sixteen tags."
+		} else {
+			for _, tag := range request.Values["tag"] {
+				if len(tag) > 128 {
+					validationErr = "Tags must be 128 bytes or less."
+					break
+				}
+			}
+		}
+	}
+	if validationErr == "" && len(request.Values.Get("intent")) > 128 {
+		validationErr = "Submitter value must be 128 bytes or less."
+	}
+	var attachment string
+	if validationErr == "" {
+		files := request.Files["attachment"]
+		if len(files) > 1 {
+			validationErr = "Choose at most one attachment."
+		} else if len(files) == 1 && files[0].Filename != "" {
+			if len(files[0].Filename) > 255 {
+				validationErr = "Attachment filename must be 255 bytes or less."
+			} else if files[0].Size > 64<<10 {
+				validationErr = "Attachment must be 64 KiB or smaller."
+			} else {
+				// This demo records escaped metadata only. It never persists or serves
+				// uploaded bytes. Production upload handling needs its own validation.
+				attachment = fmt.Sprintf("Attachment: %s (%d bytes)", files[0].Filename, files[0].Size)
+			}
+		}
+	}
+
 	s.mu.Lock()
 	value, err := s.sessionLocked(request.Principal)
 	if err != nil {
@@ -251,59 +307,19 @@ func (s *server) save(_ context.Context, request sdui.Request) (sdui.Result, err
 		return sdui.Result{}, err
 	}
 	current := value.Profile
-	s.mu.Unlock()
 	current.Enabled = enabled
 	if len(name) <= 80 {
 		current.Name = name
 	}
-	invalid := func(message string) (sdui.Result, error) {
-		return sdui.Result{Data: data(current, message), Status: http.StatusUnprocessableEntity}, nil
+	if validationErr != "" {
+		s.mu.Unlock()
+		return sdui.Result{Data: data(current, validationErr), Status: http.StatusUnprocessableEntity}, nil
 	}
-	if name == "" {
-		return invalid("Enter a display name.")
-	}
-	if len(name) > 80 {
-		return invalid("Display name must be 80 bytes or less.")
-	}
-	for _, field := range []string{"name", "enabled", "intent", "delay"} {
-		if len(request.Values[field]) > 1 {
-			return invalid("Use one value for " + field + ".")
-		}
-	}
-	if len(request.Values["tag"]) > 16 {
-		return invalid("Choose at most sixteen tags.")
-	}
-	for _, tag := range request.Values["tag"] {
-		if len(tag) > 128 {
-			return invalid("Tags must be 128 bytes or less.")
-		}
-	}
-	if len(request.Values.Get("intent")) > 128 {
-		return invalid("Submitter value must be 128 bytes or less.")
-	}
-	files := request.Files["attachment"]
-	if len(files) > 1 {
-		return invalid("Choose at most one attachment.")
-	}
-	if len(files) == 1 && files[0].Filename != "" {
-		if len(files[0].Filename) > 255 {
-			return invalid("Attachment filename must be 255 bytes or less.")
-		}
-		if files[0].Size > 64<<10 {
-			return invalid("Attachment must be 64 KiB or smaller.")
-		}
-		// This demo records escaped metadata only. It never persists or serves
-		// uploaded bytes. Production upload handling needs its own validation.
-		current.Attachment = fmt.Sprintf("Attachment: %s (%d bytes)", files[0].Filename, files[0].Size)
+	if attachment != "" {
+		current.Attachment = attachment
 	}
 	current.Tags = "Repeated fields: " + strings.Join(request.Values["tag"], ", ")
 	current.Intent = "Submitter: " + request.Values.Get("intent")
-	s.mu.Lock()
-	value, err = s.sessionLocked(request.Principal)
-	if err != nil {
-		s.mu.Unlock()
-		return sdui.Result{}, err
-	}
 	current.Count = value.Profile.Count + 1
 	value.Profile = current
 	s.mu.Unlock()

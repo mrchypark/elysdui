@@ -11,7 +11,6 @@ import (
 	"golang.org/x/net/html"
 	"io"
 	"math"
-	"math/big"
 	"regexp"
 	"strconv"
 	"strings"
@@ -42,67 +41,23 @@ func (b *valueBudget) addBytes(bytes int) error {
 	return nil
 }
 
-func exactInteger(value any) (int, error) {
-	var text string
+func lottieLayerType(value any) (int, bool) {
 	switch v := value.(type) {
 	case int:
-		return v, nil
-	case int8:
-		return int(v), nil
-	case int16:
-		return int(v), nil
-	case int32:
-		return int(v), nil
+		return v, true
 	case int64:
-		text = strconv.FormatInt(v, 10)
-	case uint:
-		text = strconv.FormatUint(uint64(v), 10)
-	case uint8:
-		return int(v), nil
-	case uint16:
-		return int(v), nil
-	case uint32:
-		text = strconv.FormatUint(uint64(v), 10)
-	case uint64:
-		text = strconv.FormatUint(v, 10)
-	case json.Number:
-		if len(v) > 128 || !jsonNumeric.MatchString(string(v)) {
-			return 0, fmt.Errorf("invalid JSON number")
-		}
-		text = string(v)
-	case float32:
-		return exactInteger(float64(v))
+		return int(v), int64(int(v)) == v
 	case float64:
-		if math.IsNaN(v) || math.IsInf(v, 0) || math.Trunc(v) != v || math.Abs(v) > 9007199254740991 {
-			return 0, fmt.Errorf("expected exact integer")
+		return int(v), !math.IsNaN(v) && !math.IsInf(v, 0) && math.Trunc(v) == v && v >= 0 && v <= 10
+	case json.Number:
+		if n, err := v.Int64(); err == nil {
+			return int(n), int64(int(n)) == n
 		}
-		text = strconv.FormatFloat(v, 'f', 0, 64)
+		f, err := v.Float64()
+		return int(f), err == nil && !math.IsNaN(f) && !math.IsInf(f, 0) && math.Trunc(f) == f && f >= 0 && f <= 10
 	default:
-		return 0, fmt.Errorf("expected integer")
+		return 0, false
 	}
-	if n, err := strconv.Atoi(text); err == nil {
-		return n, nil
-	}
-	// Rat preserves decimals exactly; cap exponent and length before allocation.
-	if len(text) > 128 {
-		return 0, fmt.Errorf("integer exceeds limit")
-	}
-	if index := strings.IndexAny(text, "eE"); index >= 0 {
-		exp, err := strconv.Atoi(text[index+1:])
-		if err != nil || exp < -308 || exp > 308 {
-			return 0, fmt.Errorf("integer exponent exceeds limit")
-		}
-	}
-	rational, ok := new(big.Rat).SetString(text)
-	if !ok || !rational.IsInt() || !rational.Num().IsInt64() {
-		return 0, fmt.Errorf("expected exact integer")
-	}
-	number := rational.Num().Int64()
-	result := int(number)
-	if int64(result) != number {
-		return 0, fmt.Errorf("integer exceeds platform limit")
-	}
-	return result, nil
 }
 
 // normalizeSandboxHTML rejects unsupported capabilities before serializing a
@@ -199,7 +154,7 @@ func normalizeSandboxHTML(source string, policy URLPolicy) (string, error) {
 	if err := check(doc, 0); err != nil {
 		return "", err
 	}
-	var output bytes.Buffer
+	var output valueOutputBuffer
 	if err := html.Render(&output, doc); err != nil {
 		return "", fmt.Errorf("serialize sandbox document: %w", err)
 	}
@@ -372,8 +327,8 @@ func validateLottieJSON(source string) error {
 						if !ok {
 							return fmt.Errorf("Lottie layer must be an object")
 						}
-						n, err := exactInteger(object["ty"])
-						if err != nil || (n != 1 && n != 3 && n != 4) {
+						n, ok := lottieLayerType(object["ty"])
+						if !ok || (n != 1 && n != 3 && n != 4) {
 							return fmt.Errorf("only Lottie solid, null and shape layers are supported")
 						}
 					}

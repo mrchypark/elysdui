@@ -87,6 +87,19 @@ func (r *Registry) Register(d Definition) error {
 	if r == nil || r.templates == nil {
 		return fmt.Errorf("sdui: registry requires templates")
 	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	stage := r.core.Clone(sdui.WithURLPolicy(r.urlPolicy))
+	rendered, err := registerInto(r.templates, r.urlPolicy, stage, d)
+	if err != nil {
+		return err
+	}
+	r.core = stage
+	r.definitions[d.Name] = rendered
+	return nil
+}
+
+func registerInto(templates *template.Template, urlPolicy URLPolicy, stage *sdui.Registry, d Definition) (Definition, error) {
 	kinds := 0
 	if d.Template != "" {
 		kinds++
@@ -98,68 +111,63 @@ func (r *Registry) Register(d Definition) error {
 		kinds++
 	}
 	if kinds != 1 {
-		return fmt.Errorf("sdui: definition %q must select exactly one renderer", d.Name)
+		return Definition{}, fmt.Errorf("sdui: definition %q must select exactly one renderer", d.Name)
 	}
-	if d.Template != "" && r.templates.Lookup(d.Template) == nil {
-		return fmt.Errorf("sdui: unknown template %q", d.Template)
+	if d.Template != "" && templates.Lookup(d.Template) == nil {
+		return Definition{}, fmt.Errorf("sdui: unknown template %q", d.Template)
 	}
 	if d.Component != "" {
 		component, err := ui.ResolveComponent(d.Chapter, d.Component)
 		if err != nil {
-			return fmt.Errorf("sdui: %w", err)
+			return Definition{}, fmt.Errorf("sdui: %w", err)
 		}
 		if d.Family != "" && d.Family != component.Family {
-			return fmt.Errorf("sdui: component family mismatch")
+			return Definition{}, fmt.Errorf("sdui: component family mismatch")
 		}
 		d.Family = component.Family
 	}
 	if d.Family != "" && !knownFamilies[d.Family] {
-		return fmt.Errorf("sdui: unknown asset family %q", d.Family)
+		return Definition{}, fmt.Errorf("sdui: unknown asset family %q", d.Family)
 	}
 	if d.SandboxHTML {
 		component, err := ui.ResolveComponent(d.Chapter, d.Component)
 		if err != nil || component.Chapter != "misc" || (component.Name != "WebView" && component.Name != "IframeEmbed") {
-			return fmt.Errorf("sdui: sandbox-html requires a reviewed sandboxed document component")
+			return Definition{}, fmt.Errorf("sdui: sandbox-html requires a reviewed sandboxed document component")
 		}
 	}
 	seenAssets := map[string]bool{}
 	for _, asset := range d.Assets {
 		if asset != "map" || seenAssets[asset] {
-			return fmt.Errorf("sdui: unsupported or duplicate asset %q", asset)
+			return Definition{}, fmt.Errorf("sdui: unsupported or duplicate asset %q", asset)
 		}
 		seenAssets[asset] = true
 	}
 	semantic, err := semanticDefinition(d, false)
 	if err != nil {
-		return err
+		return Definition{}, err
 	}
 	targets, err := semanticDefinition(d, true)
 	if err != nil {
-		return err
+		return Definition{}, err
 	}
-	targetRegistry := sdui.NewRegistry(sdui.WithURLPolicy(r.urlPolicy), sdui.WithFormats(formatsForDefinition(d)))
-	if err := targetRegistry.Register(targets); err != nil {
-		return err
+	formats := formatsForDefinition(d)
+	if err := sdui.ValidateDefinitionWithFormats(targets, urlPolicy, formats); err != nil {
+		return Definition{}, err
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	// Validate defaults and copy all metadata before mutating the live registry.
-	stage := r.core.Clone(sdui.WithFormats(formatsForDefinition(d)))
-	if err := stage.Register(semantic); err != nil {
-		return err
+	if err := stage.RegisterWithFormats(semantic, formats); err != nil {
+		return Definition{}, err
 	}
 	core, _ := stage.Definition(d.Name)
 	rendered := withSemantic(d, core)
 	for _, p := range rendered.Properties {
 		if p.Default != nil {
 			if _, err := remapValue(p, p.Default); err != nil {
-				return err
+				return Definition{}, err
 			}
 		}
 	}
-	r.core = stage
-	r.definitions[d.Name] = rendered
-	return nil
+	return rendered, nil
 }
 
 func (r *Registry) Definitions() []Definition {

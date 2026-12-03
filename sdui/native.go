@@ -155,8 +155,8 @@ func DecodeNativeAction(r io.Reader) (NativeActionRequest, error) {
 		}
 	}
 	for _, value := range request.Capabilities {
-		if len(value) > 128 {
-			return NativeActionRequest{}, fmt.Errorf("sdui: native capability exceeds limit")
+		if value == "" || len(value) > 128 {
+			return NativeActionRequest{}, fmt.Errorf("sdui: invalid native capability")
 		}
 	}
 	return request, nil
@@ -193,24 +193,36 @@ func (p *Plan) ResolveNative(regionID string, ctx ResolveContext, capabilities [
 			return NativeNode{}, err
 		}
 	}
-	nodes, err := p.resolveNativeNode(root, scope, budget, supported, 1)
+	nodes, err := p.resolveNativeNode(root, scope, budget, supported, map[string]bool{}, 1)
 	if err != nil {
 		return NativeNode{}, err
 	}
 	if len(nodes) != 1 || nodes[0].Type != "region" || nodes[0].ID != regionID {
 		return NativeNode{}, fmt.Errorf("sdui: native response requires one stable region")
 	}
-	data, err := json.Marshal(nodes[0])
-	if err != nil {
+	var cw nativeLimitWriter
+	enc := json.NewEncoder(&cw)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(nodes[0]); err != nil {
 		return NativeNode{}, err
-	}
-	if len(data) > MaxNativeResponseBytes {
-		return NativeNode{}, fmt.Errorf("sdui: native output exceeds limit")
 	}
 	return nodes[0], nil
 }
 
-func (p *Plan) resolveNativeNode(node *compiledNode, scope resolveScope, budget *resolveBudget, supported map[string]bool, depth int) ([]NativeNode, error) {
+type nativeLimitWriter struct {
+	n int
+}
+
+func (w *nativeLimitWriter) Write(p []byte) (int, error) {
+	w.n += len(p)
+	// json.Encoder.Encode appends a trailing newline, so allow MaxNativeResponseBytes + 1.
+	if w.n > MaxNativeResponseBytes+1 {
+		return 0, fmt.Errorf("sdui: native output exceeds limit")
+	}
+	return len(p), nil
+}
+
+func (p *Plan) resolveNativeNode(node *compiledNode, scope resolveScope, budget *resolveBudget, supported, nativeCache map[string]bool, depth int) ([]NativeNode, error) {
 	if depth > MaxDepth {
 		return nil, fmt.Errorf("sdui: native depth exceeds limit")
 	}
@@ -232,11 +244,16 @@ func (p *Plan) resolveNativeNode(node *compiledNode, scope resolveScope, budget 
 			if err != nil {
 				return err
 			}
-			children, err := p.resolveNativeNode(node.use.root, inner, budget, supported, depth+1)
+			children, err := p.resolveNativeNode(node.use.root, inner, budget, supported, nativeCache, depth+1)
 			result = append(result, children...)
 			return err
 		}
-		if !nativeDefinition(node.definition) || !supported[node.definition.Name] || len(node.slots) > 0 {
+		isNative, cached := nativeCache[node.definition.Name]
+		if !cached {
+			isNative = nativeDefinition(node.definition)
+			nativeCache[node.definition.Name] = isNative
+		}
+		if !isNative || !supported[node.definition.Name] || len(node.slots) > 0 {
 			return fmt.Errorf("%w: %s", ErrUnsupportedNative, node.definition.Name)
 		}
 		id := dynamicID(node.id, instance.identity)
@@ -289,8 +306,11 @@ func (p *Plan) resolveNativeNode(node *compiledNode, scope resolveScope, budget 
 				seen[value] = true
 				wire = append(wire, map[string]any{"value": value, "label": label})
 			}
-			if value, supplied := props["value"]; supplied && !seen[value.(string)] {
-				return fmt.Errorf("%w: select value is not an option", ErrUnsupportedNative)
+			if value, supplied := props["value"]; supplied {
+				s, ok := value.(string)
+				if !ok || (s != "" && !seen[s]) {
+					return fmt.Errorf("%w: select value is not an option", ErrUnsupportedNative)
+				}
 			}
 			props["options"] = wire
 		}
@@ -309,7 +329,7 @@ func (p *Plan) resolveNativeNode(node *compiledNode, scope resolveScope, budget 
 		}
 		resolved := NativeNode{ID: id, Type: node.definition.Name, Props: props, Events: events}
 		for _, child := range node.children {
-			children, err := p.resolveNativeNode(child, instance, budget, supported, depth+1)
+			children, err := p.resolveNativeNode(child, instance, budget, supported, nativeCache, depth+1)
 			if err != nil {
 				return err
 			}

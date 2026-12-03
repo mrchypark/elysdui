@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"html"
 	"html/template"
 	"io"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/mrchypark/elysdui/sdui"
@@ -58,7 +61,30 @@ func (b *boundedBuffer) Write(data []byte) (int, error) {
 	}
 	return b.Buffer.Write(data)
 }
-func (b *boundedBuffer) WriteString(data string) (int, error) { return b.Write([]byte(data)) }
+func (b *boundedBuffer) WriteString(data string) (int, error) {
+	if len(data) > MaxRenderBytes-b.Len() {
+		return 0, fmt.Errorf("sdui: rendered output exceeds %d bytes", MaxRenderBytes)
+	}
+	return b.Buffer.WriteString(data)
+}
+
+var boundedBufferPool = sync.Pool{
+	New: func() any { return &boundedBuffer{} },
+}
+
+func getBoundedBuffer() *boundedBuffer {
+	b := boundedBufferPool.Get().(*boundedBuffer)
+	b.Buffer.Reset()
+	return b
+}
+
+func putBoundedBuffer(b *boundedBuffer) {
+	if b == nil || b.Cap() > 64<<10 {
+		return
+	}
+	b.Buffer.Reset()
+	boundedBufferPool.Put(b)
+}
 
 // Plan couples an immutable semantic plan to its reviewed HTML mappings.
 type Plan struct {
@@ -70,40 +96,34 @@ type Plan struct {
 
 func (p *Plan) Families() []string { return append([]string(nil), p.families...) }
 
-var structureTemplates = template.Must(template.New("sdui").Parse(`
-{{define "event"}}{{if .}} data-sdui-events="{{.JSON}}"{{if .Single}} data-sdui-on="{{.Single.On}}" data-sdui-action="{{.Single.Action}}" data-sdui-target="{{.Single.Target}}"{{end}}{{end}}{{end}}
-{{define "screen"}}<div id="{{.ID}}" data-sdui-screen="{{.ID}}"{{if .Revision}} data-sdui-revision="{{.Revision}}"{{end}}{{if .Endpoint}} data-sdui-endpoint="{{.Endpoint}}"{{end}}{{if .CSRF}} data-sdui-csrf="{{.CSRF}}"{{end}}{{with .RequestCompression}}{{if .Disabled}} data-sdui-request-compression="off"{{end}} data-sdui-request-codecs="{{$.RequestCodecs}}" data-sdui-request-min-bytes="{{.MinBytes}}" data-sdui-request-min-savings-bytes="{{.MinSavingsBytes}}" data-sdui-request-min-savings-percent="{{.MinSavingsPercent}}"{{end}}>{{.Body}}</div>{{end}}
-{{define "stack"}}<div id="{{.ID}}" class="sdui-stack" data-sdui-gap="{{.Props.Gap}}" data-sdui-direction="{{.Props.Direction}}" data-sdui-align="{{.Props.Align}}"{{template "event" .Event}}>{{.Body}}</div>{{end}}
-{{define "region"}}<section id="{{.ID}}" data-sdui-region="{{.ID}}"{{if .Props.Label}} aria-label="{{.Props.Label}}"{{end}}{{template "event" .Event}}>{{.Body}}</section>{{end}}
-{{define "form"}}<form id="{{.ID}}" method="post"{{if .Props.Label}} aria-label="{{.Props.Label}}"{{end}}{{template "event" .Event}}>{{if .CSRF}}<input type="hidden" name="_csrf" value="{{.CSRF}}">{{end}}{{.Body}}</form>{{end}}
-{{define "leaf"}}<div id="{{.ID}}" data-sdui-node="{{.Type}}"{{template "event" .Event}}>{{.Body}}</div>{{end}}
-`))
-
 // Render renders only screen markup. Call RenderAssets once in the document
 // head; partial responses must never execute or duplicate loader scripts.
 func (p *Plan) Render(w io.Writer, ctx RenderContext) error {
 	if p == nil || p.core == nil || p.templates == nil {
 		return fmt.Errorf("sdui: rendering requires a compiled plan")
 	}
+	if w == nil {
+		return fmt.Errorf("sdui: rendering requires a writer")
+	}
 	if err := validateEndpoint(ctx.Endpoint); err != nil {
 		return err
 	}
-	var body, output boundedBuffer
 	nodes, err := p.core.Resolve(sdui.ResolveContext{Data: ctx.Data})
 	if err != nil {
 		return err
 	}
+	output := getBoundedBuffer()
+	defer putBoundedBuffer(output)
+	if err := writeScreenOpen(output, p.ScreenID(), ctx); err != nil {
+		return err
+	}
 	budget := &mappingBudget{}
 	for _, node := range nodes {
-		if err := p.renderNode(&body, node, ctx, budget); err != nil {
+		if err := p.renderNode(output, node, ctx, budget); err != nil {
 			return err
 		}
 	}
-	codecs := "zstd,gzip"
-	if ctx.RequestCompression != nil && ctx.RequestCompression.Codecs != nil {
-		codecs = strings.Join(ctx.RequestCompression.Codecs, ",")
-	}
-	if err := structureTemplates.ExecuteTemplate(&output, "screen", map[string]any{"ID": p.ScreenID(), "Revision": ctx.Revision, "Endpoint": ctx.Endpoint, "CSRF": ctx.CSRF, "Body": template.HTML(body.String()), "RequestCompression": ctx.RequestCompression, "RequestCodecs": codecs}); err != nil {
+	if _, err := output.WriteString("</div>"); err != nil {
 		return err
 	}
 	_, err = w.Write(output.Bytes())
@@ -117,19 +137,122 @@ func (p *Plan) RenderRegion(w io.Writer, id string, ctx RenderContext) error {
 	if p == nil || p.core == nil || p.templates == nil {
 		return fmt.Errorf("sdui: rendering requires a compiled plan")
 	}
+	if w == nil {
+		return fmt.Errorf("sdui: rendering requires a writer")
+	}
 	nodes, err := p.core.ResolveRegion(id, sdui.ResolveContext{Data: ctx.Data})
 	if err != nil {
 		return err
 	}
-	var output boundedBuffer
+	output := getBoundedBuffer()
+	defer putBoundedBuffer(output)
 	budget := &mappingBudget{}
 	for _, node := range nodes {
-		if err := p.renderNode(&output, node, ctx, budget); err != nil {
+		if err := p.renderNode(output, node, ctx, budget); err != nil {
 			return err
 		}
 	}
 	_, err = w.Write(output.Bytes())
 	return err
+}
+
+func writeAttr(w *boundedBuffer, name, value string) error {
+	if _, err := w.WriteString(` `); err != nil {
+		return err
+	}
+	if _, err := w.WriteString(name); err != nil {
+		return err
+	}
+	if _, err := w.WriteString(`="`); err != nil {
+		return err
+	}
+	if _, err := w.WriteString(html.EscapeString(value)); err != nil {
+		return err
+	}
+	_, err := w.WriteString(`"`)
+	return err
+}
+
+func writeScreenOpen(w *boundedBuffer, id string, ctx RenderContext) error {
+	if _, err := w.WriteString(`<div`); err != nil {
+		return err
+	}
+	if err := writeAttr(w, "id", id); err != nil {
+		return err
+	}
+	if err := writeAttr(w, "data-sdui-screen", id); err != nil {
+		return err
+	}
+	if ctx.Revision != "" {
+		if err := writeAttr(w, "data-sdui-revision", ctx.Revision); err != nil {
+			return err
+		}
+	}
+	if ctx.Endpoint != "" {
+		if err := writeAttr(w, "data-sdui-endpoint", ctx.Endpoint); err != nil {
+			return err
+		}
+	}
+	if ctx.CSRF != "" {
+		if err := writeAttr(w, "data-sdui-csrf", ctx.CSRF); err != nil {
+			return err
+		}
+	}
+	if rc := ctx.RequestCompression; rc != nil {
+		if rc.Disabled {
+			if _, err := w.WriteString(` data-sdui-request-compression="off"`); err != nil {
+				return err
+			}
+		}
+		codecs := "zstd,gzip"
+		if rc.Codecs != nil {
+			codecs = strings.Join(rc.Codecs, ",")
+		}
+		if err := writeAttr(w, "data-sdui-request-codecs", codecs); err != nil {
+			return err
+		}
+		if err := writeAttr(w, "data-sdui-request-min-bytes", strconv.Itoa(rc.MinBytes)); err != nil {
+			return err
+		}
+		if err := writeAttr(w, "data-sdui-request-min-savings-bytes", strconv.Itoa(rc.MinSavingsBytes)); err != nil {
+			return err
+		}
+		if err := writeAttr(w, "data-sdui-request-min-savings-percent", strconv.Itoa(rc.MinSavingsPercent)); err != nil {
+			return err
+		}
+	}
+	_, err := w.WriteString(`>`)
+	return err
+}
+
+func writeEventAttrs(w *boundedBuffer, events []Event) error {
+	if len(events) == 0 {
+		return nil
+	}
+	data, err := json.Marshal(events)
+	if err != nil {
+		return err
+	}
+	if _, err := w.WriteString(` data-sdui-events="`); err != nil {
+		return err
+	}
+	template.HTMLEscape(w, data)
+	if _, err := w.WriteString(`"`); err != nil {
+		return err
+	}
+	if len(events) == 1 {
+		e := events[0]
+		if err := writeAttr(w, "data-sdui-on", e.On); err != nil {
+			return err
+		}
+		if err := writeAttr(w, "data-sdui-action", e.Action); err != nil {
+			return err
+		}
+		if err := writeAttr(w, "data-sdui-target", e.Target); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func validateEndpoint(endpoint string) error {
@@ -150,12 +273,6 @@ func validateEndpoint(endpoint string) error {
 	}
 	return nil
 }
-
-var assetTemplates = template.Must(template.New("sdui-assets").Parse(
-	`{{define "stylesheet"}}<link rel="stylesheet" href="{{.}}">{{end}}` +
-		`{{define "script"}}<script src="{{.}}" defer></script>{{end}}` +
-		`{{define "module"}}<script type="module" src="{{.}}"></script>{{end}}`,
-))
 
 // AssetBundle holds deduplicated, host-served asset URLs separated by role so
 // custom layout shells can inspect, merge, or subtract already-loaded assets.
@@ -270,16 +387,34 @@ func (b AssetBundle) Exclude(urls ...string) AssetBundle {
 			drop[raw] = true
 		}
 	}
+	return b.excludeMap(drop)
+}
+
+// Without returns a deduplicated copy of the bundle without any asset URLs present in other.
+func (b AssetBundle) Without(other AssetBundle) AssetBundle {
+	total := len(other.Stylesheets) + len(other.Scripts) + len(other.Modules)
+	if total == 0 {
+		return b.excludeMap(nil)
+	}
+	drop := make(map[string]bool, total)
+	for _, raw := range other.Stylesheets {
+		drop[raw] = true
+	}
+	for _, raw := range other.Scripts {
+		drop[raw] = true
+	}
+	for _, raw := range other.Modules {
+		drop[raw] = true
+	}
+	return b.excludeMap(drop)
+}
+
+func (b AssetBundle) excludeMap(drop map[string]bool) AssetBundle {
 	return AssetBundle{
 		Stylesheets: dedupeStrings(b.Stylesheets, drop),
 		Scripts:     dedupeStrings(b.Scripts, drop),
 		Modules:     dedupeStrings(b.Modules, drop),
 	}
-}
-
-// Without returns a deduplicated copy of the bundle without any asset URLs present in other.
-func (b AssetBundle) Without(other AssetBundle) AssetBundle {
-	return b.Exclude(other.URLs()...)
 }
 
 // Render validates every URL as a local /assets/ path and atomically emits
@@ -290,14 +425,58 @@ func (b AssetBundle) Render(w io.Writer) error {
 	if w == nil {
 		return fmt.Errorf("sdui: rendering assets requires a writer")
 	}
-	var output boundedBuffer
+	output := getBoundedBuffer()
+	defer putBoundedBuffer(output)
+	if err := b.renderToBuffer(output); err != nil {
+		return err
+	}
+	if output.Len() == 0 {
+		return nil
+	}
+	_, err := w.Write(output.Bytes())
+	return err
+}
+
+func (b AssetBundle) renderToBuffer(output *boundedBuffer) error {
 	seen := make(map[string]bool, len(b.Stylesheets)+len(b.Scripts)+len(b.Modules))
 	emitURL := func(kind, raw string) error {
 		if seen[raw] {
 			return nil
 		}
 		seen[raw] = true
-		return assetTemplates.ExecuteTemplate(&output, kind, raw)
+		switch kind {
+		case "stylesheet":
+			if _, err := output.WriteString(`<link rel="stylesheet"`); err != nil {
+				return err
+			}
+			if err := writeAttr(output, "href", raw); err != nil {
+				return err
+			}
+			_, err := output.WriteString(`>`)
+			return err
+		case "script":
+			if _, err := output.WriteString(`<script`); err != nil {
+				return err
+			}
+			if err := writeAttr(output, "src", raw); err != nil {
+				return err
+			}
+			if _, err := output.WriteString(` defer></script>`); err != nil {
+				return err
+			}
+			return nil
+		case "module":
+			if _, err := output.WriteString(`<script type="module"`); err != nil {
+				return err
+			}
+			if err := writeAttr(output, "src", raw); err != nil {
+				return err
+			}
+			_, err := output.WriteString(`></script>`)
+			return err
+		default:
+			return fmt.Errorf("sdui: unknown asset kind %q", kind)
+		}
 	}
 	for _, raw := range b.Stylesheets {
 		if err := validateAssetURL(raw); err != nil {
@@ -333,18 +512,15 @@ func (b AssetBundle) Render(w io.Writer) error {
 			return err
 		}
 	}
-	if output.Len() == 0 {
-		return nil
-	}
-	_, err := w.Write(output.Bytes())
-	return err
+	return nil
 }
 
 // HTML returns the rendered asset tags as trusted template.HTML for embedding in
 // a host Go template <head>.
 func (b AssetBundle) HTML() (template.HTML, error) {
-	var output bytes.Buffer
-	if err := b.Render(&output); err != nil {
+	output := getBoundedBuffer()
+	defer putBoundedBuffer(output)
+	if err := b.renderToBuffer(output); err != nil {
 		return "", err
 	}
 	return template.HTML(output.String()), nil
@@ -395,21 +571,24 @@ func (p *Plan) Assets() (AssetBundle, error) {
 	if p == nil || p.core == nil || p.templates == nil {
 		return AssetBundle{}, fmt.Errorf("sdui: rendering requires a compiled plan")
 	}
-	stylesheets := []string{"/assets/app.css", "/assets/sdui.css", "/assets/ely-controls.css", "/assets/ely-patterns.css"}
-	scripts := []string{"/assets/ely-controls.js", "/assets/ely-patterns.js"}
+	base := BaseUIAssets()
+	bridge := BridgeAssets()
+	var mapBundle AssetBundle
 	for _, asset := range p.assets {
 		if asset == "map" {
-			stylesheets = append(stylesheets, "/assets/ely-map.css")
-			scripts = append(scripts, "/assets/ely-map.js")
+			mapBundle.Stylesheets = append(mapBundle.Stylesheets, "/assets/ely-map.css")
+			mapBundle.Scripts = append(mapBundle.Scripts, "/assets/ely-map.js")
 		}
 	}
-	scripts = append(scripts, "/assets/sdui.js")
 	familyAssets, err := FamilyAssets(p.families...)
 	if err != nil {
 		return AssetBundle{}, err
 	}
 	return MergeAssets(
-		AssetBundle{Stylesheets: stylesheets, Scripts: scripts},
+		base,
+		AssetBundle{Stylesheets: bridge.Stylesheets},
+		mapBundle,
+		AssetBundle{Scripts: bridge.Scripts},
 		familyAssets,
 	), nil
 }
@@ -424,26 +603,6 @@ func (p *Plan) RenderAssets(w io.Writer) error {
 		return err
 	}
 	return assets.Render(w)
-}
-
-type eventMetadata struct {
-	JSON   string
-	Single *Event
-}
-
-func eventJSON(events []Event) (*eventMetadata, error) {
-	if len(events) == 0 {
-		return nil, nil
-	}
-	data, err := json.Marshal(events)
-	if err != nil {
-		return nil, err
-	}
-	metadata := &eventMetadata{JSON: string(data)}
-	if len(events) == 1 {
-		metadata.Single = &events[0]
-	}
-	return metadata, nil
 }
 
 // SemanticPlan returns the opaque, immutable semantic snapshot. The adapter's

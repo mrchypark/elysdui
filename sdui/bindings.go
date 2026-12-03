@@ -92,23 +92,28 @@ func pointerParts(path string) ([]string, error) {
 	}
 	parts := make([]string, len(raw))
 	for i, part := range raw {
-		var b strings.Builder
-		for j := 0; j < len(part); j++ {
-			if part[j] != '~' {
-				b.WriteByte(part[j])
-				continue
+		if strings.IndexByte(part, '~') < 0 {
+			parts[i] = part
+		} else {
+			var b strings.Builder
+			b.Grow(len(part))
+			for j := 0; j < len(part); j++ {
+				if part[j] != '~' {
+					b.WriteByte(part[j])
+					continue
+				}
+				j++
+				if j >= len(part) || (part[j] != '0' && part[j] != '1') {
+					return nil, fmt.Errorf("invalid JSON Pointer escape in %q", path)
+				}
+				if part[j] == '0' {
+					b.WriteByte('~')
+				} else {
+					b.WriteByte('/')
+				}
 			}
-			j++
-			if j >= len(part) || (part[j] != '0' && part[j] != '1') {
-				return nil, fmt.Errorf("invalid JSON Pointer escape in %q", path)
-			}
-			if part[j] == '0' {
-				b.WriteByte('~')
-			} else {
-				b.WriteByte('/')
-			}
+			parts[i] = b.String()
 		}
-		parts[i] = b.String()
 		if reservedBindingKey(parts[i]) {
 			return nil, fmt.Errorf("reserved JSON Pointer key in %q", path)
 		}
@@ -129,6 +134,9 @@ func (ref bindingRef) lookup(scope resolveScope) (any, bool, error) {
 
 func walkData(value any, parts []string, path string) (any, bool, error) {
 	for _, key := range parts {
+		if value == nil {
+			return nil, false, nil
+		}
 		if object, ok := value.(map[string]any); ok {
 			var present bool
 			value, present = object[key]
@@ -144,8 +152,8 @@ func walkData(value any, parts []string, path string) (any, bool, error) {
 		if key == "" || (len(key) > 1 && key[0] == '0') {
 			return nil, false, fmt.Errorf("binding %q has invalid array index", path)
 		}
-		for _, r := range key {
-			if r < '0' || r > '9' {
+		for i := 0; i < len(key); i++ {
+			if key[i] < '0' || key[i] > '9' {
 				return nil, false, fmt.Errorf("binding %q has invalid array index", path)
 			}
 		}

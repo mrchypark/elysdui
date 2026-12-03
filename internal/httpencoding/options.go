@@ -134,6 +134,22 @@ func Select(header string, variants map[string][]byte, o Options) (string, bool)
 			}
 		}
 	}
+	return selectParsed(parseAcceptEncoding(header), variants, o)
+}
+
+func selectParsed(qualities map[string]int, variants map[string][]byte, o Options) (string, bool) {
+	if o.Disabled || len(o.Codecs) == 0 {
+		if _, ok := variants["identity"]; ok {
+			return negotiateParsed(qualities, "identity")
+		}
+		return "", false
+	}
+	available := make([]string, 0, len(o.Codecs)+1)
+	for _, c := range o.Codecs {
+		if _, ok := variants[c]; ok {
+			available = append(available, c)
+		}
+	}
 	if o.Strategy == "smallest" {
 		sort.SliceStable(available, func(i, j int) bool { return len(variants[available[i]]) < len(variants[available[j]]) })
 	}
@@ -142,7 +158,7 @@ func Select(header string, variants map[string][]byte, o Options) (string, bool)
 		available = append(available, "identity")
 	}
 	// Filter costly representations only if an acceptable identity fallback exists.
-	if _, identityOK := NegotiateAvailable(header, "identity"); identityOK && hasIdentity {
+	if _, identityOK := negotiateParsed(qualities, "identity"); identityOK && hasIdentity {
 		eligible := available[:0]
 		for _, c := range available {
 			if c == "identity" || MeetsThresholds(len(original), len(variants[c]), o) {
@@ -151,7 +167,7 @@ func Select(header string, variants map[string][]byte, o Options) (string, bool)
 		}
 		available = eligible
 	}
-	return NegotiateAvailable(header, available...)
+	return negotiateParsed(qualities, available...)
 }
 
 // DefaultDynamicCompressionOptions returns enabled fast settings for explicitly
@@ -163,16 +179,21 @@ func DefaultDynamicCompressionOptions() Options {
 }
 
 // SelectEncoded negotiates and encodes a dynamic response. The preference
-// strategy encodes only the negotiated codec; smallest encodes every configured
-// codec. A threshold fallback never sends a forbidden identity representation.
+// strategy encodes only the negotiated codec; smallest encodes only the
+// client's highest-quality configured codecs. A threshold fallback never sends
+// a forbidden identity representation.
 func SelectEncoded(data []byte, header string, o Options) ([]byte, string, bool, error) {
-	_, identityOK := NegotiateAvailable(header, "identity")
+	qualities := parseAcceptEncoding(header)
+	_, identityOK := negotiateParsed(qualities, "identity")
 	if o.Disabled || len(o.Codecs) == 0 || (len(data) < o.MinBytes && identityOK) {
-		return data, "identity", identityOK, nil
+		if !identityOK {
+			return nil, "", false, nil
+		}
+		return data, "identity", true, nil
 	}
 	if o.Strategy == "preference" {
 		available := append(append([]string{}, o.Codecs...), "identity")
-		coding, ok := NegotiateAvailable(header, available...)
+		coding, ok := negotiateParsed(qualities, available...)
 		if !ok {
 			return nil, "", false, nil
 		}
@@ -188,18 +209,29 @@ func SelectEncoded(data []byte, header string, o Options) ([]byte, string, bool,
 		}
 		return body, coding, true, nil
 	}
-	variants := map[string][]byte{"identity": data}
-	for _, c := range o.Codecs {
-		// Do not spend CPU on codings explicitly excluded by the client.
-		if _, ok := NegotiateAvailable(header, c); !ok {
-			continue
-		}
-		body, err := EncodeWithOptions(data, c, o)
-		if err != nil {
-			return nil, "", false, err
-		}
-		variants[c] = body
+	maxQ := 0
+	if identityOK {
+		maxQ = codingQuality(qualities, "identity")
 	}
-	coding, ok := Select(header, variants, o)
+	for _, c := range o.Codecs {
+		if q := codingQuality(qualities, c); q > maxQ {
+			maxQ = q
+		}
+	}
+	variants := map[string][]byte{"identity": data}
+	if maxQ > 0 {
+		for _, c := range o.Codecs {
+			// Only spend CPU on codecs tied at the client's highest quality.
+			if codingQuality(qualities, c) < maxQ {
+				continue
+			}
+			body, err := EncodeWithOptions(data, c, o)
+			if err != nil {
+				return nil, "", false, err
+			}
+			variants[c] = body
+		}
+	}
+	coding, ok := selectParsed(qualities, variants, o)
 	return variants[coding], coding, ok, nil
 }

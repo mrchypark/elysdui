@@ -7,24 +7,40 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"path"
+	"regexp"
 	"strings"
+	"sync/atomic"
 	"syscall/js"
 
 	"github.com/mrchypark/elysdui/internal/playground"
 )
 
+const maxWASMBridgeBytes = 4 << 20
+
+var validStylesheetName = regexp.MustCompile(`^assets/[A-Za-z0-9._/-]+\.css$`)
+
 func main() {
-	var renderer *playground.BrowserRenderer
-	init := js.FuncOf(func(this js.Value, args []js.Value) any {
+	var renderer atomic.Pointer[playground.BrowserRenderer]
+	init := js.FuncOf(func(this js.Value, args []js.Value) (out any) {
+		defer func() {
+			if r := recover(); r != nil {
+				out = errorJSON(fmt.Errorf("renderer init panic: %v", r))
+			}
+		}()
 		if len(args) != 1 || args[0].Type() != js.TypeString {
 			return `{"error":"stylesheet JSON string required"}`
 		}
+		raw := args[0].String()
+		if len(raw) > maxWASMBridgeBytes {
+			return errorJSON(fmt.Errorf("stylesheet bundle exceeds limit"))
+		}
 		var assets map[string]string
-		if err := json.Unmarshal([]byte(args[0].String()), &assets); err != nil {
+		if err := json.Unmarshal([]byte(raw), &assets); err != nil {
 			return errorJSON(err)
 		}
 		for name, css := range assets {
-			if !strings.HasPrefix(name, "assets/") || !strings.HasSuffix(name, ".css") || strings.Contains(name, "..") || strings.Contains(strings.ToLower(css), "</style") {
+			if !validStylesheetName.MatchString(name) || path.Clean(name) != name || strings.Contains(name, "..") || strings.Contains(strings.ToLower(css), "</style") {
 				return errorJSON(fmt.Errorf("invalid trusted stylesheet %q", name))
 			}
 		}
@@ -38,23 +54,43 @@ func main() {
 		if err != nil {
 			return errorJSON(err)
 		}
-		renderer = next
+		renderer.Store(next)
 		return `{"ok":true}`
 	})
-	request := js.FuncOf(func(this js.Value, args []js.Value) any {
-		if renderer == nil {
+	request := js.FuncOf(func(this js.Value, args []js.Value) (out any) {
+		defer func() {
+			if r := recover(); r != nil {
+				b, _ := json.Marshal(struct {
+					Status int    `json:"status"`
+					Body   string `json:"body"`
+				}{500, errorJSON(fmt.Errorf("renderer panic: %v", r))})
+				out = string(b)
+			}
+		}()
+		current := renderer.Load()
+		if current == nil {
 			return `{"status":503,"body":"{\"error\":\"Renderer is not initialized\"}"}`
 		}
 		if len(args) != 3 || args[0].Type() != js.TypeString || args[1].Type() != js.TypeString || args[2].Type() != js.TypeString {
 			return `{"status":400,"body":"{\"error\":\"String request arguments required\"}"}`
 		}
-		return renderer.Request(args[0].String(), args[1].String(), args[2].String())
+		body := args[2].String()
+		if len(body) > maxWASMBridgeBytes {
+			return `{"status":413,"body":"{\"error\":\"Request exceeds limit\"}"}`
+		}
+		return current.Request(args[0].String(), args[1].String(), body)
 	})
 	js.Global().Set("elyPlaygroundInit", init)
 	js.Global().Set("elyPlaygroundRequest", request)
 	select {}
 }
 func errorJSON(err error) string {
-	b, _ := json.Marshal(map[string]string{"error": err.Error()})
+	if err == nil {
+		return `{"error":"unknown error"}`
+	}
+	b, marshalErr := json.Marshal(map[string]string{"error": err.Error()})
+	if marshalErr != nil {
+		return `{"error":"internal error"}`
+	}
 	return string(b)
 }

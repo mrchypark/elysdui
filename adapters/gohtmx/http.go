@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -93,6 +94,7 @@ type replay struct {
 	key         string
 	fingerprint [32]byte
 	done        chan struct{}
+	canceled    bool
 	body        []byte
 	status      int
 	expires     time.Time
@@ -102,13 +104,16 @@ type replayCache struct {
 	mu          sync.Mutex
 	replays     map[string]*replay
 	order       []*replay
+	orderHead   int
 	replayBytes int64
 }
 
 type Handler struct {
-	plan     *Plan
-	config   Config
-	revision string
+	plan           *Plan
+	config         Config
+	revision       string
+	allowedActions map[string]map[string]struct{}
+	zstdPool       sync.Pool
 	*replayCache
 }
 
@@ -198,7 +203,19 @@ func NewHandler(plan *Plan, c Config) (*Handler, error) {
 	if plan.Loader() != "" && c.Loaders[plan.Loader()] == nil {
 		return nil, fmt.Errorf("unknown loader %q", plan.Loader())
 	}
-	return &Handler{plan: plan, config: c, replayCache: &replayCache{replays: make(map[string]*replay)}}, nil
+	allowedActions := make(map[string]map[string]struct{}, len(actions))
+	for _, e := range plan.Events() {
+		if _, ok := actions[e.Action]; !ok {
+			continue
+		}
+		targets := allowedActions[e.Action]
+		if targets == nil {
+			targets = map[string]struct{}{}
+			allowedActions[e.Action] = targets
+		}
+		targets[e.Target] = struct{}{}
+	}
+	return &Handler{plan: plan, config: c, allowedActions: allowedActions, replayCache: &replayCache{replays: make(map[string]*replay)}}, nil
 }
 func validEndpoint(path string) bool {
 	return path != "" && validateEndpoint(path) == nil
@@ -283,6 +300,9 @@ func (h *Handler) prepareResponse(w http.ResponseWriter, r *http.Request, varyHX
 		return false
 	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if w.Header().Get("X-Frame-Options") == "" {
+		w.Header().Set("X-Frame-Options", "DENY")
+	}
 	w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
 	w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
 	if h.revision != "" {
@@ -319,8 +339,9 @@ func (h *Handler) renderFragment(r *http.Request, principal, csrf string) (Fragm
 	if err != nil {
 		return Fragment{}, http.StatusInternalServerError, errors.New("render failed")
 	}
-	var body bytes.Buffer
-	if err := h.plan.Render(&body, RenderContext{Data: data, CSRF: csrf, Endpoint: h.config.Endpoint, Revision: h.revision, RequestCompression: h.config.RequestCompression}); err != nil {
+	body := getBoundedBuffer()
+	defer putBoundedBuffer(body)
+	if err := h.plan.Render(body, RenderContext{Data: data, CSRF: csrf, Endpoint: h.config.Endpoint, Revision: h.revision, RequestCompression: h.config.RequestCompression}); err != nil {
 		return Fragment{}, http.StatusInternalServerError, errors.New("render failed")
 	}
 	screenID := h.plan.ScreenID()
@@ -470,14 +491,23 @@ func (h *Handler) action(w http.ResponseWriter, r *http.Request, principal, csrf
 	cacheKey := fmt.Sprintf("%d:%s%d:%s%d:%s%x:%s", len(principal), principal, len(name), name, len(target), target, csrfSum[:8], key)
 	h.mu.Lock()
 	now := time.Now()
-	for len(h.order) > 0 && now.After(h.order[0].expires) {
-		expired := h.order[0]
-		h.order[0] = nil
-		h.order = h.order[1:]
+	for h.orderHead < len(h.order) && now.After(h.order[h.orderHead].expires) {
+		expired := h.order[h.orderHead]
+		h.order[h.orderHead] = nil
+		h.orderHead++
 		if current := h.replays[expired.key]; current == expired {
 			h.replayBytes -= expired.reserved
 			delete(h.replays, expired.key)
 		}
+	}
+	if h.orderHead == len(h.order) {
+		h.order = h.order[:0]
+		h.orderHead = 0
+	} else if h.orderHead > 64 && h.orderHead*2 >= len(h.order) {
+		n := copy(h.order, h.order[h.orderHead:])
+		clear(h.order[n:])
+		h.order = h.order[:n]
+		h.orderHead = 0
 	}
 	if existing := h.replays[cacheKey]; existing != nil {
 		h.mu.Unlock()
@@ -487,6 +517,10 @@ func (h *Handler) action(w http.ResponseWriter, r *http.Request, principal, csrf
 		}
 		select {
 		case <-existing.done:
+			if existing.canceled {
+				http.Error(w, "request canceled; retry", http.StatusServiceUnavailable)
+				return
+			}
 			h.writeHTML(w, r, existing.status, existing.body)
 		case <-r.Context().Done():
 		}
@@ -506,15 +540,22 @@ func (h *Handler) action(w http.ResponseWriter, r *http.Request, principal, csrf
 	status = 500
 	response := []byte("action failed\n")
 	var actionErr error
+	var panicking bool
+	var panicVal any
+	defer func() {
+		if panicking && h.config.OnPanic != nil {
+			h.config.OnPanic(req.HTTPRequest.Context(), panicVal)
+		}
+	}()
 	defer func() {
 		if r := recover(); r != nil {
-			if h.config.OnPanic != nil {
-				h.config.OnPanic(req.HTTPRequest.Context(), r)
-			}
+			panicking = true
+			panicVal = r
 		}
 		h.mu.Lock()
 		if errors.Is(actionErr, context.Canceled) {
 			// Do not cache client-canceled action errors so retries can proceed.
+			entry.canceled = true
 			h.replayBytes -= entry.reserved
 			entry.reserved = 0
 			entry.status = status
@@ -543,19 +584,20 @@ func (h *Handler) action(w http.ResponseWriter, r *http.Request, principal, csrf
 	if result.Status != 200 && result.Status != 422 {
 		return
 	}
-	var b bytes.Buffer
-	if err = h.plan.RenderRegion(&b, target, RenderContext{Data: result.Data, CSRF: csrf, Endpoint: h.config.Endpoint, Revision: h.revision, RequestCompression: h.config.RequestCompression}); err != nil {
+	b := getBoundedBuffer()
+	defer putBoundedBuffer(b)
+	if err = h.plan.RenderRegion(b, target, RenderContext{Data: result.Data, CSRF: csrf, Endpoint: h.config.Endpoint, Revision: h.revision, RequestCompression: h.config.RequestCompression}); err != nil {
 		return
 	}
-	status, response = result.Status, b.Bytes()
+	status, response = result.Status, append([]byte(nil), b.Bytes()...)
 }
 func (h *Handler) allowed(action, target string) bool {
-	for _, e := range h.plan.Events() {
-		if e.Action == action && e.Target == target {
-			return true
-		}
+	targets := h.allowedActions[action]
+	if targets == nil {
+		return false
 	}
-	return false
+	_, ok := targets[target]
+	return ok
 }
 func (h *Handler) writeHTML(w http.ResponseWriter, r *http.Request, status int, b []byte) {
 	if !h.config.ResponseCompression.Disabled && w.Header().Get("Content-Encoding") == "" {
@@ -581,15 +623,27 @@ func (h *Handler) writeHTML(w http.ResponseWriter, r *http.Request, status int, 
 func fingerprintForm(r *http.Request) ([32]byte, error) {
 	h := sha256.New()
 	fmt.Fprintf(h, "%d:%s", len(r.URL.RawQuery), r.URL.RawQuery)
-	io.WriteString(h, r.PostForm.Encode())
-	if r.MultipartForm != nil {
-		names := make(url.Values)
-		for name := range r.MultipartForm.File {
-			names[name] = []string{""}
+	if len(r.PostForm) > 0 {
+		keys := make([]string, 0, len(r.PostForm))
+		for k := range r.PostForm {
+			keys = append(keys, k)
 		}
-		for _, pair := range strings.Split(names.Encode(), "&") {
-			name, _, _ := strings.Cut(pair, "=")
-			name, _ = url.QueryUnescape(name)
+		sort.Strings(keys)
+		for _, k := range keys {
+			vals := r.PostForm[k]
+			fmt.Fprintf(h, "%d:%s%d:", len(k), k, len(vals))
+			for _, v := range vals {
+				fmt.Fprintf(h, "%d:%s", len(v), v)
+			}
+		}
+	}
+	if r.MultipartForm != nil {
+		fileKeys := make([]string, 0, len(r.MultipartForm.File))
+		for name := range r.MultipartForm.File {
+			fileKeys = append(fileKeys, name)
+		}
+		sort.Strings(fileKeys)
+		for _, name := range fileKeys {
 			for _, f := range r.MultipartForm.File[name] {
 				fmt.Fprintf(h, "\x00%d:%s%d:%s%d:", len(name), name, len(f.Filename), f.Filename, f.Size)
 				metadata := url.Values(f.Header).Encode()
@@ -670,15 +724,33 @@ func (h *Handler) readBody(w http.ResponseWriter, r *http.Request) ([]byte, bool
 		defer decoder.Close()
 		reader = decoder
 	case "zstd":
-		decoder, err := zstd.NewReader(limitedBody, zstd.WithDecoderConcurrency(1), zstd.WithDecoderLowmem(true), zstd.WithDecoderMaxMemory(uint64(h.config.MaxBodyBytes)+(8<<20)), zstd.WithDecoderMaxWindow(8<<20))
-		if err != nil {
-			var maxErr *http.MaxBytesError
-			if errors.As(err, &maxErr) {
-				return nil, true, 413, errors.New("request too large")
+		var decoder *zstd.Decoder
+		if pooled := h.zstdPool.Get(); pooled != nil {
+			decoder = pooled.(*zstd.Decoder)
+			if err := decoder.Reset(limitedBody); err != nil {
+				_ = decoder.Reset(nil)
+				h.zstdPool.Put(decoder)
+				var maxErr *http.MaxBytesError
+				if errors.As(err, &maxErr) {
+					return nil, true, 413, errors.New("request too large")
+				}
+				return nil, true, 400, errors.New("invalid compressed request")
 			}
-			return nil, true, 400, errors.New("invalid compressed request")
+		} else {
+			var err error
+			decoder, err = zstd.NewReader(limitedBody, zstd.WithDecoderConcurrency(1), zstd.WithDecoderLowmem(true), zstd.WithDecoderMaxMemory(uint64(h.config.MaxBodyBytes)+(8<<20)), zstd.WithDecoderMaxWindow(8<<20))
+			if err != nil {
+				var maxErr *http.MaxBytesError
+				if errors.As(err, &maxErr) {
+					return nil, true, 413, errors.New("request too large")
+				}
+				return nil, true, 400, errors.New("invalid compressed request")
+			}
 		}
-		defer decoder.Close()
+		defer func() {
+			_ = decoder.Reset(nil)
+			h.zstdPool.Put(decoder)
+		}()
 		reader = decoder
 	}
 	decoded, err := io.ReadAll(io.LimitReader(reader, h.config.MaxBodyBytes+1))

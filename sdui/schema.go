@@ -9,6 +9,7 @@ import (
 	"io"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 )
 
 const (
@@ -110,6 +111,9 @@ func Decode(r io.Reader) (Screen, error) {
 	if len(data) > MaxSchemaBytes {
 		return screen, fmt.Errorf("sdui: schema exceeds %d bytes", MaxSchemaBytes)
 	}
+	if !utf8.Valid(data) {
+		return screen, fmt.Errorf("sdui: schema must be valid UTF-8")
+	}
 	if trimmed := bytes.TrimSpace(data); len(trimmed) == 0 || trimmed[0] != '{' {
 		return screen, fmt.Errorf("sdui: schema must be a JSON object")
 	}
@@ -130,10 +134,19 @@ func Decode(r io.Reader) (Screen, error) {
 	return screen, nil
 }
 
+func isASCII(value string) bool {
+	for i := 0; i < len(value); i++ {
+		if value[i] >= utf8.RuneSelf {
+			return false
+		}
+	}
+	return true
+}
+
 func checkJSONValue(d *json.Decoder, depth int) error {
-	// Each tree level adds a node object and its children array. The compile
-	// limit is stricter; this protects the JSON walk before a tree exists.
-	if depth > MaxDepth*3 {
+	// Each tree level can add a slot map, slot array, and node object, plus nested
+	// property values. The compile limit is stricter; this protects the JSON walk.
+	if depth > MaxDepth*4 {
 		return fmt.Errorf("JSON nesting exceeds limit")
 	}
 	token, err := d.Token()
@@ -147,6 +160,7 @@ func checkJSONValue(d *json.Decoder, depth int) error {
 	switch delim {
 	case '{':
 		seen := map[string]bool{}
+		var nonASCII []string
 		for d.More() {
 			token, err := d.Token()
 			if err != nil {
@@ -159,6 +173,16 @@ func checkJSONValue(d *json.Decoder, depth int) error {
 			canonical := strings.ToLower(key)
 			if seen[canonical] {
 				return fmt.Errorf("duplicate key %q", key)
+			}
+			if !isASCII(key) || len(nonASCII) > 0 {
+				for prev := range seen {
+					if strings.EqualFold(prev, key) {
+						return fmt.Errorf("duplicate key %q", key)
+					}
+				}
+				if !isASCII(key) {
+					nonASCII = append(nonASCII, key)
+				}
 			}
 			seen[canonical] = true
 			if err := checkJSONValue(d, depth+1); err != nil {

@@ -67,9 +67,13 @@ func runSDUI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 				return 1
 			}
 			defer file.Close()
+			if info, err := file.Stat(); err == nil && info.IsDir() {
+				fmt.Fprintf(stderr, "%s is a directory\n", name)
+				return 1
+			}
 			input = file
 		}
-		screen, err := sdui.Decode(input)
+		screen, err := sdui.Decode(io.LimitReader(input, sdui.MaxSchemaBytes+1))
 		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 1
@@ -83,8 +87,14 @@ func runSDUI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		if families == "" {
 			families = "core only"
 		}
-		fmt.Fprintf(stdout, "Valid screen %s (events: %d; assets: %s)\n", plan.ScreenID(), len(plan.Events()), families)
-		fmt.Fprintln(stdout, "Compilation only: host loader/action registration, authorization and runtime data were not checked.")
+		if _, err := fmt.Fprintf(stdout, "Valid screen %s (events: %d; assets: %s)\n", plan.ScreenID(), len(plan.Events()), families); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		if _, err := fmt.Fprintln(stdout, "Compilation only: host loader/action registration, authorization and runtime data were not checked."); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
 		return 0
 	case "schema":
 		schema, err := registry.JSONSchema()
@@ -130,6 +140,7 @@ func toolRegistry(name string) (*sdui.Registry, error) {
 }
 func writeToolJSON(stdout, stderr io.Writer, value any) int {
 	encoder := json.NewEncoder(stdout)
+	encoder.SetEscapeHTML(false)
 	encoder.SetIndent("", "  ")
 	if err := encoder.Encode(value); err != nil {
 		fmt.Fprintln(stderr, err)

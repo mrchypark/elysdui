@@ -38,8 +38,16 @@ func ExportStatic(dir string) error {
 	}
 	html := strings.NewReplacer(`content="{{.Token}}"`, `content=""`, `href="/style.css"`, `href="./style.css"`, `src="/app.js"`, `src="./app.js"`, `https://mrchypark.github.io/elysdui/go-htmx/`, `../`, `href="/" data-playground-home`, `href="./" data-playground-home`, `href="/assets/`, `href="./assets/`, `src="/assets/`, `src="./assets/`, `Local workspace`, `Browser-only workspace`, `Actual server-encoded sizes`, `Actual Go/WASM-encoded sizes`, `The server defines each profile`, `The shared Go codec defines each profile`).Replace(string(index))
 	html = strings.Replace(html, `<script src="./app.js" defer></script>`, `<script src="./static-provider.js" defer></script><script src="./app.js" defer></script>`, 1)
-	html = strings.Replace(html, `<meta name="color-scheme"`, `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; frame-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"><meta name="color-scheme"`, 1)
-	html = strings.Replace(html, `SERVER-DRIVEN UI PLAYGROUND`, `<a href="../">COMPONENT GALLERY ↗</a>`, 1)
+	const cspAnchor = `<meta name="color-scheme"`
+	if !strings.Contains(html, cspAnchor) {
+		return fmt.Errorf("playground: static export missing CSP anchor")
+	}
+	html = strings.Replace(html, cspAnchor, `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; frame-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">`+cspAnchor, 1)
+	const eyebrowAnchor = `ELYSDUI / GO + HTMX / PLAYGROUND`
+	if !strings.Contains(html, eyebrowAnchor) {
+		return fmt.Errorf("playground: static export missing gallery link anchor")
+	}
+	html = strings.Replace(html, eyebrowAnchor, `<a href="../">COMPONENT GALLERY ↗</a>`, 1)
 	html = strings.Replace(html, `Combine components, edit their properties, and preview your screen.`, `Combine components, edit their properties, and preview your screen. Your JSON stays in this browser. The renderer loads on first preview.`, 1)
 	if err = write("index.html", []byte(html)); err != nil {
 		return err

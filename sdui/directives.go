@@ -48,7 +48,7 @@ func scalarCondition(value any) (conditionScalar, error) {
 		}
 		if index := strings.IndexAny(string(v), "eE"); index >= 0 {
 			exponent, err := strconv.Atoi(string(v)[index+1:])
-			if err != nil || exponent < -308 || exponent > 308 {
+			if err != nil || exponent < -325 || exponent > 308 {
 				return conditionScalar{}, fmt.Errorf("condition exponent exceeds limit")
 			}
 		}

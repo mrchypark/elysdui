@@ -1,9 +1,9 @@
 package sduicatalogue
 
 import (
-	"fmt"
 	ui "github.com/mrchypark/elysdui/ui/gohtmx"
 	"html/template"
+	"reflect"
 	"regexp"
 	"sort"
 	"strings"
@@ -66,8 +66,11 @@ func field(s symbol, key string) symbol {
 	}
 	return out
 }
+func sameLiteral(a, b any) bool {
+	return reflect.DeepEqual(a, b)
+}
 func mergeSymbol(a, b symbol) symbol {
-	if a.known && b.known && fmt.Sprint(a.literal) == fmt.Sprint(b.literal) {
+	if a.known && b.known && sameLiteral(a.literal, b.literal) {
 		return a
 	}
 	out := symbol{fields: map[string]symbol{}}
@@ -92,7 +95,7 @@ func mergeSymbol(a, b symbol) symbol {
 }
 func (a *analysis) mark(s symbol, hint, format string, whole bool) {
 	for _, path := range s.paths {
-		if path == "" || len(strings.Split(path, ".")) > 16 {
+		if path == "" || strings.Count(path, ".") >= 16 {
 			continue
 		}
 		r := a.refs[path]
@@ -122,7 +125,7 @@ func (a *analysis) template(name string, dot symbol) {
 		return
 	}
 	for _, p := range dot.paths {
-		if len(strings.Split(p, ".")) > 14 {
+		if strings.Count(p, ".") >= 14 {
 			return
 		}
 	}
@@ -137,7 +140,7 @@ var attrBefore = regexp.MustCompile(`([A-Za-z_:][-A-Za-z0-9_:]*)\s*=\s*["'][^"']
 
 func outputFormat(source string, pos parse.Pos) string {
 	i := int(pos)
-	if i > len(source) {
+	if i < 0 || i > len(source) {
 		return ""
 	}
 	start := max(0, i-350)
@@ -223,19 +226,24 @@ func (a *analysis) walk(n parse.Node, s *scope, source string) {
 		for k, v := range left.vars {
 			s.vars[k] = mergeSymbol(v, right.vars[k])
 		}
+		for k, v := range right.vars {
+			if _, ok := left.vars[k]; !ok {
+				s.vars[k] = mergeSymbol(left.vars[k], v)
+			}
+		}
 	case *parse.WithNode:
-		v := a.pipe(x.Pipe, s)
-		a.mark(v, "", "", false)
 		inner := cloneScope(*s)
+		v := a.pipe(x.Pipe, &inner)
+		a.mark(v, "", "", false)
 		inner.dot = v
 		a.walk(x.List, &inner, source)
 		other := cloneScope(*s)
 		a.walk(x.ElseList, &other, source)
 	case *parse.RangeNode:
-		v := a.pipe(x.Pipe, s)
+		inner := cloneScope(*s)
+		v := a.pipe(x.Pipe, &inner)
 		a.mark(v, "array", "", false)
 		item := field(v, "*")
-		inner := cloneScope(*s)
 		inner.dot = item
 		if len(x.Pipe.Decl) == 1 {
 			inner.vars[x.Pipe.Decl[0].Ident[0]] = item
@@ -408,7 +416,7 @@ func (a *analysis) command(c *parse.CommandNode, s *scope, prev symbol, piped bo
 		if known && (id.Ident == "eq" || id.Ident == "ne") {
 			same := false
 			for _, arg := range args[1:] {
-				same = same || fmt.Sprint(args[0].literal) == fmt.Sprint(arg.literal)
+				same = same || sameLiteral(args[0].literal, arg.literal)
 			}
 			if id.Ident == "ne" {
 				same = !same

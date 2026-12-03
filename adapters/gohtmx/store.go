@@ -39,7 +39,7 @@ type RevisionInfo struct {
 // Store atomically activates completely validated screens. Each HTTP request
 // pins one snapshot. All revisions share the same replay cache, so replacing
 // configuration cannot silently reset duplicate-mutation protection.
-// A browser page must submit the revision it rendered; stale pages receive409
+// A browser page must submit the revision it rendered; stale pages receive 409
 // before executing an action and must reload explicitly.
 type Store struct {
 	registry   *Registry
@@ -150,15 +150,18 @@ func (s *Store) Activate(screen Screen, expectedRevision string) (Snapshot, erro
 	if s == nil || s.active.Load() == nil {
 		return Snapshot{}, fmt.Errorf("sdui: uninitialized store")
 	}
+	digest, err := screenDigest(screen)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	if current := s.active.Load(); expectedRevision != "" && current != nil && current.Revision == expectedRevision && digest == current.digest {
+		return *current, nil
+	}
 	plan, err := Compile(screen, s.registry)
 	if err != nil {
 		return Snapshot{}, err
 	}
 	handler, err := NewHandler(plan, s.config)
-	if err != nil {
-		return Snapshot{}, err
-	}
-	digest, err := screenDigest(screen)
 	if err != nil {
 		return Snapshot{}, err
 	}
@@ -257,7 +260,7 @@ func (s *Store) WatchFile(ctx context.Context, path string, interval time.Durati
 		return fmt.Errorf("sdui: uninitialized store")
 	}
 	if interval < 100*time.Millisecond {
-		return fmt.Errorf("sdui: watch interval must be at least100ms")
+		return fmt.Errorf("sdui: watch interval must be at least 100ms")
 	}
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()

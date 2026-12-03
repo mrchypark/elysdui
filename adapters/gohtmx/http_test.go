@@ -1139,3 +1139,84 @@ func httpTestServeFragment(h *Handler, r *http.Request) *httptest.ResponseRecord
 	h.ServeFragment(w, r)
 	return w
 }
+
+func TestHandlerOnPanicFinalizesReplayAndWaiter(t *testing.T) {
+	c := httpTestConfig()
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	c.OnPanic = func(context.Context, any) { panic("on-panic-boom") }
+	httpTestRun(&c, func(context.Context, Request) (Result, error) {
+		close(entered)
+		<-release
+		panic("run-boom")
+	})
+	h, err := NewHandler(httpTestPlan(t), c)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ownerDone := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		defer func() { _ = recover() }()
+		ownerDone <- httpTestServe(h, httpTestRequest(http.MethodPost, "/actions", "panic-key", "alice", httpTestValues()))
+	}()
+	<-entered
+	waiterDone := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		waiterDone <- httpTestServe(h, httpTestRequest(http.MethodPost, "/actions", "panic-key", "alice", httpTestValues()))
+	}()
+	time.Sleep(20 * time.Millisecond)
+	close(release)
+	select {
+	case w := <-waiterDone:
+		if w.Code != http.StatusInternalServerError {
+			t.Fatalf("waiter status = %d, want 500", w.Code)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("duplicate waiter deadlocked when OnPanic panicked")
+	}
+	h.mu.Lock()
+	orderLen := len(h.order)
+	h.mu.Unlock()
+	if orderLen != 1 {
+		t.Fatalf("expected replay entry in expiry order, got %d", orderLen)
+	}
+}
+
+func TestHandlerCanceledDuplicateWaiterReturns503(t *testing.T) {
+	c := httpTestConfig()
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	httpTestRun(&c, func(ctx context.Context, _ Request) (Result, error) {
+		close(entered)
+		<-release
+		return Result{}, context.Canceled
+	})
+	h, err := NewHandler(httpTestPlan(t), c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	ownerReq := httpTestRequest(http.MethodPost, "/actions", "cancel-key", "alice", httpTestValues()).WithContext(ctx)
+	ownerDone := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		ownerDone <- httpTestServe(h, ownerReq)
+	}()
+	<-entered
+	waiterDone := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		waiterDone <- httpTestServe(h, httpTestRequest(http.MethodPost, "/actions", "cancel-key", "alice", httpTestValues()))
+	}()
+	time.Sleep(20 * time.Millisecond)
+	cancel()
+	close(release)
+	<-ownerDone
+	select {
+	case w := <-waiterDone:
+		if w.Code != http.StatusServiceUnavailable {
+			t.Fatalf("waiter status = %d, want 503", w.Code)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("waiter blocked after owner canceled")
+	}
+}

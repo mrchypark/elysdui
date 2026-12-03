@@ -3,6 +3,7 @@ package sdui
 import (
 	"crypto/sha256"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 )
@@ -44,7 +45,7 @@ func Compile(screen Screen, r *Registry) (*Plan, error) {
 	for name, d := range r.definitions {
 		definitions[name] = d
 	}
-	formats := r.formats
+	formats := maps.Clone(r.formats)
 	r.mu.RUnlock()
 	plan := &Plan{id: screen.ID, loader: screen.Loader, regions: map[string]*compiledNode{}, definitions: map[string]Definition{}}
 	c := &compiler{plan: plan, definitions: definitions, templates: map[string]TemplateDefinition{}, seen: map[string]bool{screen.ID: true}, values: newValueBudget()}
@@ -91,7 +92,7 @@ func Compile(screen Screen, r *Registry) (*Plan, error) {
 	// the context of actual uses; unused definitions cannot create target regions.
 	for _, name := range sortedKeys(c.templates) {
 		definition := c.templates[name]
-		checkPlan := &Plan{id: screen.ID, regions: map[string]*compiledNode{}, definitions: plan.definitions}
+		checkPlan := &Plan{id: screen.ID, regions: map[string]*compiledNode{}, definitions: map[string]Definition{}}
 		check := &compiler{plan: checkPlan, definitions: c.definitions, templates: c.templates, seen: map[string]bool{}, values: newValueBudget()}
 		if _, err := check.node(definition.Root, compileState{depth: 1, scope: bindingScope{params: definition.Params}}); err != nil {
 			return nil, fmt.Errorf("sdui: template %s: %w", name, err)
@@ -227,6 +228,8 @@ func (c *compiler) node(node Node, state compileState) (*compiledNode, error) {
 				}
 			}
 		}
+		use.paramKeys = sortedKeys(use.params)
+		use.bindingKeys = sortedKeys(use.bindings)
 		rewrite, err := templateIDs(definition.Root, id)
 		if err != nil {
 			return nil, err
@@ -381,10 +384,20 @@ func (c *compiler) node(node Node, state compileState) (*compiledNode, error) {
 			return nil, fmt.Errorf("sdui: node %s slot %s exceeds expanded node limit", id, name)
 		}
 	}
-	for name, slot := range definition.Slots {
+	for _, name := range sortedKeys(definition.Slots) {
+		slot := definition.Slots[name]
 		if slot.Required && len(node.Slots[name]) == 0 {
 			return nil, fmt.Errorf("sdui: node %s requires slot %s", id, name)
 		}
+	}
+	if len(result.props) > 0 {
+		result.propKeys = sortedKeys(result.props)
+	}
+	if len(result.bindings) > 0 {
+		result.bindingKeys = sortedKeys(result.bindings)
+	}
+	if len(result.slots) > 0 {
+		result.slotNames = sortedKeys(result.slots)
 	}
 	return result, nil
 }
@@ -411,7 +424,7 @@ func compileEvent(event Event, definition Definition, id string, rewrite map[str
 	}
 	payload := make(map[string]PayloadBinding, len(event.Payload))
 	for name, binding := range event.Payload {
-		if !propertyName.MatchString(name) || strings.HasPrefix(name, "_") || binding.Path == "" || !strings.HasPrefix(binding.Path, "/") || len(binding.Path) > 512 {
+		if !propertyName.MatchString(name) || strings.HasPrefix(name, "_") || reservedBindingKey(name) || binding.Path == "" || !strings.HasPrefix(binding.Path, "/") || len(binding.Path) > 512 {
 			return Event{}, fmt.Errorf("sdui: invalid payload binding %q", name)
 		}
 		switch binding.Type {
@@ -419,14 +432,13 @@ func compileEvent(event Event, definition Definition, id string, rewrite map[str
 		default:
 			return Event{}, fmt.Errorf("sdui: invalid payload type")
 		}
-		for _, token := range strings.Split(binding.Path[1:], "/") {
-			for i := 0; i < len(token); i++ {
-				if token[i] == '~' {
-					if i+1 >= len(token) || (token[i+1] != '0' && token[i+1] != '1') {
-						return Event{}, fmt.Errorf("sdui: invalid payload pointer")
-					}
-					i++
-				}
+		parts, err := pointerParts(binding.Path)
+		if err != nil {
+			return Event{}, fmt.Errorf("sdui: invalid payload pointer")
+		}
+		for _, part := range parts {
+			if reservedBindingKey(part) {
+				return Event{}, fmt.Errorf("sdui: invalid payload pointer")
 			}
 		}
 		payload[name] = binding

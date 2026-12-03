@@ -26,6 +26,7 @@ type Property struct {
 	MaxItems             int                 `json:"maxItems,omitempty"`
 	MaxProperties        int                 `json:"maxProperties,omitempty"`
 	semanticProperty     sdui.Property
+	reservedTargets      map[string]struct{}
 }
 
 type SlotDefinition struct {
@@ -119,11 +120,20 @@ func rendererProperty(p Property, q sdui.Property, key string) Property {
 		p.AdditionalProperties = &child
 	}
 	if q.Properties != nil {
-		props := map[string]Property{}
+		props := make(map[string]Property, len(q.Properties))
+		var reserved map[string]struct{}
 		for key, child := range q.Properties {
-			props[key] = rendererProperty(p.Properties[key], child, key)
+			renderedChild := rendererProperty(p.Properties[key], child, key)
+			props[key] = renderedChild
+			if renderedChild.Target != "" && renderedChild.Target != key {
+				if reserved == nil {
+					reserved = make(map[string]struct{})
+				}
+				reserved[renderedChild.Target] = struct{}{}
+			}
 		}
 		p.Properties = props
+		p.reservedTargets = reserved
 	}
 	if q.OneOf != nil {
 		alternatives := make([]Property, len(q.OneOf))
@@ -217,6 +227,9 @@ func remapValueBounded(p Property, value any, budget *mappingBudget) (any, error
 	}
 	switch p.Type {
 	case Array:
+		if p.Items == nil {
+			return nil, fmt.Errorf("sdui: array property missing items schema")
+		}
 		values, ok := value.([]any)
 		if !ok {
 			return nil, fmt.Errorf("sdui: expected normalized array")
@@ -239,13 +252,11 @@ func remapValueBounded(p Property, value any, budget *mappingBudget) (any, error
 		for key, v := range values {
 			child, declared := p.Properties[key]
 			target := key
-			if declared {
+			if declared && child.Target != "" {
 				target = child.Target
 			} else {
-				for wire, property := range p.Properties {
-					if key == property.Target && key != wire {
-						return nil, fmt.Errorf("sdui: dictionary key %q conflicts with declared target", key)
-					}
+				if _, conflict := p.reservedTargets[key]; conflict {
+					return nil, fmt.Errorf("sdui: dictionary key %q conflicts with declared target", key)
 				}
 				if p.AdditionalProperties == nil {
 					return nil, fmt.Errorf("sdui: unknown property %q", key)
@@ -284,45 +295,83 @@ func checkTargetKeys(p Property, value any, depth int) error {
 	if value == nil {
 		return nil
 	}
-	v := reflect.ValueOf(value)
 	if len(p.OneOf) > 0 {
 		for _, alternative := range p.OneOf {
 			if _, err := alternative.semanticProperty.Normalize(value); err == nil {
-				return checkTargetKeys(alternative, value, depth+1)
+				return checkTargetKeys(alternative, value, depth)
 			}
 		}
 		return nil
 	}
-	if p.Type == Object && v.Kind() == reflect.Map && v.Type().Key().Kind() == reflect.String {
-		if v.Len() > sdui.HardMaxObjectProperties {
-			return fmt.Errorf("sdui: object exceeds property limit")
-		}
-		for _, keyValue := range v.MapKeys() {
-			key := keyValue.String()
-			child, declared := p.Properties[key]
-			if !declared {
-				for wire, property := range p.Properties {
-					if key == property.Target && key != wire {
+	switch p.Type {
+	case Object:
+		if values, ok := value.(map[string]any); ok {
+			if len(values) > sdui.HardMaxObjectProperties {
+				return fmt.Errorf("sdui: object exceeds property limit")
+			}
+			for key, elem := range values {
+				child, declared := p.Properties[key]
+				if !declared {
+					if _, conflict := p.reservedTargets[key]; conflict {
 						return fmt.Errorf("sdui: dictionary key %q conflicts with declared target", key)
 					}
+					if p.AdditionalProperties == nil {
+						continue
+					}
+					child = *p.AdditionalProperties
 				}
-				if p.AdditionalProperties == nil {
-					continue
+				if err := checkTargetKeys(child, elem, depth+1); err != nil {
+					return err
 				}
-				child = *p.AdditionalProperties
 			}
-			if err := checkTargetKeys(child, v.MapIndex(keyValue).Interface(), depth+1); err != nil {
-				return err
+			return nil
+		}
+		v := reflect.ValueOf(value)
+		if v.Kind() == reflect.Map && v.Type().Key().Kind() == reflect.String {
+			if v.Len() > sdui.HardMaxObjectProperties {
+				return fmt.Errorf("sdui: object exceeds property limit")
+			}
+			for _, keyValue := range v.MapKeys() {
+				key := keyValue.String()
+				child, declared := p.Properties[key]
+				if !declared {
+					if _, conflict := p.reservedTargets[key]; conflict {
+						return fmt.Errorf("sdui: dictionary key %q conflicts with declared target", key)
+					}
+					if p.AdditionalProperties == nil {
+						continue
+					}
+					child = *p.AdditionalProperties
+				}
+				if err := checkTargetKeys(child, v.MapIndex(keyValue).Interface(), depth+1); err != nil {
+					return err
+				}
 			}
 		}
-	}
-	if p.Type == Array && (v.Kind() == reflect.Slice || v.Kind() == reflect.Array) && p.Items != nil {
-		if v.Len() > sdui.HardMaxArrayItems {
-			return fmt.Errorf("sdui: array exceeds property limit")
+	case Array:
+		if p.Items == nil {
+			return nil
 		}
-		for i := 0; i < v.Len(); i++ {
-			if err := checkTargetKeys(*p.Items, v.Index(i).Interface(), depth+1); err != nil {
-				return err
+		if items, ok := value.([]any); ok {
+			if len(items) > sdui.HardMaxArrayItems {
+				return fmt.Errorf("sdui: array exceeds property limit")
+			}
+			for _, item := range items {
+				if err := checkTargetKeys(*p.Items, item, depth+1); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+		v := reflect.ValueOf(value)
+		if v.Kind() == reflect.Slice || v.Kind() == reflect.Array {
+			if v.Len() > sdui.HardMaxArrayItems {
+				return fmt.Errorf("sdui: array exceeds property limit")
+			}
+			for i := 0; i < v.Len(); i++ {
+				if err := checkTargetKeys(*p.Items, v.Index(i).Interface(), depth+1); err != nil {
+					return err
+				}
 			}
 		}
 	}

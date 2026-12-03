@@ -121,3 +121,32 @@ func TestRecursiveInferenceUnionsAndWireTargets(t *testing.T) {
 		}
 	}
 }
+
+func TestBasicTemplateExcludesLinkTarget(t *testing.T) {
+	value, err := canonicalValue(map[string]any{"Label": "Docs", "Href": "/docs", "Target": "_blank", "Rel": "noopener"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	full := infer(value)
+	a := &analysis{refs: map[string]*access{"Label": {whole: true}, "Href": {whole: true}, "Target": {whole: true}, "Rel": {whole: true}}, fixed: map[string]any{}}
+	props, excluded, err := schemaFor(full, a, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, exists := props["target"]; exists {
+		t.Fatal("basic template must not expose reserved target property")
+	}
+	if _, exists := props["rel"]; !exists {
+		t.Fatal("expected rel property on basic link template")
+	}
+	found := false
+	for _, ex := range excluded {
+		if ex.Path == "Target" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatal("expected Target exclusion entry for basic template")
+	}
+}

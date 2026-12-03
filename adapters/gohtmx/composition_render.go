@@ -2,13 +2,19 @@ package gohtmx
 
 import (
 	"fmt"
-	ui "github.com/mrchypark/elysdui/ui/gohtmx"
-	"github.com/mrchypark/elysdui/sdui"
+	"html"
 	"html/template"
-	"io"
+
+	"github.com/mrchypark/elysdui/sdui"
+	ui "github.com/mrchypark/elysdui/ui/gohtmx"
 )
 
-func (p *Plan) renderNode(w io.Writer, node sdui.ResolvedNode, ctx RenderContext, budget *mappingBudget) error {
+func propString(props map[string]any, key string) string {
+	s, _ := props[key].(string)
+	return s
+}
+
+func (p *Plan) renderNode(w *boundedBuffer, node sdui.ResolvedNode, ctx RenderContext, budget *mappingBudget) error {
 	definition, ok := p.definitions[node.Type]
 	if !ok {
 		return fmt.Errorf("gohtmx: missing renderer for %q", node.Type)
@@ -26,38 +32,144 @@ func (p *Plan) renderNode(w io.Writer, node sdui.ResolvedNode, ctx RenderContext
 		props[propDef.Target] = mapped
 	}
 	props["ID"] = node.ControlID
-	for _, name := range sortedKeys(node.Slots) {
-		slotDef, ok := definition.Slots[name]
-		if !ok {
-			return fmt.Errorf("gohtmx: unknown slot %q on %q", name, node.Type)
-		}
-		var content boundedBuffer
-		for _, child := range node.Slots[name] {
-			if err := p.renderNode(&content, child, ctx, budget); err != nil {
+	if n := len(node.Slots); n == 1 {
+		for name, children := range node.Slots {
+			if err := p.renderSlot(props, definition, name, children, ctx, budget); err != nil {
 				return err
 			}
 		}
-		props[slotDef.Target] = template.HTML(content.String()) // Only adapter-rendered child markup is trusted.
+	} else if n > 1 {
+		for _, name := range sortedKeys(node.Slots) {
+			if err := p.renderSlot(props, definition, name, node.Slots[name], ctx, budget); err != nil {
+				return err
+			}
+		}
 	}
-	var body boundedBuffer
-	renderer := "leaf"
 	if definition.Container != "" {
-		renderer = string(definition.Container)
-		for _, child := range node.Children {
-			if err := p.renderNode(&body, child, ctx, budget); err != nil {
-				return err
-			}
-		}
-	} else if definition.Component != "" {
-		if err := ui.RenderComponentLimited(p.templates, &body, ui.Component{Chapter: definition.Chapter, Name: definition.Component, ID: node.ControlID, Props: props}, MaxRenderBytes); err != nil {
+		return p.renderContainer(w, definition.Container, node, props, ctx, budget)
+	}
+	if _, err := w.WriteString(`<div`); err != nil {
+		return err
+	}
+	if err := writeAttr(w, "id", node.ID); err != nil {
+		return err
+	}
+	if err := writeAttr(w, "data-sdui-node", node.Type); err != nil {
+		return err
+	}
+	if err := writeEventAttrs(w, node.Events); err != nil {
+		return err
+	}
+	if _, err := w.WriteString(`>`); err != nil {
+		return err
+	}
+	if definition.Component != "" {
+		if err := ui.RenderComponentLimited(p.templates, w, ui.Component{Chapter: definition.Chapter, Name: definition.Component, ID: node.ControlID, Props: props}, MaxRenderBytes); err != nil {
 			return err
 		}
-	} else if err := p.templates.ExecuteTemplate(&body, definition.Template, props); err != nil {
+	} else if err := p.templates.ExecuteTemplate(w, definition.Template, props); err != nil {
 		return err
 	}
-	eventMeta, err := eventJSON(node.Events)
-	if err != nil {
+	_, err := w.WriteString(`</div>`)
+	return err
+}
+
+func (p *Plan) renderSlot(props map[string]any, definition Definition, name string, children []sdui.ResolvedNode, ctx RenderContext, budget *mappingBudget) error {
+	slotDef, ok := definition.Slots[name]
+	if !ok {
+		return fmt.Errorf("gohtmx: unknown slot %q on %q", name, definition.Name)
+	}
+	content := getBoundedBuffer()
+	defer putBoundedBuffer(content)
+	for _, child := range children {
+		if err := p.renderNode(content, child, ctx, budget); err != nil {
+			return err
+		}
+	}
+	props[slotDef.Target] = template.HTML(content.String()) // Only adapter-rendered child markup is trusted.
+	return nil
+}
+
+func (p *Plan) renderContainer(w *boundedBuffer, kind ContainerKind, node sdui.ResolvedNode, props map[string]any, ctx RenderContext, budget *mappingBudget) error {
+	var closeTag string
+	switch kind {
+	case Stack:
+		if _, err := w.WriteString(`<div`); err != nil {
+			return err
+		}
+		if err := writeAttr(w, "id", node.ID); err != nil {
+			return err
+		}
+		if _, err := w.WriteString(` class="sdui-stack"`); err != nil {
+			return err
+		}
+		if err := writeAttr(w, "data-sdui-gap", propString(props, "Gap")); err != nil {
+			return err
+		}
+		if err := writeAttr(w, "data-sdui-direction", propString(props, "Direction")); err != nil {
+			return err
+		}
+		if err := writeAttr(w, "data-sdui-align", propString(props, "Align")); err != nil {
+			return err
+		}
+		closeTag = `</div>`
+	case Region:
+		if _, err := w.WriteString(`<section`); err != nil {
+			return err
+		}
+		if err := writeAttr(w, "id", node.ID); err != nil {
+			return err
+		}
+		if err := writeAttr(w, "data-sdui-region", node.ID); err != nil {
+			return err
+		}
+		if label := propString(props, "Label"); label != "" {
+			if err := writeAttr(w, "aria-label", label); err != nil {
+				return err
+			}
+		}
+		closeTag = `</section>`
+	case Form:
+		if _, err := w.WriteString(`<form`); err != nil {
+			return err
+		}
+		if err := writeAttr(w, "id", node.ID); err != nil {
+			return err
+		}
+		if _, err := w.WriteString(` method="post"`); err != nil {
+			return err
+		}
+		if label := propString(props, "Label"); label != "" {
+			if err := writeAttr(w, "aria-label", label); err != nil {
+				return err
+			}
+		}
+		closeTag = `</form>`
+	default:
+		return fmt.Errorf("gohtmx: unknown container %q", kind)
+	}
+	if err := writeEventAttrs(w, node.Events); err != nil {
 		return err
 	}
-	return structureTemplates.ExecuteTemplate(w, renderer, map[string]any{"ID": node.ID, "Type": node.Type, "Props": props, "Event": eventMeta, "CSRF": ctx.CSRF, "Body": template.HTML(body.String())})
+	if _, err := w.WriteString(`>`); err != nil {
+		return err
+	}
+	if kind == Form && ctx.CSRF != "" {
+		if _, err := w.WriteString(`<input type="hidden" name="_csrf" value="`); err != nil {
+			return err
+		}
+		if _, err := w.WriteString(html.EscapeString(ctx.CSRF)); err != nil {
+			return err
+		}
+		if _, err := w.WriteString(`">`); err != nil {
+			return err
+		}
+	}
+	for _, child := range node.Children {
+		if err := p.renderNode(w, child, ctx, budget); err != nil {
+			return err
+		}
+	}
+	_, err := w.WriteString(closeTag)
+	return err
 }

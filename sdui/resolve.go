@@ -88,15 +88,24 @@ func (p *Plan) resolveInstance(node *compiledNode, scope resolveScope, budget *r
 	}
 	budget.ids[id] = true
 	budget.ids[controlID] = true
-	resolved := ResolvedNode{ID: id, ControlID: controlID, Type: node.definition.Name, Props: map[string]any{}, Slots: map[string][]ResolvedNode{}, Events: cloneEvents(node.events)}
-	for _, key := range sortedKeys(node.props) {
+	resolved := ResolvedNode{
+		ID:        id,
+		ControlID: controlID,
+		Type:      node.definition.Name,
+		Props:     make(map[string]any, len(node.propKeys)+len(node.bindingKeys)),
+		Events:    cloneEvents(node.events),
+	}
+	if len(node.slotNames) > 0 {
+		resolved.Slots = make(map[string][]ResolvedNode, len(node.slotNames))
+	}
+	for _, key := range node.propKeys {
 		value, err := copyNormalizedValue(node.props[key], budget.valueBudget(), 1)
 		if err != nil {
 			return nil, fmt.Errorf("sdui: node %s property %s: %w", node.id, key, err)
 		}
 		resolved.Props[key] = value
 	}
-	for _, key := range sortedKeys(node.bindings) {
+	for _, key := range node.bindingKeys {
 		ref := node.bindings[key]
 		value, present, err := ref.lookup(scope)
 		if err != nil {
@@ -111,7 +120,7 @@ func (p *Plan) resolveInstance(node *compiledNode, scope resolveScope, budget *r
 		}
 		resolved.Props[key] = normalized
 	}
-	for _, name := range sortedKeys(node.slots) {
+	for _, name := range node.slotNames {
 		before := budget.nodes
 		for _, child := range node.slots[name] {
 			children, err := p.resolveNode(child, scope, budget)

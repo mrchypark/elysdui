@@ -26,6 +26,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: go generate ./adapters/gohtmx
       - run: bash scripts/build-pages.sh dist /elysdui/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/mrchypark/elysdui/sdui"
 	"io"
+	"sync"
 )
 
 //go:generate go run ../../cmd/sdui-catalogue -root ../..
@@ -44,6 +45,22 @@ type catalogueDocument struct {
 	Contracts []CatalogueContract `json:"contracts"`
 }
 
+var (
+	cachedCatalogueOnce sync.Once
+	cachedCatalogueDoc  catalogueDocument
+	cachedCatalogueErr  error
+)
+
+func loadCatalogue() (*catalogueDocument, error) {
+	cachedCatalogueOnce.Do(func() {
+		cachedCatalogueErr = decodeCatalogue(&cachedCatalogueDoc)
+	})
+	if cachedCatalogueErr != nil {
+		return nil, cachedCatalogueErr
+	}
+	return &cachedCatalogueDoc, nil
+}
+
 // CatalogueContracts returns an independent copy, suitable for editor/tooling
 // descriptions. Qualified names use the catalogue's exact alias spelling;
 // public basic templates live under basic/<template-name>.
@@ -55,8 +72,8 @@ func CatalogueContracts() ([]CatalogueContract, error) {
 	return doc.Contracts, nil
 }
 func CatalogueInfo() (CatalogueMetadata, error) {
-	var doc catalogueDocument
-	if err := decodeCatalogue(&doc); err != nil {
+	doc, err := loadCatalogue()
+	if err != nil {
 		return CatalogueMetadata{}, err
 	}
 	return doc.CatalogueMetadata, nil
@@ -68,23 +85,25 @@ func RegisterCatalogue(r *Registry) error {
 	if r == nil || r.templates == nil {
 		return fmt.Errorf("sdui: registry requires templates")
 	}
-	contracts, err := CatalogueContracts()
+	doc, err := loadCatalogue()
 	if err != nil {
-		return err
+		return fmt.Errorf("sdui: catalogue manifest: %w", err)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	stage := NewRegistry(r.templates, WithURLPolicy(r.urlPolicy))
-	stage.core = r.core.Clone(sdui.WithURLPolicy(r.urlPolicy))
+	stageCore := r.core.Clone(sdui.WithURLPolicy(r.urlPolicy))
+	stageDefs := make(map[string]Definition, len(r.definitions)+len(doc.Contracts))
 	for name, d := range r.definitions {
-		stage.definitions[name] = d
+		stageDefs[name] = d
 	}
-	for _, c := range contracts {
-		if err := stage.Register(c.Definition); err != nil {
+	for _, c := range doc.Contracts {
+		rendered, err := registerInto(r.templates, r.urlPolicy, stageCore, c.Definition)
+		if err != nil {
 			return fmt.Errorf("sdui: catalogue %s: %w", c.Name, err)
 		}
+		stageDefs[c.Name] = rendered
 	}
-	r.core, r.definitions = stage.core, stage.definitions
+	r.core, r.definitions = stageCore, stageDefs
 	return nil
 }
 

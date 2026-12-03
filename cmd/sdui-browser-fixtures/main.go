@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"strconv"
+	"time"
 )
 
 type fixture struct {
@@ -30,10 +31,13 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	raw, err = io.ReadAll(io.LimitReader(compressed, 32<<20))
+	raw, err = io.ReadAll(io.LimitReader(compressed, (32<<20)+1))
 	compressed.Close()
 	if err != nil {
 		log.Fatal(err)
+	}
+	if len(raw) > 32<<20 {
+		log.Fatal("fixture file exceeds 32 MiB limit")
 	}
 	var all []fixture
 	decoder := json.NewDecoder(bytes.NewReader(raw))
@@ -136,5 +140,14 @@ func main() {
 	if err != nil || n < 1 || n > 65535 {
 		log.Fatal("invalid PORT")
 	}
-	log.Fatal(http.ListenAndServe("127.0.0.1:"+strconv.Itoa(n), mux))
+	srv := &http.Server{
+		Addr:              "127.0.0.1:" + strconv.Itoa(n),
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       time.Minute,
+		MaxHeaderBytes:    16 << 10,
+	}
+	log.Fatal(srv.ListenAndServe())
 }

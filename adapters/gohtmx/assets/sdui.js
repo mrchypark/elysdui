@@ -3,6 +3,10 @@
   if (window.__elySDUI) return;
 
   const events = ['submit', 'click', 'change', 'ely:action', 'ely:change'];
+  const DANGEROUS_TAGS = new Set(['object', 'embed', 'base', 'style', 'link', 'animate', 'set', 'animatetransform', 'animatemotion']);
+  const HX_URL_ATTRS = new Set(['hx-get', 'hx-post', 'hx-put', 'hx-patch', 'hx-delete', 'hx-query', 'hx-action', 'hx-confirm', 'hx-vals', 'hx-headers']);
+  const URL_ATTRS = new Set(['href', 'src', 'action', 'formaction', 'xlink:href']);
+  const SAFE_DATA_IMAGE_SRC = /^data:image\/(?:png|jpeg|jpg|gif|webp);base64,/i;
   const pending = new Map();
   const busy = new WeakMap();
   let sequence = 0;
@@ -50,8 +54,12 @@
     }
   }
 
+  function resolveForm(source, origin) {
+    return matches(origin, 'form') ? origin : origin.form || closest(origin, 'form') || closest(source, 'form');
+  }
+
   function formValues(event, source, origin) {
-    const form = matches(origin, 'form') ? origin : origin.form || closest(origin, 'form') || closest(source, 'form');
+    const form = resolveForm(source, origin);
     if (form) {
       const button = event.type === 'submit' ? event.submitter :
         event.type === 'click' && closest(origin, 'button,input[type="submit"],input[type="image"]');
@@ -80,13 +88,13 @@
   }
 
   function mayCompress(source, origin) {
-    const form = matches(origin, 'form') ? origin : origin.form || closest(origin, 'form') || closest(source, 'form');
+    const form = resolveForm(source, origin);
     const off = '[data-sdui-request-compression="off"]';
     // Applications with other secrets must opt out on the form or an ancestor.
     // Password forms opt out automatically, including external submit buttons.
     return !closest(origin, off) && !closest(source, off) && !(form && closest(form, off)) &&
       !matches(origin, 'input[type="password"]') && !query(form || source, 'input[type="password"]') &&
-      !(form && [...document.querySelectorAll('input[type="password"]')].some(control => control.form === form));
+      !(form && (form.elements ? [...form.elements].some(control => control.type === 'password') : [...document.querySelectorAll('input[type="password"]')].some(control => control.form === form)));
   }
 
   function requestCompression(screen) {
@@ -165,7 +173,10 @@
     const root = roots[0];
     // Reject executable response markup rather than running or relocating it.
     // This is defense in depth; only trusted server renderers may produce HTML.
-    function check(scope) {
+    // getElementById must remain unambiguous after insertion.
+    const ids = new Set();
+    const current = document.getElementById(targetID);
+    function check(scope, checkIDs) {
       for (const node of [scope, ...all(scope, '*')]) {
         const tag = node.localName;
         let inertAnimation = false;
@@ -173,7 +184,7 @@
           if (node.textContent.length > 262144) throw failure('Animation data exceeds limit');
           try { let data = JSON.parse(node.textContent); if (typeof data === 'string') data = JSON.parse(data); inertAnimation = data !== null && typeof data === 'object' && !Array.isArray(data); } catch {}
         }
-        if ((tag === 'script' && !inertAnimation) || ['object', 'embed', 'base', 'style', 'animate', 'set', 'animatetransform', 'animatemotion'].includes(tag) ||
+        if ((tag === 'script' && !inertAnimation) || DANGEROUS_TAGS.has(tag) ||
             (tag === 'meta' && hasAttr(node, 'http-equiv'))) {
           throw failure('SDUI response contains executable markup');
         }
@@ -187,29 +198,26 @@
           const value = rawValue.replace(/[\x00-\x20\x7f]/g, '');
           const hx = name.replace(/^data-/, '');
           if (/^on/.test(name) || /^hx-on(?::|-|$)/.test(hx) || hx === 'hx-vars' || hx === 'hx-config' ||
-              (['hx-get', 'hx-post', 'hx-put', 'hx-patch', 'hx-delete', 'hx-query', 'hx-action', 'hx-confirm', 'hx-vals', 'hx-headers'].includes(hx) && /^(?:js|javascript):/i.test(value)) ||
+              (HX_URL_ATTRS.has(hx) && /^(?:js|javascript|vbscript|data):/i.test(value)) ||
               (hx === 'hx-trigger' && rawValue.includes('[')) ||
-              (['href', 'src', 'action', 'formaction', 'xlink:href'].includes(name) && /^(?:javascript|vbscript):/i.test(value))) {
+              (URL_ATTRS.has(name) && (/^(?:javascript|vbscript):/i.test(value) || (/^data:/i.test(value) && !(name === 'src' && SAFE_DATA_IMAGE_SRC.test(value)))))) {
             throw failure('SDUI response contains executable attributes');
+          }
+          if (checkIDs && name === 'id' && rawValue) {
+            if (ids.has(rawValue)) throw failure('SDUI response contains duplicate IDs');
+            ids.add(rawValue);
+            if (rawValue !== targetID) {
+              const existing = document.getElementById(rawValue);
+              if (existing && (!current || !contains(current, existing))) throw failure('SDUI response ID conflicts with another region');
+            }
           }
         }
         if (tag === 'template') {
-          for (const child of node.content.children) check(child);
+          for (const child of node.content.children) check(child, false);
         }
       }
     }
-    check(root);
-    // getElementById must remain unambiguous after insertion.
-    const ids = new Set([attr(root, 'id')]);
-    for (const node of all(root, '[id]')) {
-      const id = attr(node, 'id');
-      if (!id) continue;
-      if (ids.has(id)) throw failure('SDUI response contains duplicate IDs');
-      ids.add(id);
-      const existing = document.getElementById(id);
-      const current = document.getElementById(targetID);
-      if (existing && (!current || !contains(current, existing))) throw failure('SDUI response ID conflicts with another region');
-    }
+    check(root, true);
     return root;
   }
 
@@ -231,11 +239,22 @@
     // Do not restore .value or checked state: server validation owns new values.
   }
 
+  function acquireBusy(record) {
+    let state = busy.get(record.source);
+    if (!state) {
+      state = {previousBusy: attr(record.source, 'aria-busy'), records: new Set()};
+      busy.set(record.source, state);
+      setAttr(record.source, 'aria-busy', 'true');
+    }
+    state.records.add(record);
+  }
+
   function release(record) {
-    if (busy.get(record.source) === record) {
+    const state = busy.get(record.source);
+    if (state && state.records.delete(record) && state.records.size === 0) {
       busy.delete(record.source);
-      if (record.previousBusy === null) removeAttr(record.source, 'aria-busy');
-      else setAttr(record.source, 'aria-busy', record.previousBusy);
+      if (state.previousBusy === null) removeAttr(record.source, 'aria-busy');
+      else setAttr(record.source, 'aria-busy', state.previousBusy);
     }
     if (pending.get(record.targetID) === record) pending.delete(record.targetID);
   }
@@ -274,7 +293,10 @@
           spec.type === 'object' ? value !== null && typeof value === 'object' && !Array.isArray(value) : false;
         if (!valid) throw failure('Invalid event payload type');
         const encoded = typeof value === 'object' ? JSON.stringify(value) : String(value);
-        if (encoded.length > 16384) throw failure('Event payload exceeds limit');
+        const byteLength = encoded.length > 5461 && typeof TextEncoder === 'function'
+          ? new TextEncoder().encode(encoded).length
+          : encoded.length;
+        if (byteLength > 16384) throw failure('Event payload exceeds limit');
         body.set(name, encoded);
       }
       const csrf = attr(screen, 'data-sdui-csrf') || body.get('_csrf') || query(screen, 'input[name="_csrf"]')?.value;
@@ -288,10 +310,9 @@
       if (revision) body.set('_revision', revision);
       else body.delete('_revision');
       if (pending.has(targetID)) abort(pending.get(targetID));
-      record = {source, targetID, id, controller: new AbortController(), previousBusy: attr(source, 'aria-busy')};
+      record = {source, targetID, id, controller: new AbortController()};
       pending.set(targetID, record);
-      busy.set(source, record);
-      setAttr(source, 'aria-busy', 'true');
+      acquireBusy(record);
       const current = () => !destroyed && !record.controller.signal.aborted && pending.get(targetID) === record &&
         screen.isConnected && target.isConnected && document.getElementById(targetID) === target;
       const compression = mayCompress(source, origin) && compressedBody(body, record.controller.signal, screen);

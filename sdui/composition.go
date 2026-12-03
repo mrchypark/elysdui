@@ -20,14 +20,14 @@ func (budget *resolveBudget) valueBudget() *valueBudget {
 
 func applyParameters(node *compiledNode, scope resolveScope, budget *resolveBudget) (resolveScope, error) {
 	params := make(map[string]any, len(node.use.params)+len(node.use.bindings))
-	for _, key := range sortedKeys(node.use.params) {
+	for _, key := range node.use.paramKeys {
 		value, err := copyNormalizedValue(node.use.params[key], budget.valueBudget(), 1)
 		if err != nil {
 			return scope, fmt.Errorf("sdui: use %s parameter %s: %w", node.id, key, err)
 		}
 		params[key] = value
 	}
-	for _, key := range sortedKeys(node.use.bindings) {
+	for _, key := range node.use.bindingKeys {
 		ref := node.use.bindings[key]
 		value, present, err := ref.lookup(scope)
 		if err != nil {
@@ -69,7 +69,11 @@ func forEachNodeInstance(node *compiledNode, scope resolveScope, budget *resolve
 		return fmt.Errorf("sdui: expanded node count exceeds %d", MaxNodes)
 	}
 	items, _ := dataArray(value)
-	seen := map[string]bool{}
+	seen := make(map[string]bool, len(items))
+	vars := make(map[string]any, len(scope.vars)+1)
+	for key, value := range scope.vars {
+		vars[key] = value
+	}
 	for _, item := range items {
 		value, present, err := walkData(item, node.repeat.key, node.repeat.keyPath)
 		if err != nil {
@@ -86,10 +90,6 @@ func forEachNodeInstance(node *compiledNode, scope resolveScope, budget *resolve
 			return fmt.Errorf("sdui: node %s has duplicate repeat key", node.id)
 		}
 		seen[key] = true
-		vars := make(map[string]any, len(scope.vars)+1)
-		for key, value := range scope.vars {
-			vars[key] = value
-		}
 		vars[node.repeat.as] = item
 		inner := scope
 		inner.vars = vars

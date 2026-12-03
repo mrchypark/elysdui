@@ -152,7 +152,7 @@ function harness() {
   window.htmx = {process: node => processed.push(node)};
   for (const type of ['sdui:success', 'sdui:error']) document.addEventListener(type, event => notifications.push(event));
   document.addEventListener('htmx:after:swap', event => swaps.push(event));
-  const context = {window, document, Element, FormData: FormDataDouble, AbortController, URL, CustomEvent: DOMEvent};
+  const context = {window, document, Element, FormData: FormDataDouble, AbortController, URL, CustomEvent: DOMEvent, TextEncoder};
   const install = () => runInNewContext(source, context);
   const fire = (node = form, type = 'submit', detail, extra = {}) => {
     const event = new DOMEvent(type, {detail, ...(type === 'submit' ? {submitter: button} : {}), ...extra});
@@ -885,4 +885,64 @@ test('composite editor blur does not duplicate named aggregate change actions', 
   tag.setAttribute('name', 'custom-editor'); tag.value = 'caller-owned'; h.fire(tag, 'change');
   assert.equal(h.calls.length, 3, 'explicit named custom editors remain successful controls');
   assert.equal(h.calls[2].options.body.get('custom-editor'), 'caller-owned');
+});
+
+test('concurrent different-target change events on one source restore aria-busy cleanly', async () => {
+  const h = harness();
+  const region2 = h.element('section', {id: 'region-2', 'data-sdui-region': 'region-2'});
+  h.screen.append(region2);
+  const control = h.element('input', {
+    name: 'mode',
+    'data-sdui-events': JSON.stringify([
+      {on: 'change', action: 'first', target: 'region'},
+      {on: 'ely:change', action: 'second', target: 'region-2'},
+    ]),
+  });
+  h.form.append(control);
+  h.fire(control, 'change');
+  h.fire(control, 'ely:change');
+  assert.equal(h.calls.length, 2);
+  assert.equal(control.getAttribute('aria-busy'), 'true');
+  await h.complete(1, '<section id="region-2" data-sdui-region="region-2"><p>two</p></section>');
+  assert.equal(control.getAttribute('aria-busy'), 'true', 'aria-busy stays true while first request is still pending');
+  await h.complete(0, '<section id="region" data-sdui-region="region"><p>one</p></section>');
+  assert.equal(control.getAttribute('aria-busy'), null, 'aria-busy is cleared once all concurrent requests settle');
+});
+
+test('safeFragment blocks link tags and unsafe data URIs while allowing raster data image src', async () => {
+  const h = harness();
+  const safeImg = '<section id="region" data-sdui-region="region"><img src="data:image/png;base64,AAAA" alt="ok"></section>';
+  h.fire();
+  await h.complete(0, safeImg);
+  assert.equal(h.notifications.at(-1).type, 'sdui:success');
+  for (const bad of [
+    '<section id="region" data-sdui-region="region"><link rel="stylesheet" href="/evil.css"></section>',
+    '<section id="region" data-sdui-region="region"><a href="data:text/html,hello">bad</a></section>',
+    '<section id="region" data-sdui-region="region"><img src="data:image/svg+xml,svg"></section>',
+  ]) {
+    const t = harness();
+    t.fire();
+    await t.complete(0, bad);
+    assert.equal(t.notifications.at(-1).type, 'sdui:error', bad);
+  }
+});
+
+test('event payload enforces 16384 UTF-8 byte limit for multibyte strings', async () => {
+  const h = harness();
+  const source = h.element('div', {
+    'data-sdui-events': JSON.stringify([{
+      on: 'ely:action',
+      sourceAction: 'send',
+      action: 'save',
+      target: 'region',
+      payload: {note: {path: '/note', type: 'string'}},
+    }]),
+  });
+  h.screen.append(source);
+  // 6000 3-byte characters = 18000 UTF-8 bytes (> 16384), though string.length is 6000.
+  h.fire(source, 'ely:action', {action: 'send', note: '가'.repeat(6000)});
+  await tick();
+  assert.equal(h.calls.length, 0);
+  assert.equal(h.notifications.at(-1).type, 'sdui:error');
+  assert.match(h.notifications.at(-1).detail.error.message, /exceeds limit/);
 });

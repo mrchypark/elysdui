@@ -17,7 +17,7 @@
       if (!globalThis.Worker || !globalThis.WebAssembly) { reject(new Error('This browser needs Web Workers and WebAssembly. JSON editing/export still works.')); return; }
       worker = new Worker(assetURL('renderer-worker.js'));
       const timeout = setTimeout(() => fail(new Error('Go renderer loading timed out. Reload to retry; export JSON to keep your draft.')), 120000);
-      function fail(error) { clearTimeout(timeout); reject(error); for (const item of pending.values()) item.reject(error); pending.clear(); worker.terminate(); }
+      function fail(error) { clearTimeout(timeout); ready = null; const active = worker; worker = null; reject(error); for (const item of pending.values()) item.reject(error); pending.clear(); active?.terminate(); }
       worker.onerror = event => fail(new Error(event.message || 'Go renderer could not load. Reload to retry.'));
       worker.onmessage = ({data}) => {
         if (data.ready) { clearTimeout(timeout); resolve(); return; }

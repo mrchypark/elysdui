@@ -155,6 +155,7 @@
     const from = state[direction], to = state[direction === 'undo' ? 'redo' : 'undo'];
     if (!from.length) return;
     to.push(snapshot());
+    if (to.length > 80) to.shift();
     const previous = from.pop();
     state.screenText = previous.screenText;
     state.dataText = previous.dataText;
@@ -435,10 +436,13 @@
       walkNodes(screen, node => used.add(node.id));
       walkNodes({root: copy}, node => {
         const original = node.id;
-        const stem = String(original || 'node').slice(0, 110);
+        const safeStem = String(original || 'node').replace(/[^A-Za-z0-9_-]/g, '-').replace(/^[^A-Za-z]+/, '') || 'node';
+        const stem = safeStem.slice(0, 110);
         let i = 1, id;
         do { id = `${stem}-copy-${i++}`; } while (used.has(id));
-        used.add(id); renamed.set(original, id); node.id = id;
+        used.add(id);
+        if (typeof original === 'string' && original.length > 0) renamed.set(original, id);
+        node.id = id;
       });
       walkNodes({root: copy}, node => {
         for (const event of [node.event, ...(Array.isArray(node.events) ? node.events : [])]) {
@@ -710,7 +714,7 @@
         const scope = path[0] === 'templates' ? atPath(path.slice(0, 3), screen) : screen.root;
         walkNodes({root: scope}, current => {
           for (const event of [current.event, ...(Array.isArray(current.events) ? current.events : [])]) {
-            if (object(event) && event.target === previous) event.target = idInput.value;
+            if (previous && object(event) && event.target === previous) event.target = idInput.value;
           }
         });
       }, false);
@@ -730,7 +734,7 @@
         $('property-fields').append(propertyField(name, property, node, path, group));
       }
       const retained = Object.keys(node).filter(key => !['id', 'type', 'props', 'children', 'slots'].includes(key));
-      const unknown = Object.keys(node.props || {}).filter(name => !own(properties, name));
+      const unknown = Object.keys(node[group] || {}).filter(name => !own(properties, name));
       const messages = [];
       if (retained.length) messages.push(`Preserved in Screen JSON: ${retained.join(', ')}.`);
       if (unknown.length) messages.push(`Additional properties are preserved: ${unknown.join(', ')}. The server checks whether they are allowed.`);
@@ -769,7 +773,7 @@
     if (version !== state.previewVersion || state.screenError || state.dataError) return;
     const controller = new AbortController();
     state.previewController = controller;
-    const timeout = setTimeout(() => controller.abort(), 30000);
+    const timeout = setTimeout(() => controller.abort(), state.hasPreview ? 30000 : 120000);
     try {
       const settings = compressionSettings();
       const currentTheme = window.ElyTheme?.current();

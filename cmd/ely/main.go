@@ -38,15 +38,30 @@ func main() {
 }
 
 func export(dir string) error {
-	// A new directory prevents an export from replacing user customizations.
-	if err := os.Mkdir(dir, 0755); err != nil {
+	if _, err := os.Stat(dir); err == nil {
+		return fmt.Errorf("create export directory: %s already exists", dir)
+	} else if !os.IsNotExist(err) {
 		return fmt.Errorf("create export directory: %w", err)
 	}
-	err := fs.WalkDir(ui.Files, ".", func(name string, entry fs.DirEntry, err error) error {
+	// Stage into a sibling temporary directory so failed exports never leave a partial destination.
+	tmpDir, err := os.MkdirTemp(filepath.Dir(dir), ".ely-export-*")
+	if err != nil {
+		return fmt.Errorf("create export directory: %w", err)
+	}
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.RemoveAll(tmpDir)
+		}
+	}()
+	if err := os.Chmod(tmpDir, 0755); err != nil {
+		return fmt.Errorf("create export directory: %w", err)
+	}
+	err = fs.WalkDir(ui.Files, ".", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil || name == "." {
 			return err
 		}
-		path := filepath.Join(dir, filepath.FromSlash(name))
+		path := filepath.Join(tmpDir, filepath.FromSlash(name))
 		if entry.IsDir() {
 			return os.Mkdir(path, 0755)
 		}
@@ -57,7 +72,11 @@ func export(dir string) error {
 		return os.WriteFile(path, data, 0644)
 	})
 	if err != nil {
-		return fmt.Errorf("export incomplete in %s: %w", dir, err)
+		return fmt.Errorf("export incomplete: %w", err)
 	}
+	if err := os.Rename(tmpDir, dir); err != nil {
+		return fmt.Errorf("finalize export directory: %w", err)
+	}
+	cleanup = false
 	return nil
 }

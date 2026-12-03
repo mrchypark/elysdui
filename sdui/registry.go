@@ -152,44 +152,80 @@ func validDefinitionName(name string) bool {
 // Register validates a trusted definition and deeply copies its defaults and
 // property metadata. Duplicate names and dangerous passthrough props fail.
 func (r *Registry) Register(d Definition) error {
+	return r.RegisterWithFormats(d, nil)
+}
+
+// RegisterWithFormats validates and registers a definition using the supplied
+// format rules merged over the registry's base format rules.
+func (r *Registry) RegisterWithFormats(d Definition, formats map[string]FormatRule) error {
 	if r == nil {
 		return fmt.Errorf("sdui: registry is required")
 	}
+	mergedFormats := r.formats
+	if len(formats) > 0 {
+		mergedFormats = make(map[string]FormatRule, len(r.formats)+len(formats))
+		for k, v := range r.formats {
+			mergedFormats[k] = v
+		}
+		for k, v := range formats {
+			mergedFormats[k] = v
+		}
+	}
+	validated, err := prepareDefinition(d, r.urlPolicy, mergedFormats)
+	if err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, exists := r.definitions[validated.Name]; exists {
+		return fmt.Errorf("sdui: duplicate definition %q", validated.Name)
+	}
+	r.definitions[validated.Name] = validated
+	return nil
+}
+
+// ValidateDefinitionWithFormats validates a definition without registering it.
+func ValidateDefinitionWithFormats(d Definition, urlPolicy URLPolicy, formats map[string]FormatRule) error {
+	_, err := prepareDefinition(d, urlPolicy, formats)
+	return err
+}
+
+func prepareDefinition(d Definition, urlPolicy URLPolicy, formats map[string]FormatRule) (Definition, error) {
 	if !validDefinitionName(d.Name) {
-		return fmt.Errorf("sdui: invalid definition name %q", d.Name)
+		return Definition{}, fmt.Errorf("sdui: invalid definition name %q", d.Name)
 	}
 	if d.Container != "" && d.Container != Stack && d.Container != Region && d.Container != Form {
-		return fmt.Errorf("sdui: unknown container %q", d.Container)
+		return Definition{}, fmt.Errorf("sdui: unknown container %q", d.Container)
 	}
 	properties := make(map[string]Property, len(d.Properties))
 
 	if len(d.Properties) > MaxObjectProperties {
-		return fmt.Errorf("sdui: too many declared properties")
+		return Definition{}, fmt.Errorf("sdui: too many declared properties")
 	}
 	for key, p := range d.Properties {
 		if !propertyAllowed(key, p) {
-			return fmt.Errorf("sdui: reserved or invalid property %q", key)
+			return Definition{}, fmt.Errorf("sdui: reserved or invalid property %q", key)
 		}
-		validated, err := validatePropertyContext(p, r.urlPolicy, r.formats)
+		validated, err := validatePropertyContext(p, urlPolicy, formats)
 		if err != nil {
-			return fmt.Errorf("sdui: property %s: %w", key, err)
+			return Definition{}, fmt.Errorf("sdui: property %s: %w", key, err)
 		}
 		properties[key] = validated
 	}
 	slots := make(map[string]SlotDefinition, len(d.Slots))
 	for key, slot := range d.Slots {
 		if !propertyName.MatchString(key) {
-			return fmt.Errorf("sdui: invalid slot %q", key)
+			return Definition{}, fmt.Errorf("sdui: invalid slot %q", key)
 		}
 		if _, exists := d.Properties[key]; exists {
-			return fmt.Errorf("sdui: slot conflicts with property %q", key)
+			return Definition{}, fmt.Errorf("sdui: slot conflicts with property %q", key)
 		}
 		if slot.MaxNodes < 0 || slot.MaxNodes > MaxNodes {
-			return fmt.Errorf("sdui: invalid slot node limit")
+			return Definition{}, fmt.Errorf("sdui: invalid slot node limit")
 		}
 		for _, name := range slot.AllowedTypes {
 			if !validDefinitionName(name) {
-				return fmt.Errorf("sdui: invalid slot type %q", name)
+				return Definition{}, fmt.Errorf("sdui: invalid slot type %q", name)
 			}
 		}
 		slot.AllowedTypes = append([]string(nil), slot.AllowedTypes...)
@@ -200,19 +236,13 @@ func (r *Registry) Register(d Definition) error {
 	d.Events = append([]string(nil), d.Events...)
 	for _, event := range d.Events {
 		if event != "click" && event != "change" && event != "submit" && event != "ely:action" && event != "ely:change" {
-			return fmt.Errorf("sdui: unsupported event %q", event)
+			return Definition{}, fmt.Errorf("sdui: unsupported event %q", event)
 		}
 		if event == "submit" && d.Container != Form && !d.ContainsForm {
-			return fmt.Errorf("sdui: submit requires form container")
+			return Definition{}, fmt.Errorf("sdui: submit requires form container")
 		}
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if _, exists := r.definitions[d.Name]; exists {
-		return fmt.Errorf("sdui: duplicate definition %q", d.Name)
-	}
-	r.definitions[d.Name] = d
-	return nil
+	return d, nil
 }
 
 // DefaultRegistry is a small safe surface, not an implicit catalogue import.

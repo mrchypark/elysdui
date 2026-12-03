@@ -12,9 +12,12 @@ type compiledNode struct {
 	id, controlID string
 	definition    Definition
 	props         map[string]any
+	propKeys      []string
 	bindings      map[string]bindingRef
+	bindingKeys   []string
 	children      []*compiledNode
 	slots         map[string][]*compiledNode
+	slotNames     []string
 	events        []Event
 	when          *compiledCondition
 	repeat        *compiledRepeat
@@ -23,10 +26,12 @@ type compiledNode struct {
 	enclosingUses []*compiledNode
 }
 type compiledUse struct {
-	properties map[string]Property
-	params     map[string]any
-	bindings   map[string]bindingRef
-	root       *compiledNode
+	properties  map[string]Property
+	params      map[string]any
+	paramKeys   []string
+	bindings    map[string]bindingRef
+	bindingKeys []string
+	root        *compiledNode
 }
 
 // Plan is a validated, immutable semantic snapshot. It is safe to resolve
