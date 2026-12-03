@@ -23,8 +23,6 @@ func BasicFixtures() []Fixture {
 			p["Value"], p["Min"], p["Max"] = "35", 0, 100
 		case "button":
 			p["Variant"], p["Size"] = "outline", "sm"
-		case "field-label":
-			p["For"] = "caller-field"
 		case "field-description":
 			p["Error"] = false
 		case "badge":

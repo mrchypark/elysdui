@@ -637,7 +637,7 @@
       resizer.classList.add('is-dragging');
       if (event.isTrusted) resizer.setPointerCapture?.(event.pointerId);
     });
-    window.addEventListener('pointermove', (event) => {
+    window.addEventListener?.('pointermove', (event) => {
       if (!shellResize) return;
       const dir = getComputedStyle(shellResize.shell).direction === 'rtl' ? -1 : 1;
       const next = shellResize.startWidth + (event.clientX - shellResize.startX) * dir;
@@ -651,8 +651,8 @@
       resizer.classList.remove('is-dragging');
       applySidebarWidth(shell, resizer, current, true);
     };
-    window.addEventListener('pointerup', endShellResize);
-    window.addEventListener('pointercancel', endShellResize);
+    window.addEventListener?.('pointerup', endShellResize);
+    window.addEventListener?.('pointercancel', endShellResize);
     document.addEventListener('keydown', (event) => {
       const resizer = event.target.closest?.('[data-ely-shell-resizer="sidebar"]');
       if (!resizer) return;

@@ -507,35 +507,46 @@ func (w assetResponseWriter) WriteHeader(status int) {
 
 func (w assetResponseWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
+func lookupTranslatedKey(data any, key string) string {
+	for _, bag := range []string{"Labels", "I18n"} {
+		v, ok := lookupField(data, bag)
+		if !ok || v == nil {
+			continue
+		}
+		switch lm := v.(type) {
+		case map[string]string:
+			if s := lm[key]; s != "" {
+				return s
+			}
+		case map[string]any:
+			if s, ok := lm[key].(string); ok && s != "" {
+				return s
+			}
+		}
+	}
+	if locale := lookupString(data, "Locale"); locale != "" {
+		if bundle := LocaleLabels(locale); bundle != nil {
+			if s := bundle[key]; s != "" {
+				return s
+			}
+		}
+	}
+	return ""
+}
+
 func translateLabel(data any, prop, key, fallback string) string {
-	switch m := data.(type) {
-	case map[string]any:
-		if prop != "" {
-			if v, ok := m[prop].(string); ok && v != "" {
-				return v
-			}
+	if prop != "" {
+		if v := lookupString(data, prop); v != "" {
+			return v
 		}
-		if key != "" {
-			for _, bag := range []string{"Labels", "I18n"} {
-				switch lm := m[bag].(type) {
-				case map[string]string:
-					if v := lm[key]; v != "" {
-						return v
-					}
-				case map[string]any:
-					if v, ok := lm[key].(string); ok && v != "" {
-						return v
-					}
-				}
-			}
+	}
+	if key != "" {
+		if v := lookupTranslatedKey(data, key); v != "" {
+			return v
 		}
-	case map[string]string:
-		if prop != "" && m[prop] != "" {
-			return m[prop]
-		}
-		if key != "" && m[key] != "" {
-			return m[key]
-		}
+	}
+	if m, ok := data.(map[string]string); ok && key != "" && m[key] != "" {
+		return m[key]
 	}
 	return fallback
 }
