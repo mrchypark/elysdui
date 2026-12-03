@@ -546,3 +546,235 @@ type ChipGroupArgs struct {
 	Body                                   template.HTML
 	Attrs                                  map[string]string
 }
+
+// ClearableInputArgs configures the "clearable-input" composite control.
+type ClearableInputArgs struct {
+	ID, Class, Name, Label, Value, Placeholder string
+	Disabled, Readonly, Required               bool
+	ClearLabel, ClearAriaLabel                 string
+	Attrs                                      map[string]string
+	Locale                                     string
+	I18n, Labels                               map[string]string
+}
+
+// PasswordInputArgs configures the "password-input" composite control.
+type PasswordInputArgs struct {
+	ID, Class, Name, Label, Value, Placeholder string
+	Disabled, Readonly, Required               bool
+	ShowLabel, ShowAriaLabel                   string
+	Attrs                                      map[string]string
+	Locale                                     string
+	I18n, Labels                               map[string]string
+}
+
+// PinInputArgs configures the "pin-input" composite control.
+type PinInputArgs struct {
+	ID, Class, Name, Label, Value string
+	Items                         []any
+	Required, Disabled            bool
+	Attrs                         map[string]string
+}
+
+// TagInputArgs configures the "tag-input" composite control.
+type TagInputArgs struct {
+	ID, Class, Name, Label, Value, Placeholder string
+	Required, Disabled                         bool
+	Attrs                                      map[string]string
+}
+
+// KeyValueItem configures a row in KeyValueInputArgs.
+type KeyValueItem struct {
+	Key, Value string
+	Disabled   bool
+}
+
+// KeyValueInputArgs configures the "key-value-input" composite control.
+type KeyValueInputArgs struct {
+	ID, Class, Name, Label, Placeholder            string
+	Items                                          []KeyValueItem
+	Disabled                                       bool
+	AddLabel, RemoveLabel, RemoveAriaLabel         string
+	Attrs                                          map[string]string
+	Locale                                         string
+	I18n, Labels                                   map[string]string
+}
+
+// FileDropzoneArgs configures the "file-dropzone" composite control.
+type FileDropzoneArgs struct {
+	ID, Class, Name, Label, AriaLabel, Accept, Hint string
+	Multiple, Required, Disabled, DropZone          bool
+	BrowseLabel, DropSingleLabel, DropMultipleLabel string
+	Attrs                                           map[string]string
+	Locale                                          string
+	I18n, Labels                                    map[string]string
+}
+
+// DatePickerArgs configures the "date-picker" composite control.
+type DatePickerArgs struct {
+	ID, Class, Name, Label, Value, Min, Max string
+	Required, Disabled                      bool
+	Attrs                                   map[string]string
+}
+
+// ColorPickerArgs configures the "color-picker" composite control.
+type ColorPickerArgs struct {
+	ID, Class, Name, Label, Value string
+	Required, Disabled            bool
+	Attrs                         map[string]string
+}
+
+// HotkeyInputArgs configures the "hotkey-input" composite control.
+type HotkeyInputArgs struct {
+	ID, Class, Name, Label, Value, Placeholder string
+	Glyph, Required, Disabled                  bool
+	Attrs                                      map[string]string
+}
+
+// SignaturePadArgs configures the "signature-pad" composite control.
+type SignaturePadArgs struct {
+	ID, Class, Name, Label, Value, Placeholder            string
+	Required, Disabled                                    bool
+	ClearLabel, ClearAriaLabel, StrokesLabel, TypeLabel   string
+	Attrs                                                 map[string]string
+	Locale                                                string
+	I18n, Labels                                          map[string]string
+}
+
+// ComboboxArgs configures the "combobox" composite control.
+type ComboboxArgs struct {
+	ID, Class, Name, Label, Value, Placeholder, AriaLabel string
+	Options                                               []Option
+	Free, Required, Disabled, Readonly                    bool
+	Attrs                                                 map[string]string
+}
+
+// MultiSelectArgs configures the "multi-select" composite control.
+type MultiSelectArgs struct {
+	ID, Class, Name, Label, Value string
+	Options                       []Option
+	Required, Disabled            bool
+	Attrs                         map[string]string
+}
+
+// SelectableListArgs configures the "selectable-list" composite control.
+type SelectableListArgs struct {
+	ID, Class, Name, Label, Value, Placeholder string
+	Size                                       int
+	Options                                    []Option
+	Required, Disabled                         bool
+	Attrs                                      map[string]string
+}
+
+// DataTableFilterOption configures a status filter option in DataTableArgs.
+type DataTableFilterOption struct {
+	Value, Label string
+}
+
+// DataTableRow configures a row in DataTableArgs.
+type DataTableRow struct {
+	ID, Class, Initials, Trend string
+	Quota                      int
+	Cells                      []any
+	Attrs                      map[string]string
+}
+
+// DataTableGroup configures a collapsible group in DataTableArgs.
+type DataTableGroup struct {
+	Label, Value string
+	Rows         []DataTableRow
+}
+
+// DataTableArgs configures the "data-table" pattern template.
+type DataTableArgs struct {
+	ID, Class, Label, Placeholder, Caption, EmptyLabel, Empty string
+	Columns                                                   []TableColumn
+	Rows                                                      []DataTableRow
+	Compact, Grouped                                          bool
+	Groups                                                    []DataTableGroup
+	FilterOptions                                             []DataTableFilterOption
+	Attrs                                                     map[string]string
+	Locale                                                    string
+	I18n, Labels                                              map[string]string
+}
+
+// ChartPoint configures a point/bar in ChartArgs.
+type ChartPoint struct {
+	X, Y, Width, Height float64
+	Label               string
+}
+
+// ChartArgs configures the "chart" pattern template.
+type ChartArgs struct {
+	Label, Type string
+	Points      []ChartPoint
+}
+
+// CalendarArgs configures the "calendar" pattern template.
+type CalendarArgs struct {
+	ID, Name, Label, Value, Min, Max string
+	Required, Disabled               bool
+	Locale                           string
+	I18n, Labels                     map[string]string
+}
+
+// SearchPaletteItem configures an option inside SearchPaletteArgs.
+type SearchPaletteItem struct {
+	Group, Label, Value, Content, Meta, Kind, Shortcut, Icon, Href, Action string
+	Selected, Disabled, Recent, Suggested                                  bool
+}
+
+// SearchPaletteArgs configures a navigation/SearchPalette Component.
+type SearchPaletteArgs struct {
+	ID, Label, Title, Name, Value, Placeholder, EmptyText string
+	Icon, CloseLabel                                      string
+	SearchURL, HxGet, SearchTrigger, SearchTarget         string
+	RemoteSearch, Disabled, HideTrigger, Triggerless      bool
+	Items                                                 []SearchPaletteItem
+}
+
+// NewSearchPaletteComponent converts typed SearchPaletteArgs into a Component for RenderComponent.
+func NewSearchPaletteComponent(args SearchPaletteArgs) Component {
+	items := make([]map[string]any, 0, len(args.Items))
+	for _, it := range args.Items {
+		items = append(items, map[string]any{
+			"Group":     it.Group,
+			"Label":     it.Label,
+			"Value":     it.Value,
+			"Content":   it.Content,
+			"Meta":      it.Meta,
+			"Kind":      it.Kind,
+			"Shortcut":  it.Shortcut,
+			"Icon":      it.Icon,
+			"Href":      it.Href,
+			"Action":    it.Action,
+			"Selected":  it.Selected,
+			"Disabled":  it.Disabled,
+			"Recent":    it.Recent,
+			"Suggested": it.Suggested,
+		})
+	}
+	return Component{
+		Chapter: "navigation",
+		Name:    "SearchPalette",
+		ID:      args.ID,
+		Props: map[string]any{
+			"Label":         args.Label,
+			"Title":         args.Title,
+			"Name":          args.Name,
+			"Value":         args.Value,
+			"Placeholder":   args.Placeholder,
+			"EmptyText":     args.EmptyText,
+			"Icon":          args.Icon,
+			"CloseLabel":    args.CloseLabel,
+			"SearchURL":     args.SearchURL,
+			"HxGet":         args.HxGet,
+			"SearchTrigger": args.SearchTrigger,
+			"SearchTarget":  args.SearchTarget,
+			"RemoteSearch":  args.RemoteSearch,
+			"Disabled":      args.Disabled,
+			"HideTrigger":   args.HideTrigger,
+			"Triggerless":   args.Triggerless,
+			"Items":         items,
+		},
+	}
+}

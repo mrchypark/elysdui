@@ -73,23 +73,23 @@
 </section>
 {{end}}
 {{define "drawer"}}
-<aside{{if .ID}} id="{{.ID}}"{{end}} data-ui-component="drawer" data-mode="{{or .Mode "overlay"}}" data-side="{{or .Side "right"}}" class="ui-drawer{{if .Class}} {{.Class}}{{end}}" role="region" aria-label="{{or .Label .Title "Drawer"}}"{{if not .Open}} hidden{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
+<aside {{attrs . "ui-drawer"}} data-ui-component="drawer" data-mode="{{or .Mode "overlay"}}" data-side="{{or .Side "right"}}" role="region" aria-label="{{or .Label .Title "Drawer"}}"{{if not .Open}} hidden{{end}}>
   <header class="ui-drawer__header">{{if .Title}}<h2 class="ui-drawer__title">{{.Title}}</h2>{{end}}{{.Header}}{{template "button" (dict "Type" "button" "Variant" "ghost" "Size" "icon-sm" "Label" "×" "AriaLabel" (tr . "CloseLabel" "close" "Close") "Attrs" (dict "data-ui-drawer-close" (or .ID "")))}}</header>
   <div class="ui-drawer__body">{{if .Body}}{{.Body}}{{else}}{{.Content}}{{end}}</div>
   {{if .Footer}}<footer class="ui-drawer__footer">{{.Footer}}</footer>{{end}}
 </aside>
 {{end}}
 {{define "toast"}}
-<article{{if .ID}} id="{{.ID}}"{{end}} data-ui-component="toast" data-tone="{{or .Variant .Tone "default"}}" class="ui-toast{{if .Class}} {{.Class}}{{end}}" role="{{if .Urgent}}alert{{else}}status{{end}}"{{if .Duration}} data-ui-toast-duration="{{.Duration}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
+<article {{attrs . "ui-toast"}} data-ui-component="toast" data-tone="{{or .Variant .Tone "default"}}" role="{{if .Urgent}}alert{{else}}status{{end}}"{{if .Duration}} data-ui-toast-duration="{{.Duration}}"{{end}}>
   <div class="ui-toast__body">{{if .Title}}<strong class="ui-toast__title">{{.Title}}</strong>{{end}}<div class="ui-toast__content">{{if .Body}}{{.Body}}{{else}}{{.Content}}{{end}}</div></div>
   {{if or (eq .Dismissible nil) .Dismissible}}<button type="button" class="ui-toast__close" data-ui-toast-close aria-label="{{tr . "CloseLabel" "close" "Close"}}">×</button>{{end}}
 </article>
 {{end}}
 {{define "toast-stack"}}
-<div{{if .ID}} id="{{.ID}}"{{end}} data-ui-component="toast-stack" data-position="{{or .Position "bottom-right"}}" class="ui-toast-stack{{if .Class}} {{.Class}}{{end}}" role="region" aria-label="{{or .AriaLabel "Notifications"}}" aria-live="polite"{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{range .Items}}{{template "toast" .}}{{end}}{{if .Body}}{{.Body}}{{else}}{{.Content}}{{end}}</div>
+<div {{attrs . "ui-toast-stack"}} data-ui-component="toast-stack" data-position="{{or .Position "bottom-right"}}" role="region" aria-label="{{or .AriaLabel "Notifications"}}" aria-live="polite">{{range .Items}}{{template "toast" .}}{{end}}{{if .Body}}{{.Body}}{{else}}{{.Content}}{{end}}</div>
 {{end}}
 {{define "pagination"}}
-<nav{{if .ID}} id="{{.ID}}"{{end}} data-ui-component="pagination" class="ui-pagination{{if .Class}} {{.Class}}{{end}}" aria-label="{{or .AriaLabel .Label (tr . "AriaLabel" "pagination" "Pagination")}}"{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
+<nav {{attrs . "ui-pagination"}} data-ui-component="pagination" aria-label="{{or .AriaLabel .Label (tr . "AriaLabel" "pagination" "Pagination")}}">
   {{if .Summary}}<p class="ui-pagination__summary">{{.Summary}}</p>{{end}}
   <ul class="ui-pagination__list">
     {{if or .PrevHref .PrevDisabled}}<li>{{template "button" (dict "Label" (tr . "PrevLabel" "previous" "Previous") "Href" .PrevHref "Variant" "outline" "Size" "sm" "Disabled" .PrevDisabled "Attrs" .PrevAttrs)}}</li>{{end}}
@@ -102,7 +102,7 @@
 {{define "pager"}}{{template "pagination" .}}{{end}}
 {{define "stepper"}}
 {{$items := .Steps}}{{if not $items}}{{$items = .Items}}{{end}}
-<ol{{if .ID}} id="{{.ID}}"{{end}} data-ui-component="stepper" data-orientation="{{or .Orientation "horizontal"}}" class="ui-stepper{{if .Class}} {{.Class}}{{end}}" aria-label="{{or .AriaLabel .Label (tr . "AriaLabel" "steps" "Steps")}}"{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
+<ol {{attrs . "ui-stepper"}} data-ui-component="stepper" data-orientation="{{or .Orientation "horizontal"}}" aria-label="{{or .AriaLabel .Label (tr . "AriaLabel" "steps" "Steps")}}">
   {{range $i, $step := $items}}{{$status := or $step.Status "pending"}}<li{{if $step.ID}} id="{{$step.ID}}"{{end}} class="ui-stepper__step{{if $step.Class}} {{$step.Class}}{{end}}" data-status="{{$status}}"{{if or (eq $status "current") (eq $status "active")}} aria-current="step"{{end}}{{range $k, $v := $step.Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}><span class="ui-stepper__marker" aria-hidden="true">{{add $i 1}}</span><div class="ui-stepper__body">{{if $step.Href}}<a href="{{$step.Href}}">{{$step.Label}}</a>{{else}}<strong>{{$step.Label}}</strong>{{end}}{{if $step.Description}}<p class="ui-muted">{{$step.Description}}</p>{{end}}{{$step.Body}}</div></li>{{end}}
 </ol>
 {{end}}
