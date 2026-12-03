@@ -111,3 +111,10 @@
   {{range $i, $item := .Items}}{{if or (not $item.Href) $item.Content $item.PanelAttrs}}<section id="{{$.ID}}-panel-{{$i}}" role="tabpanel" aria-labelledby="{{$.ID}}-tab-{{$i}}" data-ui-tab-panel{{if $item.PanelClass}} class="{{$item.PanelClass}}"{{end}}{{if not (or (eq $item.Value $.Value) (and (not $.Value) (eq $i 0)))}} hidden{{end}}{{range $k, $v := $item.PanelAttrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{$item.Content}}</section>{{end}}{{end}}
 </div>
 {{end}}
+
+{{define "popover"}}
+<div class="ui-popover-wrap{{if .Class}} {{.Class}}{{end}}" data-ui-component="popover"{{if .ID}} id="{{.ID}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
+  {{template "button" (dict "Type" "button" "Label" .TriggerLabel "Body" .TriggerBody "Variant" (or .TriggerVariant "outline") "Size" .TriggerSize "Class" .TriggerClass "Disabled" .Disabled "PopoverTarget" (printf "%s-panel" .ID) "Attrs" (withProps .TriggerAttrs "aria-controls" (printf "%s-panel" .ID)))}}
+  <div id="{{.ID}}-panel" class="ui-popover{{if .PanelClass}} {{.PanelClass}}{{end}}" popover="{{or .PopoverMode "auto"}}"{{if .Label}} aria-label="{{.Label}}"{{end}}{{range $k, $v := .PanelAttrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{if .Body}}{{.Body}}{{else}}{{.Content}}{{end}}</div>
+</div>
+{{end}}

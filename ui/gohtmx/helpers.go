@@ -206,3 +206,44 @@ func openContainerTag(tag, fallback string, attr ...template.HTMLAttr) template.
 func closeContainerTag(tag, fallback string) template.HTML {
 	return template.HTML("</" + resolveContainerTag(tag, fallback) + ">")
 }
+
+var allowedHeadingTags = map[string]bool{
+	"h1": true, "h2": true, "h3": true, "h4": true, "h5": true, "h6": true,
+	"p": true, "div": true, "span": true, "strong": true,
+}
+
+func resolveHeadingTag(data any, fallback string) string {
+	tag := strings.ToLower(strings.TrimSpace(lookupString(data, "TitleTag")))
+	if tag == "" {
+		if v, ok := lookupField(data, "HeadingLevel"); ok && v != nil {
+			switch lvl := v.(type) {
+			case int:
+				if lvl >= 1 && lvl <= 6 {
+					tag = fmt.Sprintf("h%d", lvl)
+				}
+			case string:
+				lvl = strings.TrimSpace(lvl)
+				if len(lvl) == 1 && lvl[0] >= '1' && lvl[0] <= '6' {
+					tag = "h" + lvl
+				} else {
+					tag = strings.ToLower(lvl)
+				}
+			}
+		}
+	}
+	if allowedHeadingTags[tag] {
+		return tag
+	}
+	if allowedHeadingTags[fallback] {
+		return fallback
+	}
+	return "h3"
+}
+
+func openHeadingTag(data any, fallback string) template.HTML {
+	return template.HTML("<" + resolveHeadingTag(data, fallback) + ">")
+}
+
+func closeHeadingTag(data any, fallback string) template.HTML {
+	return template.HTML("</" + resolveHeadingTag(data, fallback) + ">")
+}

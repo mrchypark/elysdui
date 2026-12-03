@@ -19,7 +19,8 @@ Every template below is registered by `ui.NewTemplates()` and rendered with `{{t
 | `slider` | `ID`, `Name`, `Value` (`*int`), `Min` (`*int`, default `0`), `Max` (`*int`, default `100`), `Step` (`string`, e.g. `"5"` or `"any"`), `Disabled`, `Required`, `Form`, `List`, `AriaLabel`, `AriaLabelledby`, `AriaDescribedby`, `AriaValuetext`, `Attrs` | **Must pass `*int`** for `Value`, `Min`, `Max` in Go. |
 | `progress` | `ID`, `Class`, `Max` (default `100`), `Value` (`*int`), `AriaLabel`, `Hidden` (`bool`), `Attrs` | **Must pass `*int`** for `Value`; `nil` renders indeterminate `<progress>`. |
 | `field-label` | `Label`, `For`, `Class`, `Required` (`bool`) | Renders `<label for="...">` when `For` is set, else `<span data-slot="field-label">`, with `Required` / `Optional` suffix. |
-| `field-description` | `ID`, `Text` | Helper `<p>` referenced by `AriaDescribedby`. |
+| `field-description` | `ID`, `Class`, `Text`, `Body` (`template.HTML`), `Attrs` | Helper `<p>` referenced by `AriaDescribedby`. |
+| `field` | `ID`, `Class`, `For`, `Label`, `Required`, `HideOptional`, `HideBadge`, `Description`, `Error`, `Body` / `Content`, `Attrs` | Field wrapper grouping `field-label`, control slot, `field-description`, and `role="alert"` error. |
 | `datalist` | `ID`, `Options` (`[]string`, `[]ui.Option`, or `[]{Value, Label}`) | Native `<datalist>` paired with `input` `List`. |
 
 ### Example: Form Controls
@@ -41,7 +42,7 @@ Every template below is registered by `ui.NewTemplates()` and rendered with `{{t
 | Template | Key Props & Types | Behavior & Notes |
 | --- | --- | --- |
 | `button` | `Label`, `Body` (`template.HTML`), `Href`, `Target`, `Rel`, `Variant` (`default`/`primary`, `destructive`/`danger`, `outline`, `secondary`/`subtle`, `ghost`, `link`), `Size` (`default`, `xs`, `sm`, `lg`, `icon`, `icon-xs`, `icon-sm`, `icon-lg`), `Type` (`button`\|`submit`\|`reset`), `Class`, `ID`, `Name`, `Value`, `Form`, `FormAction`, `FormEnctype`, `FormMethod`, `FormNoValidate`, `FormTarget`, `PopoverTarget`, `PopoverTargetAction`, `Disabled`, `AriaDisabled`, `Pressed` (`*bool`), `PressedMixed` (`bool`), `AriaExpanded` (`*bool`), `AriaHaspopup`, `AriaControls`, `AriaLabel`, `AriaLabelledby`, `AriaDescribedby`, `Role`, `TabIndex`, `Attrs` | With `Href`, renders `<a ...>`; when `Disabled` or `AriaDisabled` is true, `href` is omitted (`AriaDisabled` stays focusable with `tabindex="0"`). |
-| `badge` | `Text`, `Body` (`template.HTML`), `Variant` (`default`\|`secondary`\|`destructive`\|`outline`\|`ghost`\|`link`), `Tag` (`span`\|`a`\|`div`\|`button`), `Href`, `Type` (`button`\|`submit`\|`reset` when `Tag: "button"`), `Class`, `ID`, `AriaLabel`, `AriaLabelledby`, `Attrs` | Pill status/label badge. |
+| `badge` | `Text`, `Body` (`template.HTML`), `Variant` (`default`\|`secondary`\|`destructive`\|`outline`\|`ghost`\|`link`\|`success`\|`warning`\|`info`), `Tag` (`span`\|`a`\|`div`\|`button`), `Href`, `Type` (`button`\|`submit`\|`reset` when `Tag: "button"`), `Class`, `ID`, `AriaLabel`, `AriaLabelledby`, `Attrs` | Pill status/label badge. |
 | `separator` | `Orientation` (`horizontal`\|`vertical`), `Decorative` (`*bool`, default `true`), `ID` | Non-decorative horizontal renders `<hr>`. |
 | `kbd` | `Text`, `ID`, `AriaLabel`, `Title`, `Attrs` | Single keycap `<kbd>`. |
 | `kbd-group` | `Keys` (`[]string`), `Separator` (default `"+"`), `Body` (`template.HTML`), `ID`, `AriaLabel`, `Attrs` | Renders joined keycaps (`Ctrl + K`). |
@@ -99,6 +100,9 @@ Every template below is registered by `ui.NewTemplates()` and rendered with `{{t
 | `app-inspector` | `ID`, `Class`, `Label`, `Title`, `Header`, `Content` (`template.HTML` or text), `Attrs` | Right inspector rail with header and built-in `data-ely-shell-toggle="inspector"` close button. |
 | `drawer` | `ID`, `Class`, `Label`, `Title`, `Side` (`"right"` default \| `"left"`), `Open` (`bool`), `CloseLabel`, `Header`, `Body` / `Content` (`template.HTML` or text), `Footer`, `Attrs` | Non-modal slide-over drawer (`data-ui-drawer-open`/`toggle`/`close`). |
 | `toast-stack` | `ID`, `Class`, `Position` (`"bottom-right"` \| `"top-right"` \| `"bottom-left"` \| `"top-left"`), `AriaLabel`, `Items`, `Body` / `Content`, `Attrs` | Fixed live-region container rendering `toast` items (`Title`, `Body`/`Content`, `Variant`/`Tone`, `Urgent`, `Duration`, `Dismissible`, `CloseLabel`). |
+| `pagination` / `pager` | `ID`, `Class`, `Label`, `AriaLabel`, `Summary`, `PrevHref`, `PrevLabel`, `PrevDisabled`, `NextHref`, `NextLabel`, `NextDisabled`, `Items` (`[]{Label, Href, Current, Disabled, Attrs}`), `Body`, `Attrs` | Server-rendered cursor/page pagination `<nav>` with `aria-current="page"`. |
+| `stepper` | `ID`, `Class`, `Orientation` (`"horizontal"` \| `"vertical"`), `AriaLabel`, `Steps` / `Items` (`[]{ID, Class, Label, Description, Status, Href, Body, Attrs}`), `Attrs` | Workflow step list with `completed`/`current`/`pending` states and `aria-current="step"`. |
+| `popover` | `ID`, `Class`, `TriggerLabel`, `TriggerBody`, `TriggerVariant`, `TriggerSize`, `TriggerClass`, `PopoverMode` (`"auto"` \| `"manual"`), `Label`, `Body` / `Content`, `Attrs` | Generic non-menu native `[popover]` trigger + panel pair. |
 
 ---
 

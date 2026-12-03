@@ -7,7 +7,7 @@
       type BadgeArgs struct {
           Text                 string
           Body                 template.HTML // optional trusted child HTML; overrides Text when set
-          Variant              string        // default | secondary | destructive | outline | ghost | link
+          Variant              string        // default | secondary | destructive | outline | ghost | link | success | warning | info
           Tag                  string        // "span" (default) | "a" | "div" | "button"
           Href                 string
           Class                string
@@ -27,7 +27,10 @@
     "destructive" "bg-destructive text-white focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 [a&]:hover:bg-destructive/90"
     "outline" "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground"
     "ghost" "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground"
-    "link" "text-primary underline-offset-4 [a&]:hover:underline" -}}
+    "link" "text-primary underline-offset-4 [a&]:hover:underline"
+    "success" "bg-emerald-500/15 text-emerald-700 border-emerald-500/25 dark:text-emerald-300 [a&]:hover:bg-emerald-500/25"
+    "warning" "bg-amber-500/15 text-amber-800 border-amber-500/25 dark:text-amber-300 [a&]:hover:bg-amber-500/25"
+    "info" "bg-sky-500/15 text-sky-700 border-sky-500/25 dark:text-sky-300 [a&]:hover:bg-sky-500/25" -}}
 {{- if eq $tag "a" -}}
 <a
   {{- if .ID}} id="{{.ID}}"{{end}}
