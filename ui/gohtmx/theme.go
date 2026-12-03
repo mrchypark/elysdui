@@ -8,16 +8,26 @@ import (
 
 // ThemeTokens defines semantic CSS custom properties for a light or dark theme mode.
 type ThemeTokens struct {
-	Paper       string
-	Surface     string
-	Sidebar     string
-	Ink         string
-	Muted       string
-	Line        string
-	Accent      string
-	AccentHover string
-	AccentTint  string
-	OnAccent    string
+	Paper        string
+	Surface      string
+	Sidebar      string
+	Ink          string
+	Muted        string
+	Line         string
+	Border       string
+	Accent       string
+	AccentHover  string
+	AccentTint   string
+	OnAccent     string
+	Focus        string
+	Draft        string
+	DraftTint    string
+	Approved     string
+	ApprovedTint string
+	Warning      string
+	WarningTint  string
+	Error        string
+	ErrorTint    string
 }
 
 // BrandPalette pairs light and dark ThemeTokens under a named preset.
@@ -32,28 +42,46 @@ func BrandGreenPalette() BrandPalette {
 	return BrandPalette{
 		Name: "green",
 		Light: ThemeTokens{
-			Paper:       "#f7faf8",
-			Surface:     "#ffffff",
-			Sidebar:     "#f1f6f3",
-			Ink:         "#132019",
-			Muted:       "#52635a",
-			Line:        "#d7e3dc",
-			Accent:      "#15803d",
-			AccentHover: "#166534",
-			AccentTint:  "#e6f4ea",
-			OnAccent:    "#ffffff",
+			Paper:        "#f7faf8",
+			Surface:      "#ffffff",
+			Sidebar:      "#f1f6f3",
+			Ink:          "#132019",
+			Muted:        "#52635a",
+			Line:         "#d7e3dc",
+			Accent:       "#15803d",
+			AccentHover:  "#166534",
+			AccentTint:   "#e6f4ea",
+			OnAccent:     "#ffffff",
+			Focus:        "#15803d",
+			Draft:        "#52635a",
+			DraftTint:    "#eef4f0",
+			Approved:     "#15803d",
+			ApprovedTint: "#e6f4ea",
+			Warning:      "#a25f12",
+			WarningTint:  "#fef2dd",
+			Error:        "#ba3e38",
+			ErrorTint:    "#ffefec",
 		},
 		Dark: ThemeTokens{
-			Paper:       "#0d1410",
-			Surface:     "#131d17",
-			Sidebar:     "#101914",
-			Ink:         "#ebf4ee",
-			Muted:       "#97aba0",
-			Line:        "#25362c",
-			Accent:      "#4ade80",
-			AccentHover: "#22c55e",
-			AccentTint:  "rgba(74, 222, 128, 0.14)",
-			OnAccent:    "#07170d",
+			Paper:        "#0d1410",
+			Surface:      "#131d17",
+			Sidebar:      "#101914",
+			Ink:          "#ebf4ee",
+			Muted:        "#97aba0",
+			Line:         "#25362c",
+			Accent:       "#4ade80",
+			AccentHover:  "#22c55e",
+			AccentTint:   "rgba(74, 222, 128, 0.14)",
+			OnAccent:     "#07170d",
+			Focus:        "#4ade80",
+			Draft:        "#97aba0",
+			DraftTint:    "#19261f",
+			Approved:     "#6bbc89",
+			ApprovedTint: "#182c1f",
+			Warning:      "#e8b45e",
+			WarningTint:  "#342611",
+			Error:        "#e5756e",
+			ErrorTint:    "#3a1d1b",
 		},
 	}
 }
@@ -76,10 +104,20 @@ func emitTokenLines(b *strings.Builder, t ThemeTokens) {
 		{"--color-ink", t.Ink},
 		{"--color-muted", t.Muted},
 		{"--color-line", t.Line},
+		{"--border", t.Border},
 		{"--color-accent", t.Accent},
 		{"--accent-hover", t.AccentHover},
 		{"--accent-tint", t.AccentTint},
 		{"--on-accent", t.OnAccent},
+		{"--focus", t.Focus},
+		{"--draft", t.Draft},
+		{"--draft-tint", t.DraftTint},
+		{"--approved", t.Approved},
+		{"--approved-tint", t.ApprovedTint},
+		{"--warning", t.Warning},
+		{"--warning-tint", t.WarningTint},
+		{"--error", t.Error},
+		{"--error-tint", t.ErrorTint},
 	}
 	for _, p := range pairs {
 		if v := strings.TrimSpace(p[1]); v != "" {
@@ -90,7 +128,10 @@ func emitTokenLines(b *strings.Builder, t ThemeTokens) {
 		}
 	}
 	if strings.TrimSpace(t.Line) != "" {
-		b.WriteString("--border:var(--color-line);--line:var(--color-line);")
+		if strings.TrimSpace(t.Border) == "" {
+			b.WriteString("--border:var(--color-line);")
+		}
+		b.WriteString("--line:var(--color-line);")
 	}
 	if strings.TrimSpace(t.Ink) != "" {
 		b.WriteString("--ink:var(--color-ink);")

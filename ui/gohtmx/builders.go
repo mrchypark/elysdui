@@ -36,6 +36,7 @@ type ButtonArgs struct {
 // BadgeArgs configures the "badge" template.
 type BadgeArgs struct {
 	ID, Class, Text, Variant, Tag, Href, Type string
+	Dot                                       bool
 	Body                                      template.HTML
 	AriaLabel, AriaLabelledby                 string
 	Attrs                                     map[string]string
@@ -62,6 +63,7 @@ type DialogArgs struct {
 // DrawerArgs configures the "drawer" template.
 type DrawerArgs struct {
 	ID, Class, Label, Title, Side, Mode, CloseLabel, Content string
+	LazyURL, CloseURL                                        string
 	Body, Header, Footer                                     template.HTML
 	Open                                                     bool
 	Attrs                                                    map[string]string
@@ -92,16 +94,18 @@ type ToastStackArgs struct {
 // TableArgs configures the "table" template.
 type TableArgs struct {
 	ID, Class, WrapClass, Caption, EmptyLabel string
+	Compact                                   bool
 	Columns                                   []TableColumn
-	Rows                           []TableRow
-	Attrs                          map[string]string
-	Locale                         string
-	I18n                           map[string]string
+	Rows                                      []TableRow
+	Attrs                                     map[string]string
+	Locale                                    string
+	I18n                                      map[string]string
 }
 
 // TabItem configures a single item in TabsArgs.
 type TabItem struct {
 	Label, Value, Href, Class string
+	Count, Badge              string
 	Disabled, AriaDisabled    bool
 	Attrs                     map[string]string
 	Content                   template.HTML
@@ -111,10 +115,10 @@ type TabItem struct {
 
 // TabsArgs configures the "tabs" template.
 type TabsArgs struct {
-	ID, Class, Label, Value string
-	Disabled                bool
-	Items                   []TabItem
-	Attrs                   map[string]string
+	ID, Class, Label, Value, Variant, PersistKey string
+	Disabled                                     bool
+	Items                                        []TabItem
+	Attrs                                        map[string]string
 }
 
 // PaginationItem configures an individual page button/link in PaginationArgs.
@@ -182,10 +186,10 @@ type FieldArgs struct {
 
 // AlertArgs configures the "alert" template.
 type AlertArgs struct {
-	ID, Class, Title, Content string
-	Body                      template.HTML
-	Urgent                    bool
-	Attrs                     map[string]string
+	ID, Class, Title, Variant, Tone, Content string
+	Body                                     template.HTML
+	Urgent                                   bool
+	Attrs                                    map[string]string
 }
 
 // CodeBlockArgs configures the "code-block" template.
@@ -407,17 +411,17 @@ type TimelineArgs struct {
 
 // MenuItem configures a single item in MenuArgs.
 type MenuItem struct {
-	Label, Href, Value string
-	Disabled           bool
-	Attrs              map[string]string
+	Label, Href, Value, Variant string
+	Disabled                    bool
+	Attrs                       map[string]string
 }
 
 // MenuArgs configures the "menu" template.
 type MenuArgs struct {
-	ID, Class, Label string
-	Disabled         bool
-	Items            []MenuItem
-	Attrs            map[string]string
+	ID, Class, Label, Placement string
+	Disabled                    bool
+	Items                       []MenuItem
+	Attrs                       map[string]string
 }
 
 // AppShellArgs configures the "app-shell" layout template.
@@ -449,6 +453,7 @@ type AppSidebarArgs struct {
 type AppInspectorArgs struct {
 	ID, Class, Label, Title, CloseLabel string
 	Header, Content                     template.HTML
+	Tabs                                *TabsArgs
 	Attrs                               map[string]string
 	Locale                              string
 	I18n, Labels                        map[string]string
@@ -457,6 +462,7 @@ type AppInspectorArgs struct {
 // DiffRowArgs configures a single row in DiffArgs.
 type DiffRowArgs struct {
 	ID, Class, Label, Status, Before, After     string
+	BeforeClass, AfterClass                     string
 	BeforeBody, AfterBody                       template.HTML
 	ExcludeName, ExcludeValue, ExcludeLabel     string
 	ExcludeChecked                              bool
@@ -507,16 +513,16 @@ type ActionBarArgs struct {
 // NavTreeItem configures a navigation item in NavTreeArgs.
 type NavTreeItem struct {
 	ID, Class, Label, Href, Count string
-	Current                       bool
+	Current, Disabled             bool
 	Trailing, Body                template.HTML
 	Attrs                         map[string]string
 }
 
-// NavTreeGroup configures a collapsible group in NavTreeArgs.
+// NavTreeGroup configures a collapsible group or section caption in NavTreeArgs.
 type NavTreeGroup struct {
-	Label, Count    string
-	Open, Collapsed bool
-	Items           []NavTreeItem
+	Label, Caption, Count string
+	Open, Collapsed       bool
+	Items                 []NavTreeItem
 }
 
 // NavTreeArgs configures the "nav-tree" / "sidebar-tree" template.
@@ -541,10 +547,10 @@ type ChipArgs struct {
 
 // ChipGroupArgs configures the "chip-group" / "pin-bar" template.
 type ChipGroupArgs struct {
-	ID, Class, Label, AriaLabel, EmptyText string
-	Items                                  []ChipArgs
-	Body                                   template.HTML
-	Attrs                                  map[string]string
+	ID, Class, Label, Leading, AriaLabel, EmptyText string
+	Items                                           []ChipArgs
+	Body                                            template.HTML
+	Attrs                                           map[string]string
 }
 
 // ClearableInputArgs configures the "clearable-input" composite control.
@@ -644,7 +650,7 @@ type SignaturePadArgs struct {
 type ComboboxArgs struct {
 	ID, Class, Name, Label, Value, Placeholder, AriaLabel string
 	Options                                               []Option
-	Free, Required, Disabled, Readonly                    bool
+	Free, Required, Disabled, Readonly, AutoSubmit        bool
 	Attrs                                                 map[string]string
 }
 
@@ -675,7 +681,15 @@ type DataTableRow struct {
 	ID, Class, Initials, Trend string
 	Quota                      int
 	Cells                      []any
+	Subrow                     *TableSubrow
 	Attrs                      map[string]string
+}
+
+// SkeletonArgs configures the "skeleton" loading placeholder template.
+type SkeletonArgs struct {
+	ID, Class, Variant, Width, Height string
+	Lines                             int
+	Attrs                             map[string]string
 }
 
 // DataTableGroup configures a collapsible group in DataTableArgs.

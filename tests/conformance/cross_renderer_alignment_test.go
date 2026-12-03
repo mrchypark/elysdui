@@ -42,6 +42,7 @@ func TestCrossRendererPatternAlignment(t *testing.T) {
 		"kpi-card",
 		"diff",
 		"diff-row",
+		"skeleton",
 	}
 
 	for _, name := range sharedPatterns {
