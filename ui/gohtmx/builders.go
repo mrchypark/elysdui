@@ -43,9 +43,10 @@ type BadgeArgs struct {
 
 // CardArgs configures the "card" template.
 type CardArgs struct {
-	ID, Class, Tag, Href, Title, Description, Content string
-	Body                                              template.HTML
-	Attrs                                             map[string]string
+	ID, Class, Tag, Href, Title, TitleTag, Description, Content string
+	HeadingLevel                                                int
+	Body                                                        template.HTML
+	Attrs                                                       map[string]string
 }
 
 // DialogArgs configures the "dialog" template.
@@ -90,8 +91,8 @@ type ToastStackArgs struct {
 
 // TableArgs configures the "table" template.
 type TableArgs struct {
-	ID, Class, Caption, EmptyLabel string
-	Columns                        []TableColumn
+	ID, Class, WrapClass, Caption, EmptyLabel string
+	Columns                                   []TableColumn
 	Rows                           []TableRow
 	Attrs                          map[string]string
 	Locale                         string
@@ -114,4 +115,67 @@ type TabsArgs struct {
 	Disabled                bool
 	Items                   []TabItem
 	Attrs                   map[string]string
+}
+
+// PaginationItem configures an individual page button/link in PaginationArgs.
+type PaginationItem struct {
+	Label, Href string
+	Current     bool
+	Disabled    bool
+	Attrs       map[string]string
+}
+
+// PaginationArgs configures the "pagination" / "pager" template.
+type PaginationArgs struct {
+	ID, Class, Label, AriaLabel, Summary string
+	PrevHref, PrevLabel                  string
+	PrevDisabled                         bool
+	PrevAttrs                            map[string]string
+	NextHref, NextLabel                  string
+	NextDisabled                         bool
+	NextAttrs                            map[string]string
+	Items                                []PaginationItem
+	Body                                 template.HTML
+	Attrs                                map[string]string
+	Locale                               string
+	I18n                                 map[string]string
+}
+
+// StepItem configures a step in StepperArgs.
+type StepItem struct {
+	ID, Class, Label, Description, Status, Href string
+	Body                                        template.HTML
+	Attrs                                       map[string]string
+}
+
+// StepperArgs configures the "stepper" template.
+type StepperArgs struct {
+	ID, Class, Label, AriaLabel, Orientation string
+	Steps, Items                             []StepItem
+	Attrs                                    map[string]string
+	Locale                                   string
+	I18n                                     map[string]string
+}
+
+// PopoverArgs configures the "popover" template.
+type PopoverArgs struct {
+	ID, Class, Label, PopoverMode, Content string
+	TriggerLabel, TriggerVariant           string
+	TriggerSize, TriggerClass              string
+	TriggerBody, Body                      template.HTML
+	TriggerAttrs, PanelAttrs               map[string]string
+	PanelClass                             string
+	Disabled                               bool
+	Attrs                                  map[string]string
+}
+
+// FieldArgs configures the "field" wrapper template.
+type FieldArgs struct {
+	ID, Class, For, Label, Description, DescriptionID, Error, Content string
+	Required, HideOptional, HideBadge                                 bool
+	RequiredLabel, OptionalLabel                                      string
+	Body                                                              template.HTML
+	Attrs                                                             map[string]string
+	Locale                                                            string
+	I18n, Labels                                                      map[string]string
 }
