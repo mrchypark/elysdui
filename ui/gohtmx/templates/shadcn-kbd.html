@@ -31,11 +31,11 @@
 <kbd
   {{- if .ID}} id="{{.ID}}"{{end}}
   data-slot="kbd"
-  class="{{$base}}"
+  class="{{$base}}{{if .Class}} {{.Class}}{{end}}"
   {{- if .AriaLabel}} aria-label="{{.AriaLabel}}"{{end}}
   {{- if .Title}} title="{{.Title}}"{{end}}
   {{- range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end -}}
->{{.Text}}</kbd>
+>{{if .Body}}{{.Body}}{{else}}{{.Text}}{{end}}</kbd>
 {{end}}
 
 {{define "kbd-group"}}

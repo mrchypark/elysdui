@@ -19,7 +19,7 @@
 {{- $thumbSize := index (dict "default" "size-4" "sm" "size-3") $size -}}
 {{- $inputBase := "peer absolute inset-0 size-full cursor-pointer appearance-none rounded-full outline-none transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 bg-input dark:bg-input/80 checked:bg-primary" -}}
 {{- $thumbBase := "pointer-events-none absolute top-1/2 left-px -translate-y-1/2 rounded-full bg-background transition-transform peer-checked:translate-x-[calc(100%-2px)] dark:peer-checked:bg-primary-foreground dark:bg-foreground" -}}
-<span data-slot="switch" data-size="{{$size}}" class="{{$trackBase}} {{$trackSize}}">
+<span data-slot="switch" data-size="{{$size}}" class="{{$trackBase}} {{$trackSize}}{{if .Class}} {{.Class}}{{end}}">
   <input type="checkbox" switch role="switch" class="{{$inputBase}}"
          {{- if .ID}} id="{{.ID}}"{{end}}
          {{- if .Name}} name="{{.Name}}"{{end}}
