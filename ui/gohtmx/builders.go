@@ -452,3 +452,96 @@ type AppInspectorArgs struct {
 	Locale                              string
 	I18n, Labels                        map[string]string
 }
+
+// DiffRowArgs configures a single row in DiffArgs.
+type DiffRowArgs struct {
+	ID, Class, Label, Status, Before, After     string
+	BeforeBody, AfterBody                       template.HTML
+	ExcludeName, ExcludeValue, ExcludeLabel     string
+	ExcludeChecked                              bool
+	Attrs                                       map[string]string
+	Locale                                      string
+	I18n, Labels                                map[string]string
+}
+
+// DiffArgs configures the "diff" pattern template.
+type DiffArgs struct {
+	ID, Class, Title, Status, StatusVariant, Actor, Reason, Summary, Content string
+	HeaderBody, Body, Footer                                                 template.HTML
+	Rows                                                                     []DiffRowArgs
+	Attrs                                                                    map[string]string
+}
+
+// StatCardArgs configures the "stat-card" / "kpi-card" template.
+type StatCardArgs struct {
+	ID, Class, Href, Tone, Label, Value, Delta, Description string
+	Urgent                                                  bool
+	Body                                                    template.HTML
+	Attrs                                                   map[string]string
+}
+
+// DescriptionItem configures a <dt>/<dd> entry in DescriptionListArgs.
+type DescriptionItem struct {
+	ID, Class, Label, Term, Value, Detail string
+	Code, Numeric                         bool
+	Body                                  template.HTML
+	Attrs                                 map[string]string
+}
+
+// DescriptionListArgs configures the "description-list" / "dl" template.
+type DescriptionListArgs struct {
+	ID, Class string
+	Columns   int
+	Items     []DescriptionItem
+	Attrs     map[string]string
+}
+
+// ActionBarArgs configures the "action-bar" / "sticky-footer" template.
+type ActionBarArgs struct {
+	ID, Class, Summary, Note, Content     string
+	Leading, Trailing, Actions, Body      template.HTML
+	Attrs                                 map[string]string
+}
+
+// NavTreeItem configures a navigation item in NavTreeArgs.
+type NavTreeItem struct {
+	ID, Class, Label, Href, Count string
+	Current                       bool
+	Trailing, Body                template.HTML
+	Attrs                         map[string]string
+}
+
+// NavTreeGroup configures a collapsible group in NavTreeArgs.
+type NavTreeGroup struct {
+	Label, Count    string
+	Open, Collapsed bool
+	Items           []NavTreeItem
+}
+
+// NavTreeArgs configures the "nav-tree" / "sidebar-tree" template.
+type NavTreeArgs struct {
+	ID, Class, Label, AriaLabel string
+	Groups                      []NavTreeGroup
+	Items                       []NavTreeItem
+	Attrs                       map[string]string
+	Locale                      string
+	I18n, Labels                map[string]string
+}
+
+// ChipArgs configures the "chip" template.
+type ChipArgs struct {
+	ID, Class, Label, Name, Value, Href, RemoveAriaLabel string
+	Pressed, Disabled, Dismissible                       bool
+	Body                                                 template.HTML
+	Attrs, RemoveAttrs                                   map[string]string
+	Locale                                               string
+	I18n, Labels                                         map[string]string
+}
+
+// ChipGroupArgs configures the "chip-group" / "pin-bar" template.
+type ChipGroupArgs struct {
+	ID, Class, Label, AriaLabel, EmptyText string
+	Items                                  []ChipArgs
+	Body                                   template.HTML
+	Attrs                                  map[string]string
+}

@@ -103,6 +103,13 @@ Every template below is registered by `ui.NewTemplates()` and rendered with `{{t
 | `pagination` / `pager` | `ID`, `Class`, `Label`, `AriaLabel`, `Summary`, `PrevHref`, `PrevLabel`, `PrevDisabled`, `NextHref`, `NextLabel`, `NextDisabled`, `Items` (`[]{Label, Href, Current, Disabled, Attrs}`), `Body`, `Attrs` | Server-rendered cursor/page pagination `<nav>` with `aria-current="page"`. |
 | `stepper` | `ID`, `Class`, `Orientation` (`"horizontal"` \| `"vertical"`), `AriaLabel`, `Steps` / `Items` (`[]{ID, Class, Label, Description, Status, Href, Body, Attrs}`), `Attrs` | Workflow step list with `completed`/`current`/`pending` states and `aria-current="step"`. |
 | `popover` | `ID`, `Class`, `TriggerLabel`, `TriggerBody`, `TriggerVariant`, `TriggerSize`, `TriggerClass`, `PopoverMode` (`"auto"` \| `"manual"`), `Label`, `Body` / `Content`, `Attrs` | Generic non-menu native `[popover]` trigger + panel pair. |
+| `chip` | `ID`, `Class`, `Label`, `Body`, `Name`, `Value`, `Pressed` (`bool`), `Disabled`, `Href`, `Dismissible` (`bool`), `RemoveAriaLabel`, `RemoveAttrs`, `Attrs` | Toggle filter chip (`aria-pressed`) or dismissible link/tag chip (`ui-chip__remove` ≥28px). |
+| `chip-group` / `pin-bar` | `ID`, `Class`, `Label`, `AriaLabel`, `EmptyText`, `Items` (`[]ChipArgs`), `Body`, `Attrs` | Group of filter or dismissible chips with `EmptyText` fallback. |
+| `diff` / `diff-row` | `ID`, `Class`, `Title`, `Status`, `Actor`, `Reason`, `Summary`, `Rows` (`[]{Label, Status, Before, After, BeforeBody, AfterBody, ExcludeName, ...}`), `Body`, `Footer`, `Attrs` | Before/after field diff preview with optional inline edit/exclude slots. |
+| `stat-card` / `kpi-card` | `ID`, `Class`, `Href`, `Tone`, `Urgent` (`bool`), `Label`, `Value`, `Delta`, `Description`, `Body`, `Attrs` | Compact KPI card with `tabular-nums` value and optional link wrapper. |
+| `description-list` / `dl` | `ID`, `Class`, `Columns`, `Items` (`[]{Label, Term, Value, Detail, Code, Numeric, Body, Attrs}`), `Attrs` | Responsive `<dl>` key-value metadata grid. |
+| `action-bar` / `sticky-footer` | `ID`, `Class`, `Summary`, `Note`, `Leading`, `Trailing`, `Actions`, `Body` / `Content`, `Attrs` | Sticky translucent bottom bar for workspace forms and review flows. |
+| `nav-tree` / `sidebar-tree` | `ID`, `Class`, `Label`, `AriaLabel`, `Groups` (`[]{Label, Count, Open, Items}`), `Items` (`[]{Label, Href, Current, Count, Trailing, Body, Attrs}`), `Attrs` | Collapsible sidebar tree with truncated links and trailing item actions. |
 
 ---
 

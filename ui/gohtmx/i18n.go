@@ -84,6 +84,10 @@ func KoreanLabels() map[string]string {
 		"completed":           "완료",
 		"current":             "현재",
 		"pending":             "대기",
+		"navigation":          "탐색",
+		"exclude":             "제외",
+		"before":              "이전 값",
+		"after":               "변경 값",
 	}
 }
 
