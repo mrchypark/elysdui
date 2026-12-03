@@ -2640,7 +2640,10 @@ impl CatalogueView {
                 let val = prop_f64(node, "value").unwrap_or(0.6).clamp(0.0, 1.0) as f32;
                 ProgressRing::new(eid, val).into_any_element()
             }
-            "motion/Skeleton" => SkeletonText::new(eid, 3).into_any_element(),
+            "basic/skeleton" | "motion/Skeleton" => {
+                let lines = prop_f64(node, "lines").map(|v| v as usize).unwrap_or(3).clamp(1, 24);
+                SkeletonText::new(eid, lines).into_any_element()
+            }
             "forms/ColorSwatch" => {
                 let raw_sel = self
                     .values

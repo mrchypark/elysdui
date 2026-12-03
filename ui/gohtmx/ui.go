@@ -557,6 +557,23 @@ func Funcs() template.FuncMap {
 		"qrSVG": qrSVG, "barcodeSVG": barcodeSVG, "markdownHTML": markdownHTML, "tableCell": tableCellInfo, "tableColumn": tableColumnInfo, "datalistOption": datalistOptionInfo,
 		"attrs": buildAttrs, "slot": renderSlot, "openTag": openContainerTag, "closeTag": closeContainerTag, "openHeading": openHeadingTag, "closeHeading": closeHeadingTag,
 		"brandThemeStyle": BrandThemeStyle, "brandThemeCSS": BrandThemeCSS,
+		"tabLabel": func(label, badge any) template.HTML {
+			l := ""
+			if label != nil {
+				if s := fmt.Sprint(label); s != "<nil>" {
+					l = s
+				}
+			}
+			escLabel := template.HTMLEscapeString(l)
+			if badge == nil {
+				return template.HTML(escLabel)
+			}
+			b := strings.TrimSpace(fmt.Sprint(badge))
+			if b == "" || b == "<nil>" {
+				return template.HTML(escLabel)
+			}
+			return template.HTML(escLabel + ` <span class="ui-tab__badge">` + template.HTMLEscapeString(b) + `</span>`)
+		},
 		"withProps": func(source any, values ...any) (map[string]any, error) {
 			if len(values)%2 != 0 {
 				return nil, fmt.Errorf("withProps requires key/value pairs")

@@ -116,6 +116,7 @@
     closeCombo(component);
     hidden.dispatchEvent(new Event('input', { bubbles: true }));
     hidden.dispatchEvent(new Event('change', { bubbles: true }));
+    if (component.dataset.uiComboboxAutosubmit === 'true') hidden.form?.requestSubmit?.();
   };
 
   const addKeyValue = (component) => {
@@ -157,8 +158,15 @@
       const selected = item === tab;
       item.setAttribute('aria-selected', String(selected));
       item.tabIndex = selected ? 0 : -1;
-      panels[index].hidden = !selected;
+      if (panels[index]) panels[index].hidden = !selected;
     });
+    const persistKey = component.dataset.uiTabsPersist;
+    if (persistKey && tab) {
+      try {
+        const val = tab.dataset.uiTabValue || tab.id || String(tabs.indexOf(tab));
+        window.localStorage?.setItem(`ely-tabs:${persistKey}`, val);
+      } catch (_) {}
+    }
   };
 
   const initSignature = (component) => {
@@ -282,7 +290,17 @@
       }
       case 'key-value-input': component.dataset.uiKeyValueNext = String(component.querySelectorAll('[data-ui-key-value]').length); break;
       case 'tabs': {
-        const selected = component.querySelector('[data-ui-tab][aria-selected="true"]') || component.querySelector('[data-ui-tab]');
+        let selected = null;
+        const persistKey = component.dataset.uiTabsPersist;
+        if (persistKey) {
+          try {
+            const saved = window.localStorage?.getItem(`ely-tabs:${persistKey}`);
+            if (saved) {
+              selected = [...component.querySelectorAll('[data-ui-tab]')].find((t, i) => t.dataset.uiTabValue === saved || t.id === saved || String(i) === saved) || null;
+            }
+          } catch (_) {}
+        }
+        selected = selected || component.querySelector('[data-ui-tab][aria-selected="true"]') || component.querySelector('[data-ui-tab]');
         if (selected) activateTab(component, selected);
         break;
       }
@@ -674,8 +692,13 @@
   }
   if (!window.__elyDrawerToastInit) {
     window.__elyDrawerToastInit = true;
-    const setDrawerOpen = (drawer, open) => {
+    const drawerOpeners = new WeakMap();
+    const setDrawerOpen = (drawer, open, opener) => {
       if (!drawer) return;
+      if (open) {
+        const returnTo = opener || document.activeElement;
+        if (returnTo && !drawer.contains(returnTo)) drawerOpeners.set(drawer, returnTo);
+      }
       drawer.hidden = !open;
       drawer.toggleAttribute('data-open', open);
       if (drawer.id) {
@@ -683,17 +706,28 @@
           btn.setAttribute('aria-expanded', open ? 'true' : 'false');
         });
       }
+      if (open && drawer.dataset.uiDrawerLazyUrl && !drawer.dataset.uiDrawerLoaded) {
+        drawer.dataset.uiDrawerLoaded = 'true';
+        const target = drawer.querySelector('.ui-drawer__body') || drawer;
+        if (window.htmx?.ajax) window.htmx.ajax('GET', drawer.dataset.uiDrawerLazyUrl, {target, swap: 'innerHTML'});
+      }
+      if (!open) {
+        if (drawer.dataset.uiDrawerCloseUrl && window.history?.replaceState) {
+          window.history.replaceState(null, '', drawer.dataset.uiDrawerCloseUrl);
+        }
+        drawerOpeners.get(drawer)?.focus?.();
+      }
     };
     document.addEventListener('click', (event) => {
       const opener = event.target.closest?.('[data-ui-drawer-open]');
       if (opener) {
-        setDrawerOpen(document.getElementById(opener.getAttribute('data-ui-drawer-open')), true);
+        setDrawerOpen(document.getElementById(opener.getAttribute('data-ui-drawer-open')), true, opener);
         return;
       }
       const toggler = event.target.closest?.('[data-ui-drawer-toggle]');
       if (toggler) {
         const drawer = document.getElementById(toggler.getAttribute('data-ui-drawer-toggle'));
-        if (drawer) setDrawerOpen(drawer, drawer.hidden);
+        if (drawer) setDrawerOpen(drawer, drawer.hidden, toggler);
         return;
       }
       const closer = event.target.closest?.('[data-ui-drawer-close]');

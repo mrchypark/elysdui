@@ -1,7 +1,7 @@
 (() => {
-  const menuPosition = (anchor, box, viewport) => {
+  const menuPosition = (anchor, box, viewport, placement) => {
     const margin = 8, gap = 6, below = anchor.bottom + gap, above = anchor.top - box.height - gap;
-    const top = below + box.height > viewport.height - margin ? above : below;
+    const top = placement === 'top' ? (above >= margin ? above : below) : (below + box.height > viewport.height - margin ? above : below);
     return {left: Math.max(margin, Math.min(anchor.left, viewport.width - box.width - margin)), top: Math.max(margin, Math.min(top, viewport.height - box.height - margin))};
   };
   const positionMenu = (popup, trigger) => {
@@ -15,7 +15,8 @@
         popup.style.setProperty('visibility', 'hidden', 'important');
         popup.style.setProperty('display', 'flex', 'important');
       }
-      const position = menuPosition(trigger.getBoundingClientRect(), {width: popup.offsetWidth, height: popup.offsetHeight}, viewport);
+      const placement = popup.closest('[data-ui-component="menu"]')?.dataset.placement || '';
+      const position = menuPosition(trigger.getBoundingClientRect(), {width: popup.offsetWidth, height: popup.offsetHeight}, viewport, placement);
       popup.style.left = `${position.left}px`; popup.style.top = `${position.top}px`;
     } finally {
       for (const [name, value, priority] of saved) {
