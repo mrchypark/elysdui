@@ -17,7 +17,7 @@
 {{define "slider"}}
 {{- $min := or .Min 0 -}}{{- $max := or .Max 100 -}}
 <span data-slot="slider" {{if .Disabled}}data-disabled="true"{{end}}
-      class="relative flex w-full touch-none items-center select-none {{if .Disabled}}opacity-50{{end}}">
+      class="relative flex w-full touch-none items-center select-none {{if .Disabled}}opacity-50{{end}}{{if .Class}} {{.Class}}{{end}}">
   <input type="range"
     {{if .ID}}id="{{.ID}}"{{end}} {{if .Name}}name="{{.Name}}"{{end}}
     {{if .Value}}value="{{deref .Value}}"{{end}}
