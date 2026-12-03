@@ -397,14 +397,16 @@ type BreadcrumbArgs struct {
 
 // TimelineItem configures a single entry in TimelineArgs.
 type TimelineItem struct {
-	ID, Class, Time, Label, Content string
-	Body                            template.HTML
-	Attrs                           map[string]string
+	ID, Class, Time, Label, Content, Status string
+	Active                                  bool
+	Body                                    template.HTML
+	Attrs                                   map[string]string
 }
 
 // TimelineArgs configures the "timeline" template.
 type TimelineArgs struct {
 	ID, Class string
+	Marker    bool
 	Items     []TimelineItem
 	Attrs     map[string]string
 }
@@ -721,6 +723,39 @@ type ChartPoint struct {
 type ChartArgs struct {
 	Label, Type string
 	Points      []ChartPoint
+}
+
+// WorkbenchArgs configures the "workbench" / "studio-layout" 3-column workspace template.
+type WorkbenchArgs struct {
+	ID, Class, AriaLabel   string
+	List, Stage, Inspector template.HTML
+	Body                   template.HTML
+	Attrs                  map[string]string
+}
+
+// GraphNode configures a node in GraphArgs.
+type GraphNode struct {
+	ID, Label, Kind, Class string
+	X, Y, Radius           float64
+	Active, Dimmed         bool
+	Href                   string
+	Attrs                  map[string]string
+}
+
+// GraphEdge configures an edge in GraphArgs.
+type GraphEdge struct {
+	From, To, Label, Kind, Class string
+	X1, Y1, X2, Y2               float64
+	Active, Dimmed               bool
+	Attrs                        map[string]string
+}
+
+// GraphArgs configures the "graph" / "node-graph" SVG pattern template.
+type GraphArgs struct {
+	ID, Class, Label, AriaLabel, ViewBox string
+	Nodes                                []GraphNode
+	Edges                                []GraphEdge
+	Attrs                                map[string]string
 }
 
 // CalendarArgs configures the "calendar" pattern template.

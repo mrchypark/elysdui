@@ -43,6 +43,11 @@ func TestCrossRendererPatternAlignment(t *testing.T) {
 		"diff",
 		"diff-row",
 		"skeleton",
+		"workbench",
+		"studio-layout",
+		"timeline",
+		"graph",
+		"node-graph",
 	}
 
 	for _, name := range sharedPatterns {

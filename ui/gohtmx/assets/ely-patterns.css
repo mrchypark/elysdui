@@ -54,3 +54,29 @@
 [data-ui-component="menu"]>[data-ui-menu-trigger]::after{content:"";flex:none;inline-size:1rem;block-size:1rem;background:var(--color-muted,currentColor);mask:url("/assets/ely/icons/chevron-down.svg") center/contain no-repeat;transition:transform .15s ease}
 [data-ui-component="menu"]>[data-ui-menu-trigger][aria-expanded="true"]::after{transform:rotate(180deg)}
 [data-ui-component="menu"]>.ui-menu-panel{position:fixed;inset:auto;margin:0;box-sizing:border-box;flex-direction:column;min-width:min(13rem,calc(100vw - 16px));max-inline-size:calc(100vw - 16px);max-block-size:calc(100dvh - 16px);overflow:auto}
+.ui-workbench{display:grid;grid-template-columns:260px minmax(0,1fr) minmax(360px,380px);gap:1rem;align-items:start;min-width:0}
+.ui-workbench__list,.ui-workbench__stage,.ui-workbench__inspector{min-width:0}
+@media (max-width:68rem){.ui-workbench{grid-template-columns:minmax(0,1fr)}}
+.ui-timeline--markers{position:relative;padding-inline-start:1.75rem}
+.ui-timeline--markers li{position:relative}
+.ui-timeline__marker{position:absolute;inset-inline-start:-2.08rem;inset-block-start:.45rem;inline-size:.625rem;block-size:.625rem;border-radius:9999px;background:var(--border,#8c8781);border:2px solid var(--surface,#fff)}
+.ui-timeline li[data-status="running"] .ui-timeline__marker{background:var(--focus,#3772bb)}
+.ui-timeline li[data-status="waiting"] .ui-timeline__marker{background:var(--warning,#a25f12)}
+.ui-timeline li[data-status="succeeded"] .ui-timeline__marker,.ui-timeline li[data-status="success"] .ui-timeline__marker{background:var(--approved,#267b4c)}
+.ui-timeline li[data-status="failed"] .ui-timeline__marker,.ui-timeline li[data-status="error"] .ui-timeline__marker{background:var(--error,#ba3e38)}
+.ui-timeline--markers .ui-timeline__card{padding:.625rem .75rem;border:1px solid var(--color-line);border-radius:.5rem;background:var(--surface)}
+.ui-timeline li[data-status="running"] .ui-timeline__card{border-color:var(--focus,#3772bb);background:color-mix(in srgb,var(--focus,#3772bb) 8%,var(--surface))}
+.ui-timeline li[data-status="waiting"] .ui-timeline__card{border-color:var(--warning,#a25f12);background:var(--warning-tint,var(--surface))}
+.ui-timeline li[data-status="succeeded"] .ui-timeline__card,.ui-timeline li[data-status="success"] .ui-timeline__card{border-color:var(--approved,#267b4c);background:var(--approved-tint,var(--surface))}
+.ui-timeline li[data-status="failed"] .ui-timeline__card,.ui-timeline li[data-status="error"] .ui-timeline__card{border-color:var(--error,#ba3e38);background:var(--error-tint,var(--surface))}
+.ui-timeline li[data-active="true"] .ui-timeline__card{box-shadow:0 0 0 2px var(--focus,#3772bb)}
+.ui-graph{margin:0;display:grid;gap:.5rem}
+.ui-graph__svg{width:100%;height:auto;border:1px solid var(--color-line);border-radius:.65rem;background:var(--surface)}
+.ui-graph__edge{stroke:var(--color-line);stroke-width:1.5}
+.ui-graph__edge[data-active="true"]{stroke:var(--focus,#3772bb);stroke-width:2.25}
+.ui-graph__edge[data-dimmed="true"]{opacity:.25}
+.ui-graph__node circle{fill:var(--accent-tint);stroke:var(--color-line);stroke-width:1.5}
+.ui-graph__node[data-kind="approved"] circle,.ui-graph__node[data-kind="entity"] circle{fill:var(--approved-tint)}
+.ui-graph__node[data-active="true"] circle{stroke:var(--focus,#3772bb);stroke-width:2.5}
+.ui-graph__node[data-dimmed="true"]{opacity:.35}
+.ui-graph__node text{fill:var(--color-ink);font-size:11px;font-weight:500}

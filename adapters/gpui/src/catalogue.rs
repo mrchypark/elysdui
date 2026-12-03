@@ -2390,6 +2390,58 @@ impl CatalogueView {
                     ))
                     .into_any_element()
             }
+            "basic/workbench" | "basic/studio-layout" => {
+                let mut row = h_stack().gap_4().w_full();
+                for slot in ["list", "stage", "inspector"] {
+                    if let Some(items) = node.slots.get(slot) {
+                        let mut col = v_stack().gap_2();
+                        for child in items {
+                            col = col.child(self.render_node(child, &eid, window, cx, view));
+                        }
+                        row = row.child(col);
+                    }
+                }
+                for child in &node.children {
+                    row = row.child(self.render_node(child, &eid, window, cx, view));
+                }
+                row.into_any_element()
+            }
+            "basic/graph" | "basic/node-graph" => {
+                let title = non_empty_or(&best_title(node), "Graph");
+                let mut body = v_stack().gap_2();
+                if let Some(nodes) = node.props.get("nodes").and_then(Value::as_array) {
+                    let mut row = h_stack().gap_2();
+                    for (idx, item) in nodes.iter().enumerate() {
+                        let lbl = item
+                            .get("label")
+                            .or_else(|| item.get("id"))
+                            .and_then(Value::as_str)
+                            .unwrap_or("Node");
+                        row = row.child(Tag::new(
+                            SharedString::from(format!("{eid}-node-{idx}")),
+                            lbl.to_owned(),
+                        ));
+                    }
+                    body = body.child(row);
+                }
+                if let Some(edges) = node.props.get("edges").and_then(Value::as_array) {
+                    for edge in edges {
+                        let from = edge.get("from").and_then(Value::as_str).unwrap_or("?");
+                        let to = edge.get("to").and_then(Value::as_str).unwrap_or("?");
+                        let lbl = edge.get("label").and_then(Value::as_str).unwrap_or("");
+                        let text = if lbl.is_empty() {
+                            format!("{from} -> {to}")
+                        } else {
+                            format!("{from} -[{lbl}]-> {to}")
+                        };
+                        body = body.child(Caption::new(text));
+                    }
+                }
+                Card::new()
+                    .header(CardHeader::new(title))
+                    .child(body)
+                    .into_any_element()
+            }
             "motion/Spinner" => Spinner::new(eid).into_any_element(),
             "buttons/ToggleButton" => {
                 let on = self.current_bool(&state_key, node);
