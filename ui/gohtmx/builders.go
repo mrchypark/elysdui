@@ -61,12 +61,12 @@ type DialogArgs struct {
 
 // DrawerArgs configures the "drawer" template.
 type DrawerArgs struct {
-	ID, Class, Label, Title, Side, CloseLabel, Content string
-	Body, Header, Footer                               template.HTML
-	Open                                               bool
-	Attrs                                              map[string]string
-	Locale                                             string
-	I18n                                               map[string]string
+	ID, Class, Label, Title, Side, Mode, CloseLabel, Content string
+	Body, Header, Footer                                     template.HTML
+	Open                                                     bool
+	Attrs                                                    map[string]string
+	Locale                                                   string
+	I18n                                                     map[string]string
 }
 
 // ToastArgs configures the "toast" template.
@@ -279,10 +279,10 @@ type ProgressArgs struct {
 
 // RadioGroupArgs configures the "radio-group" template.
 type RadioGroupArgs struct {
-	ID, Class, Name, Value, AriaLabel string
-	Options                           []Option
-	Required, Disabled                bool
-	Attrs                             map[string]string
+	ID, Class, Variant, Name, Value, AriaLabel string
+	Options                                    []Option
+	Required, Disabled                         bool
+	Attrs                                      map[string]string
 }
 
 // SeparatorArgs configures the "separator" template.
@@ -426,6 +426,7 @@ type AppShellArgs struct {
 	Header, Sidebar, Main, Inspector      template.HTML
 	Footer                                template.HTML
 	SidebarCollapsed, InspectorCollapsed  bool
+	StickyPanes, Sticky                   bool
 	SidebarLabel, InspectorLabel          string
 	Attrs                                 map[string]string
 }

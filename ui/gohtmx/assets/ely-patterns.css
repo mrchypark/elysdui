@@ -3,12 +3,13 @@
 .ui-calendar{inline-size:100%;min-inline-size:0}.ui-calendar>*{min-inline-size:0}.ui-calendar-value{display:grid;gap:.5rem}.ui-calendar-days{grid-template-columns:repeat(7,minmax(0,1fr))}.ui-calendar[data-ui-component] .ui-calendar-days [data-slot='button']:not(.native-preview *){inline-size:100%;min-height:2.25rem;padding:.4rem 0;white-space:nowrap}
 .ui-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.ui-code{white-space:pre-wrap;overflow-wrap:anywhere;font-family:'JetBrains Mono',monospace;font-size:.8rem;border:1px solid var(--color-line);border-radius:.5rem;padding:1rem;display:block;max-width:100%;min-width:0}@media(max-width:42rem){.ui-grid{grid-template-columns:1fr}}
 .ui-grid>*{min-inline-size:0;max-inline-size:100%}
+:root{--sidebar:var(--surface)}
 [data-ui-component="app-shell"].ely-app-shell{display:grid;gap:0;align-content:stretch;min-block-size:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"header" "main" "footer";background:var(--color-paper);color:var(--color-ink)}
 .ely-app-shell[data-has-sidebar="true"]:not([data-sidebar-collapsed="true"]){grid-template-columns:var(--ely-shell-sidebar-w,15.5rem) minmax(0,1fr);grid-template-areas:"header header" "sidebar main" "footer footer"}
 .ely-app-shell[data-has-inspector="true"]:not([data-inspector-collapsed="true"]){grid-template-columns:minmax(0,1fr) var(--ely-shell-inspector-w,20rem);grid-template-areas:"header header" "main inspector" "footer footer"}
 .ely-app-shell[data-has-sidebar="true"]:not([data-sidebar-collapsed="true"])[data-has-inspector="true"]:not([data-inspector-collapsed="true"]){grid-template-columns:var(--ely-shell-sidebar-w,15.5rem) minmax(0,1fr) var(--ely-shell-inspector-w,20rem);grid-template-areas:"header header header" "sidebar main inspector" "footer footer footer"}
 .ely-app-shell__header{grid-area:header;min-inline-size:0;border-bottom:1px solid var(--color-line);background:var(--surface)}
-.ely-app-shell__sidebar{position:relative;grid-area:sidebar;min-inline-size:0;min-block-size:0;overflow:auto;border-inline-end:1px solid var(--color-line);background:var(--surface)}
+.ely-app-shell__sidebar{position:relative;grid-area:sidebar;min-inline-size:0;min-block-size:0;overflow:auto;border-inline-end:1px solid var(--color-line);background:var(--sidebar,var(--surface))}
 .ely-app-shell__resizer{position:absolute;inset-block:0;inset-inline-end:0;inline-size:12px;cursor:col-resize;touch-action:none;background:transparent;z-index:3}
 .ely-app-shell__resizer::after{content:'';position:absolute;inset-block:0;inset-inline-end:0;inline-size:2px;background:var(--focus);opacity:0;transition:opacity .12s ease}
 .ely-app-shell__resizer:hover::after,.ely-app-shell__resizer:focus-visible::after,.ely-app-shell__resizer.is-dragging::after{opacity:1}
@@ -17,6 +18,10 @@
 .ely-app-shell__inspector{grid-area:inspector;min-inline-size:0;min-block-size:0;overflow:auto;border-inline-start:1px solid var(--color-line);background:var(--surface)}
 .ely-app-shell__footer{grid-area:footer;min-inline-size:0;border-top:1px solid var(--color-line);padding:.75rem 1rem;background:var(--surface)}
 .ely-app-shell[data-sidebar-collapsed="true"] .ely-app-shell__sidebar,.ely-app-shell[data-inspector-collapsed="true"] .ely-app-shell__inspector{display:none}
+@media (min-width:68.01rem){
+  .ely-app-shell[data-sticky-panes="true"] .ely-app-shell__header{position:sticky;top:0;z-index:50}
+  .ely-app-shell[data-sticky-panes="true"] .ely-app-shell__sidebar,.ely-app-shell[data-sticky-panes="true"] .ely-app-shell__inspector{position:sticky;top:var(--ely-shell-header-h,3.25rem);height:calc(100dvh - var(--ely-shell-header-h,3.25rem));align-self:start}
+}
 [data-ui-component="app-toolbar"].ely-app-toolbar{display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:space-between;gap:.5rem .75rem;min-block-size:3.25rem;padding:.5rem 1rem}
 .ely-app-toolbar__group{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;min-inline-size:0}
 .ely-app-toolbar__group>[data-slot="button"]{align-self:center}

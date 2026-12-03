@@ -1,6 +1,6 @@
-{{/* Native radios share a Name. Options contain Value, Label (or Body template.HTML) and optional Disabled, Class. */}}
+{{/* Native radios share a Name. Options contain Value, Label (or Description / Body template.HTML) and optional Disabled, Class. */}}
 {{define "radio-group"}}
-<div data-slot="radio-group"{{if .ID}} id="{{.ID}}"{{end}}{{if .Class}} class="{{.Class}}"{{end}} role="group" aria-label="{{.AriaLabel}}"{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
-{{range .Options}}<label data-slot="radio-item"{{if .Class}} class="{{.Class}}"{{end}}><input data-slot="radio" type="radio" name="{{$.Name}}" value="{{.Value}}"{{if eq .Value $.Value}} checked{{end}}{{if $.Required}} required{{end}}{{if or $.Disabled .Disabled}} disabled{{end}}><span>{{if .Body}}{{.Body}}{{else}}{{.Label}}{{end}}</span></label>{{end}}
+<div data-slot="radio-group"{{if .ID}} id="{{.ID}}"{{end}}{{if .Class}} class="{{.Class}}"{{end}}{{if .Variant}} data-variant="{{.Variant}}"{{end}} role="group" aria-label="{{.AriaLabel}}"{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
+{{range .Options}}<label data-slot="radio-item"{{if .Class}} class="{{.Class}}"{{end}}><input data-slot="radio" type="radio" name="{{$.Name}}" value="{{.Value}}"{{if eq .Value $.Value}} checked{{end}}{{if $.Required}} required{{end}}{{if or $.Disabled .Disabled}} disabled{{end}}><span>{{if .Body}}{{.Body}}{{else if .Description}}<strong>{{.Label}}</strong><small class="ui-muted">{{.Description}}</small>{{else}}{{.Label}}{{end}}</span></label>{{end}}
 </div>
 {{end}}
