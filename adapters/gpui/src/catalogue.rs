@@ -1227,7 +1227,11 @@ impl CatalogueView {
             "basic/data-table" | "basic/table" | "tables/DataTable" | "tables/Table" => {
                 render_data_table(node, &eid)
             }
-            "basic/datalist" | "data/DescriptionList" | "data/PropertyGrid" => {
+            "basic/datalist"
+            | "basic/description-list"
+            | "basic/dl"
+            | "data/DescriptionList"
+            | "data/PropertyGrid" => {
                 let mut dl = DescriptionList::new();
                 for item in extract_item_objects(node) {
                     let k = item
@@ -1748,7 +1752,7 @@ impl CatalogueView {
                     )
                     .into_any_element()
             }
-            "forms/ChoiceChips" => {
+            "basic/chip-group" | "basic/pin-bar" | "forms/ChoiceChips" => {
                 let label = non_empty_or(&best_label(node), "Choices");
                 let choices = extract_choices(node);
                 let safe_choices = if choices.is_empty() {
@@ -1910,7 +1914,10 @@ impl CatalogueView {
                 })
                 .into_any_element()
             }
-            "buttons/ActionBar" | "buttons/ButtonGroup" => {
+            "basic/action-bar"
+            | "basic/sticky-footer"
+            | "buttons/ActionBar"
+            | "buttons/ButtonGroup" => {
                 let choices = extract_choices(node);
                 let mut bar = ActionBar::new();
                 let mut grp = ButtonGroup::new();
@@ -1963,7 +1970,7 @@ impl CatalogueView {
                 }
                 card.child(list).into_any_element()
             }
-            "navigation/Pagination" => {
+            "basic/pagination" | "basic/pager" | "navigation/Pagination" => {
                 let total = prop_f64(node, "total").unwrap_or(1.0).clamp(1.0, 10_000.0) as usize;
                 let current = self
                     .values
@@ -1992,7 +1999,7 @@ impl CatalogueView {
                     )
                     .into_any_element()
             }
-            "navigation/Steps" | "navigation/Wizard" => {
+            "basic/stepper" | "navigation/Steps" | "navigation/Wizard" => {
                 let choices = extract_choices(node);
                 let safe_choices = if choices.is_empty() {
                     vec![Choice::new("step-1", "Step 1")]
@@ -2017,7 +2024,7 @@ impl CatalogueView {
                     })
                     .into_any_element()
             }
-            "overlays/Sheet" | "overlays/Drawer" => {
+            "basic/drawer" | "overlays/Sheet" | "overlays/Drawer" => {
                 let open = self.current_bool(&state_key, node);
                 let title = non_empty_or(&best_title(node), "Sheet");
                 let trigger_label = non_empty_or(&best_label(node), &title);
@@ -2130,7 +2137,7 @@ impl CatalogueView {
                 }
                 bar.into_any_element()
             }
-            "data/Statistic" => {
+            "basic/stat-card" | "basic/kpi-card" | "data/Statistic" => {
                 let stats = node
                     .props
                     .get("statistics")
@@ -2507,7 +2514,7 @@ impl CatalogueView {
                 };
                 Comparison::new(cols).into_any_element()
             }
-            "data/BeforeAfter" => {
+            "basic/diff" | "basic/diff-row" | "data/BeforeAfter" => {
                 let before = prop_str(node, "before").unwrap_or_else(|| "Before".into());
                 let after = prop_str(node, "after").unwrap_or_else(|| "After".into());
                 BeforeAfter::new(eid, Label::new(before), Label::new(after)).into_any_element()
