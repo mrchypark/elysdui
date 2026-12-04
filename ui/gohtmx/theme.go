@@ -92,9 +92,66 @@ func BrandGreenPalette() BrandPalette {
 	}
 }
 
-// BrandPreset returns a built-in BrandPalette by name (currently "green").
+// BrandElyPalette returns the built-in Ely Neutral light/dark palette preset matching ely GPUI.
+func BrandElyPalette() BrandPalette {
+	return BrandPalette{
+		Name: "ely",
+		Light: ThemeTokens{
+			Paper:        "#FCFAF7",
+			Surface:      "#FFFFFF",
+			Sidebar:      "#F6F4F1",
+			Ink:          "#181613",
+			Muted:        "#605D5A",
+			Line:         "#E1DFDD",
+			Border:       "#82807D",
+			Accent:       "#181613",
+			AccentHover:  "#302D2B",
+			AccentTint:   "#F2F0ED",
+			OnAccent:     "#FCFAF7",
+			Focus:        "#3772BB",
+			Draft:        "#605D5A",
+			DraftTint:    "#F6F4F1",
+			Approved:     "#267B4C",
+			ApprovedTint: "#E7F9EC",
+			Warning:      "#A25F12",
+			WarningTint:  "#FEF2DD",
+			Error:        "#BA3E38",
+			ErrorTint:    "#FFEFEC",
+			ShadowSm:     "0 1px 2px rgba(24, 22, 19, 0.06)",
+			ShadowMd:     "0 8px 24px rgba(24, 22, 19, 0.12)",
+		},
+		Dark: ThemeTokens{
+			Paper:        "#252525",
+			Surface:      "#2C2C2C",
+			Sidebar:      "#202020",
+			Ink:          "#F3F1F0",
+			Muted:        "#C4C2C0",
+			Line:         "#3F3F3F",
+			Border:       "#858380",
+			Accent:       "#F3F1F0",
+			AccentHover:  "#D9D7D5",
+			AccentTint:   "#383838",
+			OnAccent:     "#252525",
+			Focus:        "#69A1E8",
+			Draft:        "#C4C2C0",
+			DraftTint:    "#202020",
+			Approved:     "#6BBC89",
+			ApprovedTint: "#182C1F",
+			Warning:      "#E8B45E",
+			WarningTint:  "#342611",
+			Error:        "#E5756E",
+			ErrorTint:    "#3A1D1B",
+			ShadowSm:     "0 1px 2px rgba(0, 0, 0, 0.32)",
+			ShadowMd:     "0 8px 24px rgba(0, 0, 0, 0.48)",
+		},
+	}
+}
+
+// BrandPreset returns a built-in BrandPalette by name ("ely" or "green").
 func BrandPreset(name string) (BrandPalette, bool) {
 	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "ely":
+		return BrandElyPalette(), true
 	case "green":
 		return BrandGreenPalette(), true
 	default:
