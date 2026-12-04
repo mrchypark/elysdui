@@ -35,6 +35,10 @@
 <a
   {{- if .ID}} id="{{.ID}}"{{end}}
   {{- if .Href}} href="{{.Href}}"{{end}}
+  {{- if .Target}} target="{{.Target}}"{{end}}
+  {{- $rel := .Rel}}{{if and (eq .Target "_blank") (not $rel)}}{{$rel = "noopener noreferrer"}}{{end}}
+  {{- if $rel}} rel="{{$rel}}"{{end}}
+  {{- if .Hidden}} hidden{{end}}
   {{- if .AriaLabel}} aria-label="{{.AriaLabel}}"{{end}}
   {{- if .AriaLabelledby}} aria-labelledby="{{.AriaLabelledby}}"{{end}}
   data-slot="badge" data-variant="{{$variant}}"{{if .Dot}} data-dot="true"{{end}}
@@ -44,6 +48,7 @@
 {{- else if eq $tag "button" -}}
 <button type="{{or .Type "button"}}"
   {{- if .ID}} id="{{.ID}}"{{end}}
+  {{- if .Hidden}} hidden{{end}}
   {{- if .AriaLabel}} aria-label="{{.AriaLabel}}"{{end}}
   {{- if .AriaLabelledby}} aria-labelledby="{{.AriaLabelledby}}"{{end}}
   data-slot="badge" data-variant="{{$variant}}"{{if .Dot}} data-dot="true"{{end}}
@@ -53,6 +58,7 @@
 {{- else if eq $tag "div" -}}
 <div
   {{- if .ID}} id="{{.ID}}"{{end}}
+  {{- if .Hidden}} hidden{{end}}
   {{- if .AriaLabel}} aria-label="{{.AriaLabel}}"{{end}}
   {{- if .AriaLabelledby}} aria-labelledby="{{.AriaLabelledby}}"{{end}}
   data-slot="badge" data-variant="{{$variant}}"{{if .Dot}} data-dot="true"{{end}}
@@ -62,6 +68,7 @@
 {{- else -}}
 <span
   {{- if .ID}} id="{{.ID}}"{{end}}
+  {{- if .Hidden}} hidden{{end}}
   {{- if .AriaLabel}} aria-label="{{.AriaLabel}}"{{end}}
   {{- if .AriaLabelledby}} aria-labelledby="{{.AriaLabelledby}}"{{end}}
   data-slot="badge" data-variant="{{$variant}}"{{if .Dot}} data-dot="true"{{end}}
