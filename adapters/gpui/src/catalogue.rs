@@ -315,6 +315,20 @@ fn validate_value(
                     "{path}: value '{s}' is not in enum."
                 )));
             }
+            if matches!(
+                prop.format.as_deref(),
+                Some("url" | "image-url" | "media-url")
+            ) {
+                let lower = s.trim().to_ascii_lowercase();
+                if lower.starts_with("javascript:")
+                    || lower.starts_with("vbscript:")
+                    || lower.starts_with("data:")
+                {
+                    return Err(CatalogueError::new(format!(
+                        "{path}: unsafe URL scheme is not allowed."
+                    )));
+                }
+            }
         }
         "boolean" => {
             if !value.is_boolean() {
@@ -830,8 +844,15 @@ impl CatalogueView {
             | "feedback/ResultView" => {
                 let title = non_empty_or(&best_title(node), "Empty");
                 let mut es = EmptyState::new(eid, IconName::Inbox, title);
-                if let Some(body) = best_body(node) {
-                    es = es.body(body);
+                let desc = prop_str(node, "description").filter(|s| !s.is_empty());
+                let body = best_body(node).filter(|s| !s.is_empty());
+                let combined = match (desc, body) {
+                    (Some(d), Some(b)) if d != b => Some(format!("{d}\n{b}")),
+                    (Some(d), _) => Some(d),
+                    (None, b) => b,
+                };
+                if let Some(text) = combined {
+                    es = es.body(text);
                 }
                 es.into_any_element()
             }
@@ -857,7 +878,18 @@ impl CatalogueView {
                 if node.node_type == "data/Tag" || node.node_type == "basic/chip" {
                     Tag::new(eid, label).into_any_element()
                 } else {
-                    Badge::new(label).tone(Tone::Info).into_any_element()
+                    let variant = prop_str(node, "variant")
+                        .or_else(|| prop_str(node, "tone"))
+                        .unwrap_or_default()
+                        .to_ascii_lowercase();
+                    let tone = match variant.as_str() {
+                        "destructive" | "danger" | "error" => Tone::Danger,
+                        "warning" => Tone::Warning,
+                        "success" | "approved" => Tone::Success,
+                        "secondary" | "outline" | "ghost" => Tone::Neutral,
+                        _ => Tone::Info,
+                    };
+                    Badge::new(label).tone(tone).into_any_element()
                 }
             }
             "basic/toast-stack" => {
@@ -1185,8 +1217,25 @@ impl CatalogueView {
                 let v = view.clone();
                 let ntype = node.node_type.clone();
                 let sk = state_key.clone();
+                let panel_text = extract_item_objects(node)
+                    .into_iter()
+                    .find(|item| {
+                        item.get("value")
+                            .or_else(|| item.get("id"))
+                            .or_else(|| item.get("label"))
+                            .and_then(Value::as_str)
+                            == Some(selected.as_str())
+                    })
+                    .and_then(|item| {
+                        item.get("content")
+                            .or_else(|| item.get("text"))
+                            .or_else(|| item.get("body"))
+                            .and_then(Value::as_str)
+                            .map(ToOwned::to_owned)
+                    })
+                    .unwrap_or_else(|| format!("Active tab: {selected}"));
                 Tabs::new(eid, safe_tabs, selected.clone())
-                    .panel(Caption::new(format!("Active tab: {selected}")))
+                    .panel(Caption::new(panel_text))
                     .on_change(move |picked, _, cx| {
                         let val = picked.to_string();
                         let _ = v.update(cx, |this, cx| {
@@ -1286,6 +1335,7 @@ impl CatalogueView {
                     }
                     if let Some(text) = item
                         .get("text")
+                        .or_else(|| item.get("content"))
                         .or_else(|| item.get("description"))
                         .and_then(Value::as_str)
                     {
@@ -1787,7 +1837,23 @@ impl CatalogueView {
                         .map(ToOwned::to_owned)
                         .collect(),
                     Some(Value::String(s)) => vec![s.clone()],
-                    _ => Vec::new(),
+                    _ => extract_item_objects(node)
+                        .into_iter()
+                        .filter(|item| {
+                            item.get("pressed").and_then(Value::as_bool).unwrap_or(false)
+                                || item
+                                    .get("selected")
+                                    .and_then(Value::as_bool)
+                                    .unwrap_or(false)
+                        })
+                        .filter_map(|item| {
+                            item.get("value")
+                                .or_else(|| item.get("id"))
+                                .or_else(|| item.get("label"))
+                                .and_then(Value::as_str)
+                                .map(ToOwned::to_owned)
+                        })
+                        .collect(),
                 };
                 let v = view.clone();
                 let sk = state_key.clone();
@@ -1917,7 +1983,23 @@ impl CatalogueView {
                         .map(ToOwned::to_owned)
                         .collect(),
                     Some(Value::String(s)) => vec![s.clone()],
-                    _ => Vec::new(),
+                    _ => extract_item_objects(node)
+                        .into_iter()
+                        .filter(|item| {
+                            item.get("pressed").and_then(Value::as_bool).unwrap_or(false)
+                                || item
+                                    .get("selected")
+                                    .and_then(Value::as_bool)
+                                    .unwrap_or(false)
+                        })
+                        .filter_map(|item| {
+                            item.get("value")
+                                .or_else(|| item.get("id"))
+                                .or_else(|| item.get("label"))
+                                .and_then(Value::as_str)
+                                .map(ToOwned::to_owned)
+                        })
+                        .collect(),
                 };
                 let v = view.clone();
                 let sk = state_key.clone();
@@ -2045,7 +2127,11 @@ impl CatalogueView {
                     .into_any_element()
             }
             "basic/drawer" | "overlays/Sheet" | "overlays/Drawer" => {
-                let open = self.current_bool(&state_key, node);
+                let open = self
+                    .values
+                    .get(&state_key)
+                    .and_then(Value::as_bool)
+                    .unwrap_or_else(|| prop_bool(node, "open") || prop_bool(node, "checked"));
                 let title = non_empty_or(&best_title(node), "Sheet");
                 let trigger_label = non_empty_or(&best_label(node), &title);
                 let body = best_body(node).unwrap_or_default();
@@ -2166,13 +2252,24 @@ impl CatalogueView {
                     .cloned()
                     .unwrap_or_default();
                 if stats.is_empty() {
-                    let val = prop_f64(node, "value").unwrap_or(0.0);
-                    KpiCard::new(Statistic::new(
-                        eid,
-                        non_empty_or(&best_label(node), "Metric"),
-                        val,
-                    ))
-                    .into_any_element()
+                    let lbl = non_empty_or(&best_label(node), "Metric");
+                    if let Some(val) = prop_f64(node, "value") {
+                        let mut kpi = KpiCard::new(Statistic::new(eid, lbl, val));
+                        if let Some(cap) = prop_str(node, "delta")
+                            .or_else(|| prop_str(node, "description"))
+                            .or_else(|| prop_str(node, "caption"))
+                        {
+                            kpi = kpi.caption(cap);
+                        }
+                        kpi.into_any_element()
+                    } else {
+                        let val_str = prop_str(node, "value").unwrap_or_else(|| "0".into());
+                        let mut card = Card::new().header(CardHeader::new(lbl).description(val_str));
+                        if let Some(delta) = prop_str(node, "delta").or_else(|| prop_str(node, "description")) {
+                            card = card.child(Caption::new(delta));
+                        }
+                        card.into_any_element()
+                    }
                 } else {
                     let mut row = h_stack().flex_wrap().gap_3();
                     for (idx, s) in stats.iter().enumerate() {
@@ -2477,8 +2574,26 @@ impl CatalogueView {
                 }
                 if let Some(edges) = node.props.get("edges").and_then(Value::as_array) {
                     for edge in edges {
-                        let from = edge.get("from").and_then(Value::as_str).unwrap_or("?");
-                        let to = edge.get("to").and_then(Value::as_str).unwrap_or("?");
+                        let from = edge
+                            .get("from")
+                            .and_then(Value::as_str)
+                            .map(ToOwned::to_owned)
+                            .or_else(|| {
+                                let x1 = edge.get("x1").and_then(Value::as_f64)?;
+                                let y1 = edge.get("y1").and_then(Value::as_f64)?;
+                                Some(format!("({x1},{y1})"))
+                            })
+                            .unwrap_or_else(|| "?".into());
+                        let to = edge
+                            .get("to")
+                            .and_then(Value::as_str)
+                            .map(ToOwned::to_owned)
+                            .or_else(|| {
+                                let x2 = edge.get("x2").and_then(Value::as_f64)?;
+                                let y2 = edge.get("y2").and_then(Value::as_f64)?;
+                                Some(format!("({x2},{y2})"))
+                            })
+                            .unwrap_or_else(|| "?".into());
                         let lbl = edge.get("label").and_then(Value::as_str).unwrap_or("");
                         let text = if lbl.is_empty() {
                             format!("{from} -> {to}")
@@ -2620,7 +2735,22 @@ impl CatalogueView {
             "basic/diff" | "basic/diff-row" | "data/BeforeAfter" => {
                 let before = prop_str(node, "before").unwrap_or_else(|| "Before".into());
                 let after = prop_str(node, "after").unwrap_or_else(|| "After".into());
-                BeforeAfter::new(eid, Label::new(before), Label::new(after)).into_any_element()
+                let ba = BeforeAfter::new(eid, Label::new(before), Label::new(after)).into_any_element();
+                if let Some(lbl) = prop_str(node, "label").filter(|s| !s.is_empty()) {
+                    let status = prop_str(node, "status").unwrap_or_default();
+                    let header = if status.is_empty() { lbl } else { format!("{lbl} ({status})") };
+                    v_stack().gap_1().child(Caption::new(header)).child(ba).into_any_element()
+                } else {
+                    ba
+                }
+            }
+            "basic/field" => {
+                let lbl = non_empty_or(&best_label(node), "Field");
+                let mut ff = FormField::new(eid.clone(), lbl);
+                for child in &node.children {
+                    ff = ff.child(self.render_node(child, &eid, window, cx, view));
+                }
+                ff.into_any_element()
             }
             "dashboard/AlertList" => {
                 let now = Timestamp::UNIX_EPOCH;

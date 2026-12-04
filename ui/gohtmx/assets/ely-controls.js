@@ -209,11 +209,11 @@
       context.clearRect(0, 0, canvas.width, canvas.height);
       validate();
     });
-    component.querySelector('[data-ui-signature-clear]').addEventListener('click', () => {
+    component.querySelector('[data-ui-signature-clear]')?.addEventListener('click', () => {
       value.value = ''; fallback.value = '';
       strokes = 0; notify();
       context.clearRect(0, 0, canvas.width, canvas.height);
-      validate(); component.querySelector('[data-ui-signature-clear]').focus();
+      validate(); component.querySelector('[data-ui-signature-clear]')?.focus();
     });
     const resizeObserver = new ResizeObserver(() => {
       if (!canvas.isConnected) { disconnectObserver(); return; }
@@ -222,12 +222,19 @@
       const width = Math.max(1, Math.round(bounds.width * ratio));
       const height = Math.max(1, Math.round(bounds.height * ratio));
       if (canvas.width === width && canvas.height === height) return;
+      const wasTiny = canvas.width <= 1 || canvas.height <= 1;
       const copy = document.createElement('canvas');
       copy.width = canvas.width; copy.height = canvas.height;
       copy.getContext('2d').drawImage(canvas, 0, 0);
       canvas.width = width; canvas.height = height;
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      context.drawImage(copy, 0, 0, copy.width, copy.height, 0, 0, bounds.width, bounds.height);
+      if (wasTiny && strokes === 0 && value.value.startsWith('data:image/png;base64,')) {
+        const image = new Image();
+        image.onload = () => context.drawImage(image, 0, 0, bounds.width, bounds.height);
+        image.src = value.value;
+      } else {
+        context.drawImage(copy, 0, 0, copy.width, copy.height, 0, 0, bounds.width, bounds.height);
+      }
     });
     const disconnectObserver = () => {
       resizeObserver.disconnect();
@@ -344,7 +351,7 @@
     if (!component || isDisabled(event.target)) return;
     const action = event.target.closest('[data-ui-action]')?.dataset.uiAction;
     if (action === 'clear') { const input = component.querySelector('[data-slot="input"]'); if (input && !input.readOnly && !input.disabled) { input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })); input.focus(); } }
-    if (action === 'password-toggle') { const btn = event.target.closest('[data-ui-action]'); const input = component.querySelector('[data-slot="input"]'); const shown = input.type === 'text'; input.type = shown ? 'password' : 'text'; btn.textContent = shown ? 'Show' : 'Hide'; btn.setAttribute('aria-label', shown ? 'Show password' : 'Hide password'); btn.setAttribute('aria-pressed', shown ? 'false' : 'true'); }
+    if (action === 'password-toggle') { const btn = event.target.closest('[data-ui-action]'); const input = component.querySelector('[data-slot="input"]'); if (!input) return; const shown = input.type === 'text'; if (!btn.dataset.uiShowLabel) btn.dataset.uiShowLabel = btn.textContent.trim() || 'Show'; if (!btn.dataset.uiShowAria) btn.dataset.uiShowAria = btn.getAttribute('aria-label') || 'Show password'; input.type = shown ? 'password' : 'text'; btn.textContent = shown ? btn.dataset.uiShowLabel : (btn.dataset.uiHideLabel || 'Hide'); btn.setAttribute('aria-label', shown ? btn.dataset.uiShowAria : (btn.dataset.uiHideAria || 'Hide password')); btn.setAttribute('aria-pressed', shown ? 'false' : 'true'); }
     if (action === 'remove-tag') { const hidden = hiddenValue(component); const previous = hidden.value; hidden.value = hidden.value.split(',').map(text).filter((value) => value && value !== event.target.value).join(','); syncTags(component); if (hidden.value !== previous) notifyValue(hidden); component.querySelector('[data-ui-tag-entry]').focus(); }
     if (action === 'add-pair') addKeyValue(component);
     if (action === 'remove-pair') { const row = event.target.closest('[data-ui-key-value]'); if (row && ![...row.querySelectorAll('input, button')].some((control) => control.disabled)) row.remove(); }
@@ -619,6 +626,8 @@
     else collapseNarrowShells();
     mobileShellQuery?.addEventListener?.('change', collapseNarrowShells);
     tabletShellQuery?.addEventListener?.('change', collapseNarrowShells);
+    document.addEventListener('htmx:after:swap', collapseNarrowShells);
+    document.addEventListener('htmx:afterSwap', collapseNarrowShells);
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && (tabletShellQuery?.matches || mobileShellQuery?.matches)) {
         document.querySelectorAll('[data-ui-component="app-shell"]').forEach(shell => {
@@ -754,6 +763,7 @@
       });
     };
     armToasts(document);
-    document.addEventListener('htmx:afterSwap', (event) => armToasts(event.target));
+    document.addEventListener('htmx:after:swap', () => armToasts(document));
+    document.addEventListener('htmx:afterSwap', () => armToasts(document));
   }
 })();

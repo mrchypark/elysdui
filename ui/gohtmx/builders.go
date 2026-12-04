@@ -163,8 +163,8 @@ type StepperArgs struct {
 
 // PopoverArgs configures the "popover" template.
 type PopoverArgs struct {
-	ID, Class, Label, PopoverMode, Content string
-	TriggerLabel, TriggerVariant           string
+	ID, Class, Label, PopoverMode, Placement, Content string
+	TriggerLabel, TriggerVariant                      string
 	TriggerSize, TriggerClass              string
 	TriggerBody, Body                      template.HTML
 	TriggerAttrs, PanelAttrs               map[string]string
@@ -384,8 +384,8 @@ type AccordionArgs struct {
 
 // BreadcrumbItem configures a single item in BreadcrumbArgs.
 type BreadcrumbItem struct {
-	Label, Href string
-	Attrs       map[string]string
+	ID, Class, Label, Href string
+	Attrs                  map[string]string
 }
 
 // BreadcrumbArgs configures the "breadcrumb" template.
@@ -485,8 +485,8 @@ type DiffArgs struct {
 
 // StatCardArgs configures the "stat-card" / "kpi-card" template.
 type StatCardArgs struct {
-	ID, Class, Href, Tone, Label, Value, Delta, Description string
-	Urgent                                                  bool
+	ID, Class, Href, Tone, Variant, Label, Value, Delta, Description string
+	Urgent                                                           bool
 	Body                                                    template.HTML
 	Attrs                                                   map[string]string
 }
@@ -542,7 +542,7 @@ type NavTreeArgs struct {
 
 // ChipArgs configures the "chip" template.
 type ChipArgs struct {
-	ID, Class, Label, Name, Value, Href, RemoveAriaLabel string
+	ID, Class, Label, Name, Value, Href, Variant, Tone, RemoveAriaLabel string
 	Pressed, Disabled, Dismissible                       bool
 	Body                                                 template.HTML
 	Attrs, RemoveAttrs                                   map[string]string
@@ -724,8 +724,9 @@ type ChartPoint struct {
 
 // ChartArgs configures the "chart" pattern template.
 type ChartArgs struct {
-	Label, Type string
-	Points      []ChartPoint
+	ID, Class, Label, AriaLabel, Type string
+	Points                            []ChartPoint
+	Attrs                             map[string]string
 }
 
 // WorkbenchArgs configures the "workbench" / "studio-layout" 3-column workspace template.
@@ -763,10 +764,11 @@ type GraphArgs struct {
 
 // CalendarArgs configures the "calendar" pattern template.
 type CalendarArgs struct {
-	ID, Name, Label, Value, Min, Max string
-	Required, Disabled               bool
-	Locale                           string
-	I18n, Labels                     map[string]string
+	ID, Class, Name, Label, AriaLabel, Value, Min, Max string
+	Required, Disabled                                 bool
+	Attrs                                              map[string]string
+	Locale                                             string
+	I18n, Labels                                       map[string]string
 }
 
 // SearchPaletteItem configures an option inside SearchPaletteArgs.
