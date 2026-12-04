@@ -200,7 +200,7 @@ func datalistOptionInfo(v any) Option {
 	}
 }
 
-var extraAttributeName = regexp.MustCompile(`^(?:role|draggable|(data|aria|hx)-[a-z0-9]+(-[a-z0-9]+)*)$`)
+var extraAttributeName = regexp.MustCompile(`^(?:role|draggable|lang|(data|aria|hx)-[a-z0-9]+(-[a-z0-9]+)*)$`)
 
 // htmxEventAttributeName matches the htmx event handler family. htmx runs the
 // attribute value as JavaScript, so these names are never allowed.
