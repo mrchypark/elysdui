@@ -695,7 +695,7 @@ test('regional forms execute production selection helper without fabricating tru
   const helper=source.slice(source.indexOf('const selectCombo ='),source.indexOf('const addKeyValue ='));
   const options=['alpha','beta'].map(value=>({dataset:{value,uiLabel:`Caller ${value==='alpha'?'Alpha':'Beta'}`},selected:value==='alpha',getAttribute(){return null;},setAttribute(name,value){assert.equal(name,'aria-selected');this.selected=value==='true';}}));
   const events=[],hidden={value:'alpha',dispatchEvent(event){events.push({type:event.type,bubbles:event.bubbles,trusted:event.isTrusted,value:this.value});}},input={value:'beta',disabled:false,readOnly:false,focus(){this.focused=true;}};
-  const component={querySelector(selector){assert.equal(selector,'[data-ui-combobox-input]');return input;},querySelectorAll(selector){assert.equal(selector,'[data-ui-option]');return options;}};
+  const component={dataset:{},querySelector(selector){assert.equal(selector,'[data-ui-combobox-input]');return input;},querySelectorAll(selector){assert.equal(selector,'[data-ui-option]');return options;}};
   let closed=0;
   const select=runInNewContext(`${helper};selectCombo`,{Event,hiddenValue:node=>{assert.equal(node,component);return hidden;},closeCombo:node=>{assert.equal(node,component);closed++;}});
   select(component,options[1]);
@@ -1233,7 +1233,7 @@ test('Search Password Phone Masked explicit native contracts retain canonical ma
   const [fixture,template,controls,forms]=await Promise.all([read('internal/gallery/advanced_forms_fixtures.go'),read('ui/gohtmx/templates/ely-api-forms.html'),read('ui/gohtmx/assets/ely-controls.js'),read('ui/gohtmx/assets/ely-api-forms.js')]);
   assert.match(fixture,/props\["Value"\], props\["Mask"\] = "01012345678", "###-####-####"/);
   assert.match(template,/eq \.Variant "MaskedInput"[\s\S]*?\$type = "text"/);assert.match(template,/"Type" "search"/);
-  assert.match(controls,/action === 'password-toggle'[\s\S]*?input\.type = shown \? 'password' : 'text'[\s\S]*?'Show password' : 'Hide password'/);
+  assert.match(controls,/action === 'password-toggle'[\s\S]*?input\.type = shown \? 'password' : 'text'[\s\S]*?btn\.dataset\.uiShowAria[\s\S]*?btn\.dataset\.uiHideAria \|\| 'Hide password'/);
   assert.match(forms,/field\.value=fitFormMask\(field\.dataset\.elyMask,field\.value\)/);
   const aliases=await read('internal/gallery/advanced.go');
   const override=aliases.match(/case "forms\/MaskedInput":\s*props\["Mask"\], props\["Value"\], props\["Placeholder"\] = "([^"]+)", "([^"]+)", "([^"]+)"/);
