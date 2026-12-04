@@ -29,6 +29,25 @@ func TestIssues144To145(t *testing.T) {
 		}
 	}
 
+	// #147: map[string]any (dict) with omitted/zero Depth & Indent must not error on gt
+	navMapHTML, err := Capture(tpl, "nav-tree", map[string]any{
+		"ID": "wiki-dict",
+		"Items": []map[string]any{
+			{"Label": "Omitted", "Href": "/wiki/a"},
+			{"Label": "Zero", "Href": "/wiki/b", "Depth": 0},
+			{"Label": "Two", "Href": "/wiki/c", "Depth": 2},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(navMapHTML), `data-depth="0"`) || !strings.Contains(string(navMapHTML), `data-depth="2"`) {
+		t.Fatalf("unexpected nav-tree dict output: %s", navMapHTML)
+	}
+	if _, err := Capture(tpl, "skeleton", map[string]any{}); err != nil {
+		t.Fatalf("skeleton with empty dict failed: %v", err)
+	}
+
 	// #145: menu POST form action items
 	menuHTML, err := Capture(tpl, "menu", MenuArgs{
 		ID:    "acct-menu",

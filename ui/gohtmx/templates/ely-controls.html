@@ -135,7 +135,7 @@
 
 {{define "skeleton"}}
 {{- $lines := .Lines -}}
-{{- if gt $lines 1 -}}
+{{- if and $lines (gt $lines 1) -}}
 <div {{attrs . "ui-skeleton-group"}} aria-hidden="true">{{range (seq $lines)}}<span class="ui-skeleton"{{if $.Variant}} data-variant="{{$.Variant}}"{{end}}{{if or $.Width $.Height}} style="{{if $.Width}}inline-size:{{$.Width}};{{end}}{{if $.Height}}block-size:{{$.Height}};{{end}}"{{end}}></span>{{end}}</div>
 {{- else -}}
 <span {{attrs . "ui-skeleton"}} aria-hidden="true"{{if .Variant}} data-variant="{{.Variant}}"{{end}}{{if or .Width .Height}} style="{{if .Width}}inline-size:{{.Width}};{{end}}{{if .Height}}block-size:{{.Height}};{{end}}"{{end}}></span>
