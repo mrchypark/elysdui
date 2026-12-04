@@ -48,6 +48,9 @@ func TestCrossRendererPatternAlignment(t *testing.T) {
 		"timeline",
 		"graph",
 		"node-graph",
+		"menu",
+		"nav-tree",
+		"sidebar-tree",
 	}
 
 	for _, name := range sharedPatterns {

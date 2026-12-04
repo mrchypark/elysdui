@@ -414,8 +414,10 @@ type TimelineArgs struct {
 // MenuItem configures a single item in MenuArgs.
 type MenuItem struct {
 	Label, Href, Value, Variant string
+	FormAction, Method          string
 	Disabled                    bool
-	Attrs                       map[string]string
+	HiddenFields                map[string]string
+	FormAttrs, Attrs            map[string]string
 }
 
 // MenuArgs configures the "menu" template.
@@ -515,6 +517,7 @@ type ActionBarArgs struct {
 // NavTreeItem configures a navigation item in NavTreeArgs.
 type NavTreeItem struct {
 	ID, Class, Label, Href, Count string
+	Depth, Indent                 int
 	Current, Disabled             bool
 	Trailing, Body                template.HTML
 	Attrs                         map[string]string
