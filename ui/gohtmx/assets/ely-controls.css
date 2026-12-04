@@ -3,14 +3,14 @@
 [data-slot='input'][type='range'], :is([data-ui-component], [data-ely-family]) input[type='range'] { accent-color: var(--color-accent); }
 /* Shared Ely sizing applies equally to standalone and composite controls. */
 :where([data-slot='input']:not([type='hidden']):not([type='checkbox']):not([type='radio']):not([type='range']), [data-slot='select']:not([multiple]):not([size]), [data-ely-family] input:not([data-slot]):not([type='hidden']):not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']), [data-ely-family] select:not([data-slot]):not([multiple]):not([size])) { height: var(--ely-control-height); min-height: var(--ely-control-height); padding: .1875rem var(--ely-control-padding); border-radius: var(--ely-control-radius); font-size: var(--ely-control-font-size); font-weight: 400; line-height: 1.25rem; }
-[data-slot='button']:not(.button):not([data-size^='icon']) { align-self: flex-start; justify-self: start; max-inline-size: 100%; white-space: normal; height: auto; min-height: var(--ely-control-height); padding: .1875rem var(--ely-control-padding); border-radius: var(--ely-control-radius); font-size: var(--ely-control-font-size); line-height: 1.25rem; }
-[data-slot='button'][data-size^='icon']:not(.button) { inline-size: var(--ely-control-height); block-size: var(--ely-control-height); min-height: 0; padding: 0; border-radius: var(--ely-control-radius); font-size: var(--ely-control-font-size); line-height: 1.25rem; }
-[data-slot='button'][data-size='sm']:not(.button) { min-height: 1.5rem; padding: .0625rem .5rem; font-size: .75rem; }
-[data-slot='button'][data-size='lg']:not(.button) { min-height: 2rem; padding: .3125rem 1rem; font-size: .875rem; }
-[data-slot='button'][data-size='xs']:not(.button) { min-height: 1.25rem; padding: 0 .375rem; font-size: .6875rem; line-height: 1.125rem; }
-[data-slot='button'][data-size='icon-xs']:not(.button) { inline-size: 1.25rem; block-size: 1.25rem; }
-[data-slot='button'][data-size='icon-sm']:not(.button) { inline-size: 1.5rem; block-size: 1.5rem; }
-[data-slot='button'][data-size='icon-lg']:not(.button) { inline-size: 2rem; block-size: 2rem; }
+[data-slot='button']:not([data-size^='icon']) { align-self: flex-start; justify-self: start; max-inline-size: 100%; white-space: normal; height: auto; min-height: var(--ely-control-height); padding: .1875rem var(--ely-control-padding); border-radius: var(--ely-control-radius); font-size: var(--ely-control-font-size); line-height: 1.25rem; }
+[data-slot='button'][data-size^='icon'] { inline-size: var(--ely-control-height); block-size: var(--ely-control-height); min-height: 0; padding: 0; border-radius: var(--ely-control-radius); font-size: var(--ely-control-font-size); line-height: 1.25rem; }
+[data-slot='button'][data-size='sm'] { min-height: 1.5rem; padding: .0625rem .5rem; font-size: .75rem; }
+[data-slot='button'][data-size='lg'] { min-height: 2rem; padding: .3125rem 1rem; font-size: .875rem; }
+[data-slot='button'][data-size='xs'] { min-height: 1.25rem; padding: 0 .375rem; font-size: .6875rem; line-height: 1.125rem; }
+[data-slot='button'][data-size='icon-xs'] { inline-size: 1.25rem; block-size: 1.25rem; }
+[data-slot='button'][data-size='icon-sm'] { inline-size: 1.5rem; block-size: 1.5rem; }
+[data-slot='button'][data-size='icon-lg'] { inline-size: 2rem; block-size: 2rem; }
 [data-slot='textarea'], [data-slot='select'][multiple], [data-slot='select'][size] { padding: .5rem var(--ely-control-padding); border-radius: var(--ely-control-radius); font-size: var(--ely-control-font-size); font-weight: 400; line-height: 1.25rem; }
 [data-slot='input'][type='file'] { padding-block: .0625rem; }
 [data-slot='input'][type='file']::file-selector-button { height: 1.5rem; margin-inline-end: .5rem; padding: 0; font: inherit; line-height: 1.25rem; }
@@ -82,7 +82,7 @@ dialog[data-ui-component]:not([open]) { display: none; }
 [data-ui-file-error]{color:var(--error);font-size:11px}
 [data-ui-file-error]:empty,[data-ui-file-names]:empty{display:none}
 [data-ui-dropzone]:has(input:user-invalid){border-color:var(--error)}
-@media (pointer: coarse) { [data-slot='button']:not(.button) { min-inline-size: 2.75rem; min-block-size: 2.75rem; } }
+@media (pointer: coarse) { [data-slot='button'] { min-inline-size: 2.75rem; min-block-size: 2.75rem; } }
 }
 dialog[data-ui-component="dialog"], [data-ui-component] dialog { margin: auto; }
 dialog[data-ui-component="dialog"]{inline-size:min(27.5rem,calc(100vw - 2rem));max-inline-size:calc(100vw - 2rem);padding:1.25rem;border:1px solid var(--color-line,#e1dfdd);border-radius:.625rem;background:var(--surface,#fff);color:var(--color-ink,#181613);box-shadow:var(--shadow-md,0 8px 24px rgba(24,22,19,.12))}
