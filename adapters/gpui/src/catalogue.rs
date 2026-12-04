@@ -773,6 +773,7 @@ impl CatalogueView {
             }
             "basic/separator" | "primitives/Divider" => Divider::horizontal().into_any_element(),
             "basic/alert"
+            | "basic/toast"
             | "feedback/Alert"
             | "feedback/Banner"
             | "feedback/Callout"
@@ -781,10 +782,16 @@ impl CatalogueView {
             | "feedback/Admonition" => {
                 let title = best_title(node);
                 let body = best_body(node).unwrap_or_default();
-                let severity = if prop_bool(node, "urgent") {
-                    Severity::Warning
-                } else {
-                    Severity::Info
+                let tone = prop_str(node, "variant")
+                    .or_else(|| prop_str(node, "tone"))
+                    .unwrap_or_default()
+                    .to_ascii_lowercase();
+                let severity = match tone.as_str() {
+                    "error" | "destructive" | "danger" => Severity::Danger,
+                    "warning" => Severity::Warning,
+                    "success" | "approved" => Severity::Success,
+                    _ if prop_bool(node, "urgent") => Severity::Warning,
+                    _ => Severity::Info,
                 };
                 if node.node_type == "feedback/Banner" {
                     Banner::new(eid, severity, if body.is_empty() { title } else { body })
@@ -839,14 +846,26 @@ impl CatalogueView {
                 );
                 Avatar::new(eid, name).into_any_element()
             }
-            "basic/badge" | "data/Badge" | "data/Tag" | "data/CountBadge" | "data/DotBadge"
+            "basic/badge"
+            | "basic/chip"
+            | "data/Badge"
+            | "data/Tag"
+            | "data/CountBadge"
+            | "data/DotBadge"
             | "account/PlanBadge" => {
                 let label = non_empty_or(&best_label(node), "Badge");
-                if node.node_type == "data/Tag" {
+                if node.node_type == "data/Tag" || node.node_type == "basic/chip" {
                     Tag::new(eid, label).into_any_element()
                 } else {
                     Badge::new(label).tone(Tone::Info).into_any_element()
                 }
+            }
+            "basic/toast-stack" => {
+                let mut col = v_stack().gap_2();
+                for child in &node.children {
+                    col = col.child(self.render_node(child, &eid, window, cx, view));
+                }
+                col.into_any_element()
             }
             "basic/button"
             | "buttons/Button"
@@ -1575,6 +1594,7 @@ impl CatalogueView {
                 card.into_any_element()
             }
             "basic/dialog"
+            | "basic/popover"
             | "overlays/Dialog"
             | "overlays/AlertDialog"
             | "overlays/ConfirmDialog"
@@ -2357,7 +2377,7 @@ impl CatalogueView {
                     .available_width(window.viewport_size().width)
                     .into_any_element()
             }
-            "layout/AppShell" => {
+            "basic/app-shell" | "layout/AppShell" => {
                 let title = non_empty_or(&best_title(node), "Workspace");
                 let sidebar_items = node
                     .props
@@ -2394,6 +2414,32 @@ impl CatalogueView {
                         CardHeader::new(title).description(best_body(node).unwrap_or_default()),
                     ))
                     .into_any_element()
+            }
+            "basic/app-toolbar" => {
+                let title = non_empty_or(&best_title(node), "");
+                let mut row = h_stack().gap_2().w_full();
+                if !title.is_empty() {
+                    row = row.child(Label::new(title));
+                }
+                for child in &node.children {
+                    row = row.child(self.render_node(child, &eid, window, cx, view));
+                }
+                row.into_any_element()
+            }
+            "basic/app-sidebar" => {
+                let mut col = v_stack().gap_2().p_2();
+                for child in &node.children {
+                    col = col.child(self.render_node(child, &eid, window, cx, view));
+                }
+                Sidebar::new(eid, false).child(col).into_any_element()
+            }
+            "basic/app-inspector" => {
+                let title = non_empty_or(&best_title(node), "Inspector");
+                let mut card = Card::new().header(CardHeader::new(title));
+                for child in &node.children {
+                    card = card.child(self.render_node(child, &eid, window, cx, view));
+                }
+                card.into_any_element()
             }
             "basic/workbench" | "basic/studio-layout" => {
                 let mut row = h_stack().gap_4().w_full();
