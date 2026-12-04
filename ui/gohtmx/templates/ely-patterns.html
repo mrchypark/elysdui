@@ -126,7 +126,7 @@
 </section>
 {{end}}
 {{define "stat-card"}}
-{{$tone := or .Tone .Variant}}{{if .Href}}<a {{if .Urgent}}{{attrs . "ui-stat-card is-urgent"}}{{else}}{{attrs . "ui-stat-card"}}{{end}} href="{{.Href}}"{{if $tone}} data-tone="{{$tone}}"{{end}}>{{else}}<article {{if .Urgent}}{{attrs . "ui-stat-card is-urgent"}}{{else}}{{attrs . "ui-stat-card"}}{{end}}{{if $tone}} data-tone="{{$tone}}"{{end}}>{{end}}
+{{$tone := or .Tone .Variant}}{{if .Href}}<a {{if .Urgent}}{{attrs . "ui-stat-card is-urgent"}}{{else}}{{attrs . "ui-stat-card"}}{{end}} href="{{.Href}}"{{if $tone}} data-tone="{{$tone}}"{{end}}{{if .Compact}} data-density="compact"{{end}}{{if .Variant}} data-variant="{{.Variant}}"{{end}}>{{else}}<article {{if .Urgent}}{{attrs . "ui-stat-card is-urgent"}}{{else}}{{attrs . "ui-stat-card"}}{{end}}{{if $tone}} data-tone="{{$tone}}"{{end}}{{if .Compact}} data-density="compact"{{end}}{{if .Variant}} data-variant="{{.Variant}}"{{end}}>{{end}}
   <span class="ui-stat-card__label">{{.Label}}</span>
   <strong class="ui-stat-card__value">{{.Value}}</strong>
   {{if .Delta}}<span class="ui-stat-card__delta">{{.Delta}}</span>{{end}}

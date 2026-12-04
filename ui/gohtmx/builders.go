@@ -487,7 +487,7 @@ type DiffArgs struct {
 // StatCardArgs configures the "stat-card" / "kpi-card" template.
 type StatCardArgs struct {
 	ID, Class, Href, Tone, Variant, Label, Value, Delta, Description string
-	Urgent                                                           bool
+	Urgent, Compact                                                  bool
 	Body                                                    template.HTML
 	Attrs                                                   map[string]string
 }

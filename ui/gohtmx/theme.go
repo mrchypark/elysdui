@@ -28,6 +28,8 @@ type ThemeTokens struct {
 	WarningTint  string
 	Error        string
 	ErrorTint    string
+	ShadowSm     string
+	ShadowMd     string
 }
 
 // BrandPalette pairs light and dark ThemeTokens under a named preset.
@@ -61,6 +63,8 @@ func BrandGreenPalette() BrandPalette {
 			WarningTint:  "#fef2dd",
 			Error:        "#ba3e38",
 			ErrorTint:    "#ffefec",
+			ShadowSm:     "0 1px 2px rgba(19, 32, 25, 0.06)",
+			ShadowMd:     "0 8px 24px rgba(19, 32, 25, 0.12)",
 		},
 		Dark: ThemeTokens{
 			Paper:        "#0d1410",
@@ -82,6 +86,8 @@ func BrandGreenPalette() BrandPalette {
 			WarningTint:  "#342611",
 			Error:        "#e5756e",
 			ErrorTint:    "#3a1d1b",
+			ShadowSm:     "0 1px 2px rgba(0, 0, 0, 0.32)",
+			ShadowMd:     "0 8px 24px rgba(0, 0, 0, 0.48)",
 		},
 	}
 }
@@ -118,6 +124,8 @@ func emitTokenLines(b *strings.Builder, t ThemeTokens) {
 		{"--warning-tint", t.WarningTint},
 		{"--error", t.Error},
 		{"--error-tint", t.ErrorTint},
+		{"--shadow-sm", t.ShadowSm},
+		{"--shadow-md", t.ShadowMd},
 	}
 	for _, p := range pairs {
 		if v := strings.TrimSpace(p[1]); v != "" {
