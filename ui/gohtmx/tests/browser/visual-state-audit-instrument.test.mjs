@@ -514,7 +514,7 @@ test('basic menu placement pure: beforetoggle precedes focus and shared listener
     const style={setProperty:(name,value,priority='')=>values.set(name,[value,priority]),getPropertyValue:name=>values.get(name)?.[0]||'',getPropertyPriority:name=>values.get(name)?.[1]||'',removeProperty:name=>values.delete(name)};
     const popup={style,offsetWidth:192,offsetHeight:74,open:false,matches(){return this.open;},handlers:new Map(),addEventListener(type,fn){this.handlers.set(type,fn);},querySelectorAll:()=>[{focus:()=>events.push({focus:index,left:style.left,top:style.top})}],hidePopover(){this.open=false;},parentElement:null};
     const trigger={rect:{left:16+index*200,top:424,bottom:452},getBoundingClientRect(){return this.rect;},setAttribute(){},focus:()=>events.push({triggerFocus:index})};
-    const root={dataset:{},popup,trigger,querySelector:selector=>selector==='[popover]'?popup:trigger};popup.parentElement=root;return root;
+    const root={dataset:{},popup,trigger,querySelector:selector=>selector==='[popover]'?popup:trigger};popup.parentElement=root;popup.closest=selector=>selector==='[data-ui-component="menu"]'?root:null;return root;
   });
   const document={documentElement:{clientWidth:390,clientHeight:844},querySelectorAll:selector=>selector==='[data-ui-component="menu"]'?roots:selector.includes(':popover-open')?roots.filter(root=>root.popup.open).map(root=>root.popup):[],addEventListener:(type,fn)=>listeners.set(type,fn)};
   const window={addEventListener:(type,fn,capture)=>{assert(!windowListeners.has(type),'Exactly one shared listener per event');windowListeners.set(type,{fn,capture});}};

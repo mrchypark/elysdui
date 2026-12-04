@@ -7,7 +7,7 @@ description: Build Go html/template and htmx interfaces with elysdui, author or 
 
 ## Establish the workspace
 
-Determine whether the task changes a consumer app or this library. Preserve the user's framework, selected revision and unrelated edits. Read [docs/AGENT_GUIDE.md](../../docs/AGENT_GUIDE.md) for the full agent integration playbook, and [references/workflows.md](references/workflows.md) to locate the matching library source/docs if this skill has been copied into a different repository. Do not assume relative paths outside this skill exist in a consumer checkout.
+Determine whether the task changes a consumer app or this library. Preserve the user's framework, selected revision and unrelated edits. Read [docs/AGENT_GUIDE.md](../../../docs/AGENT_GUIDE.md) for the full agent integration playbook, and [references/workflows.md](references/workflows.md) to locate the matching library source/docs if this skill has been copied into a different repository. Do not assume relative paths outside this skill exist in a consumer checkout.
 
 Go 1.26+ is required. Pin `github.com/mrchypark/elysdui@v0.4.13` (or the app's selected `v0.4.x` / `v0.2.0+` revision) for consumers; `v0.1.0` lacks SDUI and the current package layout. Never silently upgrade an application. Node/Tailwind are contributor tools, not consumer runtime requirements. New docs and example copy are English.
 
