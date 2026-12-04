@@ -41,6 +41,7 @@ func TestElyDesignDefaultsAlignment(t *testing.T) {
 		"min(23.75rem,100vw)",
 		"min(22.5rem,calc(100vw - 2rem))",
 		"min(27.5rem,calc(100vw - 2rem))",
+		"::picker-icon { display: none; }",
 	} {
 		if !strings.Contains(string(controlsCSS), want) {
 			t.Fatalf("ely-controls.css missing Ely default %q", want)
