@@ -57,10 +57,22 @@ func TestElyDesignDefaultsAlignment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"min-width:12.5rem", "15rem", "min-height:var(--ely-control-height,1.75rem)"} {
+	for _, want := range []string{
+		"min-width:12.5rem",
+		"15rem",
+		"min-height:var(--ely-control-height,1.75rem)",
+		"min-block-size:var(--ely-control-height,1.75rem)",
+		`[data-ui-component="menu"]>[data-ui-menu-trigger]{display:inline-flex;align-items:center;gap:.5rem;min-height:var(--ely-control-height,1.75rem);padding:.1875rem var(--ely-control-padding,.75rem);border:1px solid var(--border,#82807d);border-radius:var(--ely-control-radius,.375rem);background:var(--surface,#fff);color:var(--color-ink,#181613);font:inherit;font-size:var(--ely-control-font-size,.8125rem);line-height:1.25rem;`,
+	} {
 		if !strings.Contains(string(patternsCSS), want) {
 			t.Fatalf("ely-patterns.css missing Ely default %q", want)
 		}
+	}
+	if strings.Contains(string(controlsCSS), "var(--ely-control-height,2.25rem)") {
+		t.Fatal("ely-controls.css still contains 2.25rem fallback")
+	}
+	if !strings.Contains(string(controlsCSS), "min-height: var(--ely-control-height, 1.75rem);") {
+		t.Fatal("ely-controls.css option/tab rule missing --ely-control-height")
 	}
 
 	// 3. No legacy landing-page or .button compatibility rules remain in input.css, app.css, or ely-controls.css
