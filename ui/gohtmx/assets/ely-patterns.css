@@ -25,7 +25,7 @@
 [data-ui-component="app-toolbar"].ely-app-toolbar{display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:space-between;gap:.5rem .75rem;min-block-size:3.25rem;padding:.5rem 1rem}
 .ely-app-toolbar__group{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;min-inline-size:0}
 .ely-app-toolbar__group>[data-slot="button"]{align-self:center}
-.ely-app-toolbar button[data-ely-shell-toggle]:not([data-slot="button"]){display:inline-flex;align-items:center;justify-content:center;gap:.35rem;min-block-size:2rem;padding:.25rem .75rem;border:1px solid var(--border);border-radius:var(--ely-control-radius,.375rem);background:transparent;color:var(--color-ink);font-size:.8125rem;font-weight:500;cursor:pointer}
+.ely-app-toolbar button[data-ely-shell-toggle]:not([data-slot="button"]){display:inline-flex;align-items:center;justify-content:center;gap:.35rem;min-block-size:var(--ely-control-height,1.75rem);padding:.1875rem var(--ely-control-padding,.75rem);border:1px solid var(--border);border-radius:var(--ely-control-radius,.375rem);background:transparent;color:var(--color-ink);font-size:var(--ely-control-font-size,.8125rem);line-height:1.25rem;font-weight:500;cursor:pointer}
 .ely-app-toolbar button[data-ely-shell-toggle]:not([data-slot="button"]):hover{background:var(--accent-tint)}
 .ely-app-sidebar{display:flex;flex-direction:column;block-size:100%;min-block-size:0}
 .ely-app-sidebar__header{padding:.75rem;border-bottom:1px solid var(--color-line)}
@@ -50,7 +50,7 @@
 }
 
 .ui-calendar-header{display:grid;grid-template-columns:1.75rem minmax(0,1fr) 1.75rem;align-items:center;gap:.5rem;text-align:center}
-[data-ui-component="menu"]>[data-ui-menu-trigger]{display:inline-flex;align-items:center;gap:.5rem;min-height:var(--ely-control-height,1.75rem);padding:.1875rem var(--ely-control-padding,.75rem);border:1px solid var(--border,#82807d);border-radius:var(--ely-control-radius,.375rem);background:var(--surface,#fff);color:var(--color-ink,#181613);font:inherit;font-size:var(--ely-control-font-size,.8125rem);cursor:pointer;white-space:nowrap}
+[data-ui-component="menu"]>[data-ui-menu-trigger]{display:inline-flex;align-items:center;gap:.5rem;min-height:var(--ely-control-height,1.75rem);padding:.1875rem var(--ely-control-padding,.75rem);border:1px solid var(--border,#82807d);border-radius:var(--ely-control-radius,.375rem);background:var(--surface,#fff);color:var(--color-ink,#181613);font:inherit;font-size:var(--ely-control-font-size,.8125rem);line-height:1.25rem;cursor:pointer;white-space:nowrap}
 [data-ui-component="menu"]>[data-ui-menu-trigger]::after{content:"";flex:none;inline-size:1rem;block-size:1rem;background:var(--color-muted,currentColor);mask:url("/assets/ely/icons/chevron-down.svg") center/contain no-repeat;transition:transform .15s ease}
 [data-ui-component="menu"]>[data-ui-menu-trigger][aria-expanded="true"]::after{transform:rotate(180deg)}
 [data-ui-component="menu"]>.ui-menu-panel{position:fixed;inset:auto;margin:0;box-sizing:border-box;flex-direction:column;min-width:min(12.5rem,calc(100vw - 16px));max-inline-size:calc(100vw - 16px);max-block-size:calc(100dvh - 16px);overflow:auto}
