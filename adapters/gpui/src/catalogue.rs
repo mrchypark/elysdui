@@ -2202,7 +2202,12 @@ impl CatalogueView {
             | "charts/BarChart"
             | "charts/ScatterChart"
             | "charts/PieChart" => render_ely_chart(node, &eid),
-            "lists/Tree" | "lists/CheckboxTree" | "lists/FileTree" | "files/FileTree"
+            "basic/nav-tree"
+            | "basic/sidebar-tree"
+            | "lists/Tree"
+            | "lists/CheckboxTree"
+            | "lists/FileTree"
+            | "files/FileTree"
             | "files/FolderTree" => {
                 let nodes = parse_tree_nodes(
                     node.props

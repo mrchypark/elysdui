@@ -80,3 +80,5 @@
 .ui-graph__node[data-active="true"] circle{stroke:var(--focus,#3772bb);stroke-width:2.5}
 .ui-graph__node[data-dimmed="true"]{opacity:.35}
 .ui-graph__node text{fill:var(--color-ink);font-size:11px;font-weight:500}
+.ui-nav-tree__item[data-depth] .ui-nav-tree__link{padding-inline-start:calc(.5rem + var(--ui-nav-depth,0) * 1rem)}
+.ui-menu-panel .ui-menu-form{width:100%;margin:0}
