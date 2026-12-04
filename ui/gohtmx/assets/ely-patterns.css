@@ -82,3 +82,6 @@
 .ui-graph__node text{fill:var(--color-ink);font-size:11px;font-weight:500}
 .ui-nav-tree__item[data-depth] .ui-nav-tree__link{padding-inline-start:calc(.5rem + var(--ui-nav-depth,0) * 1rem)}
 .ui-menu-panel .ui-menu-form{width:100%;margin:0}
+.ely-app-toolbar__mobile-brand,.ely-app-shell__mobile-brand{display:none}
+.ely-app-toolbar__modes{display:inline-flex;align-items:center}
+@media (max-width:48rem){.ely-app-toolbar__mobile-brand,.ely-app-shell__mobile-brand{display:inline-flex;align-items:center;gap:.5rem}}

@@ -52,23 +52,23 @@ type CardArgs struct {
 
 // DialogArgs configures the "dialog" template.
 type DialogArgs struct {
-	ID, Class, Label, Title, CloseLabel, Content string
-	Body, Footer                                 template.HTML
-	HideClose                                    bool
-	Attrs                                        map[string]string
-	Locale                                       string
-	I18n                                         map[string]string
+	ID, Class, Label, Title, Placement, Size, CloseLabel, Content string
+	Body, Footer                                                  template.HTML
+	HideClose                                                     bool
+	Attrs                                                         map[string]string
+	Locale                                                        string
+	I18n                                                          map[string]string
 }
 
 // DrawerArgs configures the "drawer" template.
 type DrawerArgs struct {
-	ID, Class, Label, Title, Side, Mode, CloseLabel, Content string
-	LazyURL, CloseURL                                        string
-	Body, Header, Footer                                     template.HTML
-	Open                                                     bool
-	Attrs                                                    map[string]string
-	Locale                                                   string
-	I18n                                                     map[string]string
+	ID, Class, Label, Title, Side, Mode, Variant, Width, Size, CloseLabel, Content string
+	LazyURL, CloseURL                                                              string
+	Body, Header, HeaderActions, Actions, Footer                                   template.HTML
+	Open, Floating                                                                 bool
+	Attrs                                                                          map[string]string
+	Locale                                                                         string
+	I18n                                                                           map[string]string
 }
 
 // ToastArgs configures the "toast" template.
@@ -163,7 +163,7 @@ type StepperArgs struct {
 
 // PopoverArgs configures the "popover" template.
 type PopoverArgs struct {
-	ID, Class, Label, PopoverMode, Placement, Content string
+	ID, Class, Label, PopoverMode, Placement, Size, Content string
 	TriggerLabel, TriggerVariant                      string
 	TriggerSize, TriggerClass              string
 	TriggerBody, Body                      template.HTML
@@ -431,8 +431,8 @@ type MenuArgs struct {
 // AppShellArgs configures the "app-shell" layout template.
 type AppShellArgs struct {
 	ID, MainID, Class                     string
-	Header, Sidebar, Main, Inspector      template.HTML
-	Footer                                template.HTML
+	Header, MobileBrand, Sidebar          template.HTML
+	Main, Inspector, Footer               template.HTML
 	SidebarCollapsed, InspectorCollapsed  bool
 	StickyPanes, Sticky                   bool
 	SidebarLabel, InspectorLabel          string
@@ -441,9 +441,10 @@ type AppShellArgs struct {
 
 // AppToolbarArgs configures the "app-toolbar" layout template.
 type AppToolbarArgs struct {
-	ID, Class                        string
-	Leading, Center, Trailing, Content template.HTML
-	Attrs                            map[string]string
+	ID, Class                                     string
+	MobileBrand, Leading, Center, Trailing, Content template.HTML
+	Modes                                         *TabsArgs
+	Attrs                                         map[string]string
 }
 
 // AppSidebarArgs configures the "app-sidebar" layout template.
@@ -501,10 +502,11 @@ type DescriptionItem struct {
 
 // DescriptionListArgs configures the "description-list" / "dl" template.
 type DescriptionListArgs struct {
-	ID, Class string
-	Columns   int
-	Items     []DescriptionItem
-	Attrs     map[string]string
+	ID, Class, Layout string
+	Columns           int
+	Compact, Dense    bool
+	Items             []DescriptionItem
+	Attrs             map[string]string
 }
 
 // ActionBarArgs configures the "action-bar" / "sticky-footer" template.

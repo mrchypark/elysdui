@@ -101,7 +101,7 @@
 {{end}}
 
 {{define "dialog"}}
-<dialog id="{{.ID}}" data-ui-component="dialog" closedby="any"{{if .Class}} class="{{.Class}}"{{end}}{{if .Label}} aria-label="{{.Label}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{if .Title}}<h2 class="ui-dialog__title">{{.Title}}</h2>{{end}}{{if .Body}}{{.Body}}{{else}}{{.Content}}{{end}}{{if .Footer}}<footer class="ui-dialog__footer">{{.Footer}}</footer>{{end}}{{if not .HideClose}}<form method="dialog">{{template "button" (dict "Type" "submit" "Label" (tr . "CloseLabel" "close" "Close"))}}</form>{{end}}</dialog>
+<dialog id="{{.ID}}" data-ui-component="dialog" closedby="any"{{if .Class}} class="{{.Class}}"{{end}}{{if .Placement}} data-placement="{{.Placement}}"{{end}}{{if .Size}} data-size="{{.Size}}"{{end}}{{if .Label}} aria-label="{{.Label}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{if .Title}}<h2 class="ui-dialog__title">{{.Title}}</h2>{{end}}{{if .Body}}{{.Body}}{{else}}{{.Content}}{{end}}{{if .Footer}}<footer class="ui-dialog__footer">{{.Footer}}</footer>{{end}}{{if not .HideClose}}<form method="dialog">{{template "button" (dict "Type" "submit" "Label" (tr . "CloseLabel" "close" "Close"))}}</form>{{end}}</dialog>
 {{end}}
 
 {{define "tabs"}}
@@ -113,9 +113,9 @@
 {{end}}
 
 {{define "popover"}}
-<div class="ui-popover-wrap{{if .Class}} {{.Class}}{{end}}" data-ui-component="popover"{{if .ID}} id="{{.ID}}"{{end}}{{if .Placement}} data-placement="{{.Placement}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
+<div class="ui-popover-wrap{{if .Class}} {{.Class}}{{end}}" data-ui-component="popover"{{if .ID}} id="{{.ID}}"{{end}}{{if .Placement}} data-placement="{{.Placement}}"{{end}}{{if .Size}} data-size="{{.Size}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
   {{template "button" (dict "Type" "button" "Label" .TriggerLabel "Body" .TriggerBody "Variant" (or .TriggerVariant "outline") "Size" .TriggerSize "Class" .TriggerClass "Disabled" .Disabled "PopoverTarget" (printf "%s-panel" .ID) "Attrs" (withProps .TriggerAttrs "aria-controls" (printf "%s-panel" .ID)))}}
-  <div id="{{.ID}}-panel" class="ui-popover{{if .PanelClass}} {{.PanelClass}}{{end}}" popover="{{or .PopoverMode "auto"}}"{{if .Label}} aria-label="{{.Label}}"{{end}}{{range $k, $v := .PanelAttrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{if .Body}}{{.Body}}{{else}}{{.Content}}{{end}}</div>
+  <div id="{{.ID}}-panel" class="ui-popover{{if .PanelClass}} {{.PanelClass}}{{end}}" popover="{{or .PopoverMode "auto"}}"{{if .Placement}} data-placement="{{.Placement}}"{{end}}{{if .Size}} data-size="{{.Size}}"{{end}}{{if .Label}} aria-label="{{.Label}}"{{end}}{{range $k, $v := .PanelAttrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{if .Body}}{{.Body}}{{else}}{{.Content}}{{end}}</div>
 </div>
 {{end}}
 

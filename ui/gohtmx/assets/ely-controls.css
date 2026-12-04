@@ -151,6 +151,8 @@ dialog[data-ui-component="dialog"], [data-ui-component] dialog { margin: auto; }
 .ui-stat-card__value{font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
 .ui-stat-card__delta{font-size:.75rem;color:var(--color-muted);font-variant-numeric:tabular-nums}
 .ui-dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.75rem 1rem;margin:0}
+.ui-dl[data-density="compact"],.ui-dl[data-layout="inline"],.ui-dl[data-layout="auto-1fr"]{grid-template-columns:auto minmax(0,1fr);gap:.375rem .75rem;align-items:baseline}
+.ui-dl[data-density="compact"] .ui-dl__item,.ui-dl[data-layout="inline"] .ui-dl__item,.ui-dl[data-layout="auto-1fr"] .ui-dl__item{display:contents}
 .ui-dl__item{display:grid;gap:.125rem;min-width:0}
 .ui-dl__item dt{font-size:.75rem;color:var(--color-muted)}
 .ui-dl__item dd{margin:0;min-width:0;overflow-wrap:anywhere}
@@ -186,3 +188,18 @@ button.ui-chip[aria-pressed="true"]{background:var(--color-ink,currentColor);col
 .ui-chip__remove{display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:28px;margin:-.25rem -.375rem -.25rem 0;border:0;background:transparent;color:inherit;cursor:pointer;border-radius:999px;opacity:.7}
 .ui-chip__remove:hover{opacity:1}
 .ui-chip-group__empty{font-size:.8125rem;color:var(--color-muted)}
+.ui-drawer[data-variant="floating"]{inset-block-start:3.25rem;inset-block-end:auto;inset-inline-end:1rem;max-block-size:calc(100dvh - 4.25rem);border:1px solid var(--border,#e4e4e7);border-radius:.75rem;box-shadow:0 12px 32px rgba(0,0,0,.16)}
+.ui-drawer__actions{display:flex;align-items:center;gap:.375rem;margin-inline-start:auto}
+.ui-popover[data-size="sm"],[data-ui-component="dialog"][data-size="sm"]{max-inline-size:20rem}
+.ui-popover[data-size="md"],[data-ui-component="dialog"][data-size="md"]{max-inline-size:28rem}
+.ui-popover[data-size="lg"],[data-ui-component="dialog"][data-size="lg"]{max-inline-size:40rem}
+.ui-popover[data-placement="top"]{inset:auto auto 100% 0;margin-block-end:.375rem}
+.ui-popover[data-placement="top-end"]{inset:auto 0 100% auto;margin-block-end:.375rem}
+.ui-popover[data-placement="bottom"]{inset:100% auto auto 0;margin-block-start:.375rem}
+.ui-popover[data-placement="bottom-end"]{inset:100% 0 auto auto;margin-block-start:.375rem}
+@media (prefers-reduced-motion:no-preference){
+  [popover]:popover-open,dialog[open]{transition:opacity .16s ease,transform .16s ease,display .16s allow-discrete,overlay .16s allow-discrete}
+  @starting-style{[popover]:popover-open,dialog[open]{opacity:0;transform:scale(.97)}}
+  dialog[open]::backdrop{transition:opacity .16s ease,display .16s allow-discrete,overlay .16s allow-discrete}
+  @starting-style{dialog[open]::backdrop{opacity:0}}
+}
