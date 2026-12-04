@@ -264,6 +264,26 @@ const beforeLegacySwap = event => {
     });
   }
 };
+document.addEventListener('htmx:before:response', event => {
+  const ctx = event.detail?.ctx;
+  const status = ctx?.response?.status ?? ctx?.status ?? event.detail?.xhr?.status ?? 0;
+  const swapTarget = ctx?.target || event.detail?.target || event.target;
+  const sourceElt = ctx?.sourceElement || event.detail?.requestConfig?.elt || event.target;
+  if (
+    status >= 400 &&
+    (swapTarget?.closest?.('[data-ely-swap-errors="true"]') ||
+      sourceElt?.closest?.('[data-ely-swap-errors="true"]'))
+  ) {
+    if (ctx && typeof ctx === 'object') {
+      ctx.shouldSwap = true;
+      if ('isError' in ctx) ctx.isError = false;
+    }
+    if (event.detail && typeof event.detail === 'object') {
+      event.detail.shouldSwap = true;
+      if ('isError' in event.detail) event.detail.isError = false;
+    }
+  }
+});
 document.addEventListener('htmx:beforeSwap', beforeLegacySwap);
 document.addEventListener('htmx:oobBeforeSwap', beforeLegacySwap);
 const releaseContext = context => {
