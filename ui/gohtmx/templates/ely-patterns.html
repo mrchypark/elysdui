@@ -44,7 +44,7 @@
 {{end}}
 {{define "app-shell"}}
 <div{{if .ID}} id="{{.ID}}"{{end}} class="ely-app-shell{{if .Class}} {{.Class}}{{end}}" data-ui-component="app-shell"{{if .Sidebar}} data-has-sidebar="true"{{end}}{{if .Inspector}} data-has-inspector="true"{{end}}{{if .SidebarCollapsed}} data-sidebar-collapsed="true"{{end}}{{if .InspectorCollapsed}} data-inspector-collapsed="true"{{end}}{{if or .StickyPanes .Sticky}} data-sticky-panes="true"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
-  {{if .Header}}<header class="ely-app-shell__header">{{.Header}}</header>{{end}}
+  {{if or .Header .MobileBrand}}<header class="ely-app-shell__header">{{if .MobileBrand}}<div class="ely-app-shell__mobile-brand">{{.MobileBrand}}</div>{{end}}{{.Header}}</header>{{end}}
   {{if .Sidebar}}<aside class="ely-app-shell__sidebar" aria-label="{{or .SidebarLabel "Sidebar"}}">{{.Sidebar}}<div class="ely-app-shell__resizer" data-ely-shell-resizer="sidebar" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" aria-valuemin="180" aria-valuemax="480" aria-valuenow="248" tabindex="0"></div></aside>{{end}}
   <main{{if .MainID}} id="{{.MainID}}"{{end}} class="ely-app-shell__main">{{.Main}}</main>
   {{if .Inspector}}<aside class="ely-app-shell__inspector" aria-label="{{or .InspectorLabel "Inspector"}}">{{.Inspector}}</aside>{{end}}
@@ -53,7 +53,9 @@
 {{end}}
 {{define "app-toolbar"}}
 <div{{if .ID}} id="{{.ID}}"{{end}} class="ely-app-toolbar{{if .Class}} {{.Class}}{{end}}" data-ui-component="app-toolbar"{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
+  {{if .MobileBrand}}<div class="ely-app-toolbar__mobile-brand">{{.MobileBrand}}</div>{{end}}
   {{if .Leading}}<div class="ely-app-toolbar__group ely-app-toolbar__leading">{{.Leading}}</div>{{end}}
+  {{if .Modes}}<div class="ely-app-toolbar__group ely-app-toolbar__modes">{{template "tabs" .Modes}}</div>{{end}}
   {{if .Center}}<div class="ely-app-toolbar__group ely-app-toolbar__center">{{.Center}}</div>{{end}}
   {{if .Trailing}}<div class="ely-app-toolbar__group ely-app-toolbar__trailing">{{.Trailing}}</div>{{end}}
   {{if .Content}}{{.Content}}{{end}}
@@ -74,8 +76,8 @@
 </section>
 {{end}}
 {{define "drawer"}}
-<aside {{attrs . "ui-drawer"}} data-ui-component="drawer" data-mode="{{or .Mode "overlay"}}" data-side="{{or .Side "right"}}"{{if .LazyURL}} data-ui-drawer-lazy-url="{{.LazyURL}}"{{end}}{{if .CloseURL}} data-ui-drawer-close-url="{{.CloseURL}}"{{end}} role="region" aria-label="{{or .Label .Title "Drawer"}}"{{if not .Open}} hidden{{end}}>
-  <header class="ui-drawer__header">{{if .Title}}<h2 class="ui-drawer__title">{{.Title}}</h2>{{end}}{{.Header}}{{template "button" (dict "Type" "button" "Variant" "ghost" "Size" "icon-sm" "Label" "×" "AriaLabel" (tr . "CloseLabel" "close" "Close") "Attrs" (dict "data-ui-drawer-close" (or .ID "")))}}</header>
+{{$variant := .Variant}}{{if and (not $variant) .Floating}}{{$variant = "floating"}}{{end}}{{$width := or .Width .Size}}<aside {{attrs . "ui-drawer"}} data-ui-component="drawer" data-mode="{{or .Mode "overlay"}}" data-side="{{or .Side "right"}}"{{if $variant}} data-variant="{{$variant}}"{{end}}{{if $width}} style="--ui-drawer-w:{{$width}}"{{end}}{{if .LazyURL}} data-ui-drawer-lazy-url="{{.LazyURL}}"{{end}}{{if .CloseURL}} data-ui-drawer-close-url="{{.CloseURL}}"{{end}} role="region" aria-label="{{or .Label .Title "Drawer"}}"{{if not .Open}} hidden{{end}}>
+  <header class="ui-drawer__header">{{if .Title}}<h2 class="ui-drawer__title">{{.Title}}</h2>{{end}}{{.Header}}{{if or .HeaderActions .Actions}}<div class="ui-drawer__actions">{{or .HeaderActions .Actions}}</div>{{end}}{{template "button" (dict "Type" "button" "Variant" "ghost" "Size" "icon-sm" "Label" "×" "AriaLabel" (tr . "CloseLabel" "close" "Close") "Attrs" (dict "data-ui-drawer-close" (or .ID "")))}}</header>
   <div class="ui-drawer__body">{{if .Body}}{{.Body}}{{else}}{{.Content}}{{end}}</div>
   {{if .Footer}}<footer class="ui-drawer__footer">{{.Footer}}</footer>{{end}}
 </aside>
@@ -134,7 +136,7 @@
 {{end}}
 {{define "kpi-card"}}{{template "stat-card" .}}{{end}}
 {{define "description-list"}}
-<dl {{attrs . "ui-dl"}} data-columns="{{or .Columns 2}}">
+<dl {{attrs . "ui-dl"}} data-columns="{{or .Columns 2}}"{{if or .Compact .Dense}} data-density="compact"{{end}}{{if .Layout}} data-layout="{{.Layout}}"{{end}}>
   {{range .Items}}<div {{attrs . "ui-dl__item"}}><dt>{{or .Label .Term}}</dt><dd{{if .Numeric}} class="ui-tabular"{{end}}>{{if .Body}}{{.Body}}{{else if .Code}}<code>{{or .Value .Detail}}</code>{{else}}{{or .Value .Detail}}{{end}}</dd></div>{{end}}
 </dl>
 {{end}}
