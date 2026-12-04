@@ -126,14 +126,6 @@ func MeetsThresholds(originalSize, encodedSize int, o Options) bool {
 // Thresholds prefer identity only when identity is acceptable; they never
 // override an explicit identity exclusion. Missing variants are unavailable.
 func Select(header string, variants map[string][]byte, o Options) (string, bool) {
-	available := make([]string, 0, len(o.Codecs)+1)
-	if !o.Disabled {
-		for _, c := range o.Codecs {
-			if _, ok := variants[c]; ok {
-				available = append(available, c)
-			}
-		}
-	}
 	return selectParsed(parseAcceptEncoding(header), variants, o)
 }
 

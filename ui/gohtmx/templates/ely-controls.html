@@ -72,7 +72,7 @@
   {{template "input" (dict "Type" "hidden" "Name" .Name "Value" .Value "Disabled" true "Attrs" (dict "data-ui-signature-value" ""))}}
   {{template "button" (dict "Type" "button" "Label" (tr . "ClearLabel" "clear" "Clear") "AriaLabel" (tr . "ClearAriaLabel" "clear_signature" "Clear signature") "Variant" "ghost" "Disabled" .Disabled "Attrs" (dict "data-ui-signature-clear" ""))}}
   <output data-ui-signature-count aria-live="polite">{{tr . "StrokesLabel" "zero_strokes" "0 strokes"}}</output>
-  <details class="ui-signature-typing"{{if .Value}} open{{end}}><summary>{{or .TypeLabel (tr . "TypeSignatureLabel" "type_signature" "Type a signature")}}</summary>{{template "textarea" (dict "ID" (printf "%s-fallback" .ID) "Name" .Name "AriaLabel" (or .Label "Typed signature") "Value" .Value "Placeholder" .Placeholder "Required" .Required "Disabled" .Disabled)}}</details>
+  <details class="ui-signature-typing"{{if .Value}} open{{end}}><summary>{{with (tr . "TypeSignatureLabel" "" "")}}{{.}}{{else}}{{tr . "TypeLabel" "type_signature" "Type a signature"}}{{end}}</summary>{{template "textarea" (dict "ID" (printf "%s-fallback" .ID) "Name" .Name "AriaLabel" (or .Label "Typed signature") "Value" .Value "Placeholder" .Placeholder "Required" .Required "Disabled" .Disabled)}}</details>
 </div>
 {{end}}
 

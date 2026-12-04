@@ -183,6 +183,8 @@ func (r *Registry) Definitions() []Definition {
 	return result
 }
 
+var defaultParamFormats = formatsForDefinition(Definition{})
+
 // Compile validates all semantic branches and snapshots the matching renderers.
 func Compile(screen Screen, r *Registry) (*Plan, error) {
 	if r == nil || r.templates == nil {
@@ -230,7 +232,7 @@ func Compile(screen Screen, r *Registry) (*Plan, error) {
 	}
 	// Parameter schemas may use ordinary renderer data formats, never the
 	// per-component sandbox or inert-document capabilities.
-	core, err := sdui.Compile(screen, r.core.Clone(sdui.WithFormats(formatsForDefinition(Definition{}))))
+	core, err := sdui.Compile(screen, r.core.Clone(sdui.WithFormats(defaultParamFormats)))
 	if err != nil {
 		return nil, err
 	}

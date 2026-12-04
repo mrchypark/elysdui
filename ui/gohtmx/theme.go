@@ -186,7 +186,8 @@ func emitTokenLines(b *strings.Builder, t ThemeTokens) {
 	}
 	for _, p := range pairs {
 		if v := strings.TrimSpace(p[1]); v != "" {
-			if strings.ContainsAny(v, "{};<>") {
+			lower := strings.ToLower(v)
+			if strings.ContainsAny(v, "{};<>\\\r\n") || strings.Contains(v, "/*") || strings.Contains(v, "*/") || strings.Contains(lower, "url(") {
 				continue
 			}
 			fmt.Fprintf(b, "%s:%s;", p[0], v)

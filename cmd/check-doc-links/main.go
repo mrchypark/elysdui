@@ -115,21 +115,29 @@ func parse(path string, src []byte) document {
 	return d
 }
 func localTarget(source string, u *url.URL, pages string) (string, bool) {
+	return localTargetWithBase(source, u, pages, "/elysdui/")
+}
+
+func localTargetWithBase(source string, u *url.URL, pages, pagesBase string) (string, bool) {
 	if u.Host == "github.com" && strings.HasPrefix(u.Path, "/mrchypark/elysdui/") {
 		for _, prefix := range []string{"/mrchypark/elysdui/blob/main/", "/mrchypark/elysdui/tree/main/"} {
 			if strings.HasPrefix(u.Path, prefix) {
-				return strings.TrimPrefix(u.Path, prefix), true
+				trimmed := strings.TrimPrefix(u.Path, prefix)
+				if trimmed == "" {
+					return ".", true
+				}
+				return trimmed, true
 			}
 		}
 	}
-	if u.Host == "mrchypark.github.io" && strings.HasPrefix(u.Path, "/elysdui/") && pages != "" {
-		return filepath.Join(pages, strings.TrimPrefix(u.Path, "/elysdui/")), true
+	if u.Host == "mrchypark.github.io" && strings.HasPrefix(u.Path, pagesBase) && pages != "" {
+		return filepath.Join(pages, strings.TrimPrefix(u.Path, pagesBase)), true
 	}
 	if u.Scheme != "" || u.Host != "" {
 		return "", false
 	}
 	if source == "site/index.html" && pages != "" && u.Path != "" {
-		return filepath.Join(pages, strings.TrimPrefix(u.Path, "/elysdui/")), true
+		return filepath.Join(pages, strings.TrimPrefix(u.Path, pagesBase)), true
 	}
 	// Leading slashes in GitHub-rendered Markdown refer to github.com, not the repository root.
 	if strings.HasPrefix(u.Path, "/") {
@@ -179,6 +187,7 @@ var sourceLine = regexp.MustCompile(`^L[1-9][0-9]*(?:-L[1-9][0-9]*)?$`)
 func main() {
 	external := flag.Bool("external", false, "also GET public HTTP(S) links (blocked/timeouts reported separately)")
 	pages := flag.String("pages", "", "optional built Pages directory, e.g. dist")
+	pagesBase := flag.String("base", "/elysdui/", "Pages base URL path")
 	flag.Parse()
 	output, err := exec.Command("git", "ls-files", "-z").Output()
 	if err != nil {
@@ -215,7 +224,7 @@ func main() {
 			if path == "site/index.html" && *pages == "" && u.Scheme == "" && u.Path != "" {
 				continue
 			} // generated routes are checked against --pages output
-			target, local := localTarget(path, u, *pages)
+			target, local := localTargetWithBase(path, u, *pages, *pagesBase)
 			if local {
 				fragment := u.Fragment
 				if u.Host == "github.com" && sourceLine.MatchString(fragment) {

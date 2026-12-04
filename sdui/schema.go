@@ -9,6 +9,7 @@ import (
 	"io"
 	"regexp"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -160,7 +161,6 @@ func checkJSONValue(d *json.Decoder, depth int) error {
 	switch delim {
 	case '{':
 		seen := map[string]bool{}
-		var nonASCII []string
 		for d.More() {
 			token, err := d.Token()
 			if err != nil {
@@ -170,19 +170,9 @@ func checkJSONValue(d *json.Decoder, depth int) error {
 			if !ok {
 				return fmt.Errorf("expected object key")
 			}
-			canonical := strings.ToLower(key)
+			canonical := foldCanonical(key)
 			if seen[canonical] {
 				return fmt.Errorf("duplicate key %q", key)
-			}
-			if !isASCII(key) || len(nonASCII) > 0 {
-				for prev := range seen {
-					if strings.EqualFold(prev, key) {
-						return fmt.Errorf("duplicate key %q", key)
-					}
-				}
-				if !isASCII(key) {
-					nonASCII = append(nonASCII, key)
-				}
 			}
 			seen[canonical] = true
 			if err := checkJSONValue(d, depth+1); err != nil {
@@ -200,4 +190,22 @@ func checkJSONValue(d *json.Decoder, depth int) error {
 	}
 	_, err = d.Token()
 	return err
+}
+
+func foldCanonical(s string) string {
+	if isASCII(s) {
+		return strings.ToUpper(s)
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range s {
+		minR := r
+		for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+			if f < minR {
+				minR = f
+			}
+		}
+		b.WriteRune(minR)
+	}
+	return b.String()
 }

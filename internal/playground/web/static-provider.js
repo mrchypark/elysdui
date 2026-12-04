@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const base = new URL('./', document.currentScript.src);
+  const textEncoder = typeof TextEncoder === 'function' ? new TextEncoder() : null;
   const version = new URL(document.currentScript.src).search;
   const assetURL = name => { const url = new URL(name, base); url.search = version; return url; };
   const pending = new Map();
@@ -36,7 +37,14 @@
     options.signal?.throwIfAborted();
     if (url.pathname === '/api/examples') return json('examples.json');
     if (url.pathname === '/api/catalogue' || url.pathname === '/api/component') {
-      const items = await (catalogue ||= json('catalogue.json'));
+      const items = await (catalogue ||= json('catalogue.json').then(list => list.map(item => ({
+        ...item,
+        _nameLower: item.name.toLowerCase(),
+        _searchLower: `${item.name} ${item.family}`.toLowerCase(),
+      }))).catch(error => {
+        catalogue = null;
+        throw error;
+      }));
       options.signal?.throwIfAborted();
       if (url.pathname === '/api/component') {
         const item = items.find(item => item.name === url.searchParams.get('name'));
@@ -44,10 +52,26 @@
         return json(item.file);
       }
       const q = (url.searchParams.get('q') || '').toLowerCase();
-      if(q.length > 192) throw new Error('Search is too long');
-      const matches = items.filter(item => `${item.name} ${item.family}`.toLowerCase().includes(q));
-      matches.sort((a,b) => Number(b.name.toLowerCase() === q) - Number(a.name.toLowerCase() === q));
-      return {items: matches.slice(0,40), total: items.length, matches: matches.length};
+      const qBytes = textEncoder ? textEncoder.encode(q).length : unescape(encodeURIComponent(q)).length;
+      if (qBytes > 192) throw new Error('Search is too long');
+      const matches = [];
+      let totalMatches = 0;
+      let exactIndex = -1;
+      for (const item of items) {
+        if (!item._searchLower.includes(q)) continue;
+        totalMatches++;
+        if (item._nameLower === q && exactIndex < 0) {
+          exactIndex = matches.length;
+          matches.push({name: item.name, family: item.family});
+          continue;
+        }
+        if (matches.length < 40) matches.push({name: item.name, family: item.family});
+      }
+      if (exactIndex > 0) {
+        const [exact] = matches.splice(exactIndex, 1);
+        matches.unshift(exact);
+      }
+      return {items: matches.slice(0, 40), total: items.length, matches: totalMatches};
     }
     if (url.pathname !== '/api/preview') throw new Error('Unsupported static operation');
     const label = document.getElementById('preview-state');

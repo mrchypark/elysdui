@@ -38,6 +38,7 @@ func main() {
 }
 
 func export(dir string) error {
+	dir = filepath.Clean(dir)
 	if _, err := os.Stat(dir); err == nil {
 		return fmt.Errorf("create export directory: %s already exists", dir)
 	} else if !os.IsNotExist(err) {

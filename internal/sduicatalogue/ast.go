@@ -30,6 +30,7 @@ type analysis struct {
 	templates *template.Template
 	fixed     map[string]any
 	active    map[string]int
+	sources   map[string]string
 }
 type scope struct {
 	dot  symbol
@@ -37,7 +38,7 @@ type scope struct {
 }
 
 func analyze(t *template.Template, name string, fixed map[string]any) *analysis {
-	a := &analysis{assets: map[string]bool{}, refs: map[string]*access{}, templates: t, fixed: fixed, active: map[string]int{}}
+	a := &analysis{assets: map[string]bool{}, refs: map[string]*access{}, templates: t, fixed: fixed, active: map[string]int{}, sources: map[string]string{}}
 	root := symbol{paths: []string{""}, fields: map[string]symbol{}}
 	for k, v := range fixed {
 		root.fields[k] = symbol{literal: v, known: true}
@@ -132,8 +133,13 @@ func (a *analysis) template(name string, dot symbol) {
 	a.active[name]++
 	defer func() { a.active[name]-- }()
 	s := scope{dot: dot, vars: map[string]symbol{"$": dot}}
-	source, _ := ui.Files.ReadFile("templates/" + t.Tree.ParseName)
-	a.walk(t.Tree.Root, &s, string(source))
+	source, ok := a.sources[t.Tree.ParseName]
+	if !ok {
+		raw, _ := ui.Files.ReadFile("templates/" + t.Tree.ParseName)
+		source = string(raw)
+		a.sources[t.Tree.ParseName] = source
+	}
+	a.walk(t.Tree.Root, &s, source)
 }
 
 var attrBefore = regexp.MustCompile(`([A-Za-z_:][-A-Za-z0-9_:]*)\s*=\s*["'][^"']*$`)
@@ -358,6 +364,8 @@ func (a *analysis) command(c *parse.CommandNode, s *scope, prev symbol, piped bo
 		start := 0
 		if id.Ident == "withProps" && len(args) > 0 {
 			out = args[0]
+			out.known = false
+			out.literal = nil
 			out.fields = map[string]symbol{}
 			for k, v := range args[0].fields {
 				out.fields[k] = v

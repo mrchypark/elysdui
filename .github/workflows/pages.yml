@@ -26,8 +26,10 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: go generate ./adapters/gohtmx
+      - run: go run ./cmd/sdui-catalogue -check
+      - run: go test ./internal/gallery/...
       - run: bash scripts/build-pages.sh dist /elysdui/
+      - run: go run ./cmd/check-doc-links -pages dist
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

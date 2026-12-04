@@ -27,7 +27,7 @@ jobs:
       - run: go run ./cmd/sdui-catalogue -check
       - run: node scripts/sync-ui-notices.mjs --check
       - run: go run ./cmd/check-doc-links
-      - run: go test -race ./sdui ./adapters/gohtmx ./examples/sdui/web ./internal/playground
+      - run: go test -race ./sdui ./adapters/gohtmx ./examples/sdui/web ./internal/playground ./internal/httpencoding ./ui/gohtmx ./cmd/...
       - run: npm ci
       - run: npm test
       - run: npm run build:css

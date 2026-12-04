@@ -3,12 +3,11 @@ package ui
 import (
 	"bytes"
 	"html/template"
+	"maps"
 	"strings"
 )
 
-// KoreanLabels returns the built-in Korean translation bundle for ui/gohtmx templates.
-func KoreanLabels() map[string]string {
-	return map[string]string{
+var koreanLabels = map[string]string{
 		"close":               "닫기",
 		"close_inspector":     "인스펙터 닫기",
 		"cancel":              "취소",
@@ -91,23 +90,31 @@ func KoreanLabels() map[string]string {
 		"breadcrumb":          "탐색 경로",
 		"prev_month":          "이전 달",
 		"next_month":          "다음 달",
+}
+
+// KoreanLabels returns a copy of the built-in Korean translation bundle for ui/gohtmx templates.
+func KoreanLabels() map[string]string {
+	return maps.Clone(koreanLabels)
+}
+
+func localeLabelsRef(locale string) map[string]string {
+	norm := strings.ToLower(strings.TrimSpace(locale))
+	if norm == "ko" || strings.HasPrefix(norm, "ko-") || strings.HasPrefix(norm, "ko_") {
+		return koreanLabels
 	}
+	return nil
 }
 
 // LocaleLabels returns the built-in translation bundle for locale (currently "ko" / "ko-*").
 func LocaleLabels(locale string) map[string]string {
-	norm := strings.ToLower(strings.TrimSpace(locale))
-	if norm == "ko" || strings.HasPrefix(norm, "ko-") || strings.HasPrefix(norm, "ko_") {
-		return KoreanLabels()
-	}
-	return nil
+	return maps.Clone(localeLabelsRef(locale))
 }
 
 // NewTemplatesForLocale parses ui/gohtmx templates with a default locale for tr lookups
 // when individual template calls omit Locale/I18n/Labels.
 func NewTemplatesForLocale(locale string) (*template.Template, error) {
 	tpl := template.New("").Funcs(Funcs())
-	bundle := LocaleLabels(locale)
+	bundle := localeLabelsRef(locale)
 	if len(bundle) > 0 {
 		tpl.Funcs(template.FuncMap{
 			"tr": func(data any, prop, key, fallback string) string {
@@ -120,9 +127,14 @@ func NewTemplatesForLocale(locale string) (*template.Template, error) {
 					if v := lookupTranslatedKey(data, key); v != "" {
 						return v
 					}
-					if v := bundle[key]; v != "" {
-						return v
+					if lookupString(data, "Locale") == "" {
+						if v := bundle[key]; v != "" {
+							return v
+						}
 					}
+				}
+				if m, ok := data.(map[string]string); ok && key != "" && m[key] != "" {
+					return m[key]
 				}
 				return fallback
 			},

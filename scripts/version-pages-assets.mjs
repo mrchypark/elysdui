@@ -20,19 +20,28 @@ const release=createHash('sha256');
 for(const path of paths) release.update(relative(root,path)).update(await readFile(path));
 const version=release.digest('hex').slice(0,16);
 const apiIdentities=new Set();
+function versionModuleSpecifiers(code) {
+ return code
+  .replace(/(\b(?:import|export)\s+(?:[^'"\n]*?\sfrom\s*)?['"])([^'"?#]+\.js)(['"])/g,(match,prefix,url,suffix)=>{
+   // Absolute export-base imports and relative imports must resolve to the same
+   // module identity, especially the shared component registry in ely-api.js.
+   if(!url.startsWith('.')&&!url.startsWith(base)) return match;
+   return `${prefix}${url}?v=${version}${suffix}`;
+  })
+  .replace(/(\bimport\s*\(\s*['"])([^'"?#]+\.js)(['"]\s*\))/g,(match,prefix,url,suffix)=>{
+   if(!url.startsWith('.')&&!url.startsWith(base)) return match;
+   return `${prefix}${url}?v=${version}${suffix}`;
+  });
+}
 for(const path of paths.filter(path=>path.endsWith('.js'))) {
  let source=await readFile(path,'utf8');
- source=source.replace(/(\b(?:import|export)\s+(?:[^'"\n]*?\sfrom\s*)?['"])([^'"?#]+\.js)(['"])/g,(match,prefix,url,suffix)=>{
-  // Absolute export-base imports and relative imports must resolve to the same
-  // module identity, especially the shared component registry in ely-api.js.
-  if(!url.startsWith('.')&&!url.startsWith(base)) return match;
-  return `${prefix}${url}?v=${version}${suffix}`;
- });
+ source=versionModuleSpecifiers(source);
  for(const [,specifier] of source.matchAll(/\b(?:import|export)\s+(?:[^'"\n]*?\sfrom\s*)?['"]([^'"]+)['"]/g)) {
   const url=new URL(specifier,new URL(base+relative(root,path).split(sep).join('/'),'https://static.invalid'));
   if(url.origin==='https://static.invalid'&&url.pathname.startsWith(base)&&url.pathname.endsWith('/ely-api.js')) apiIdentities.add(url.href);
  }
- await writeFile(path,`/* Static release ${version} */\n`+source);
+ if(!source.startsWith(`/* Static release ${version} */`)) source=`/* Static release ${version} */\n`+source;
+ await writeFile(path,source);
 }
 if(apiIdentities.size>1) throw new Error(`Split component registry module identities: ${[...apiIdentities].join(', ')}`);
 async function walk(dir) {
@@ -42,7 +51,7 @@ async function walk(dir) {
     if (!entry.name.endsWith('.html')) continue;
     const source = await readFile(file, 'utf8');
     const urls = [...source.matchAll(/(?:href|src)="([^"?#]+\.(?:css|js))"/g)];
-    let output = source;
+    let output = source.replace(/(<script\b[^>]*\btype=["']module["'][^>]*>)([\s\S]*?)(<\/script>)/gi, (_, open, body, close) => `${open}${versionModuleSpecifiers(body)}${close}`);
     for (const [, url] of urls) {
       if (/^(?:https?:)?\/\//.test(url)) continue;
       const asset = url.startsWith(base) ? resolve(root, url.slice(base.length)) : resolve(dirname(file), url);

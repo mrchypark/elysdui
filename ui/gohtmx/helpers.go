@@ -168,7 +168,7 @@ func renderSlot(data any, keys ...string) template.HTML {
 				return template.HTML(template.HTMLEscapeString(val))
 			}
 		default:
-			if s := fmt.Sprint(val); s != "" {
+			if s := fmt.Sprint(val); s != "" && s != "<nil>" {
 				return template.HTML(template.HTMLEscapeString(s))
 			}
 		}

@@ -549,7 +549,7 @@ func lookupTranslatedKey(data any, key string) string {
 		}
 	}
 	if locale := lookupString(data, "Locale"); locale != "" {
-		if bundle := LocaleLabels(locale); bundle != nil {
+		if bundle := localeLabelsRef(locale); bundle != nil {
 			if s := bundle[key]; s != "" {
 				return s
 			}

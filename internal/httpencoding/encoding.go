@@ -70,7 +70,13 @@ func EncodeWithOptions(data []byte, coding string, options Options) ([]byte, err
 	case "identity":
 		return data, nil
 	case "gzip":
+		if options.GzipLevel < gzip.HuffmanOnly || options.GzipLevel > gzip.BestCompression {
+			return nil, fmt.Errorf("gzip: invalid compression level: %d", options.GzipLevel)
+		}
 		var b bytes.Buffer
+		if n := len(data) / 2; n > 0 {
+			b.Grow(n)
+		}
 		pool := gzipPoolFor(options.GzipLevel)
 		var w *gzip.Writer
 		if pooled := pool.Get(); pooled != nil {
@@ -95,7 +101,13 @@ func EncodeWithOptions(data []byte, coding string, options Options) ([]byte, err
 		}
 		return b.Bytes(), nil
 	case "br":
+		if options.BrotliLevel < brotli.BestSpeed-1 || options.BrotliLevel > brotli.BestCompression {
+			return nil, fmt.Errorf("brotli: invalid compression level: %d", options.BrotliLevel)
+		}
 		var b bytes.Buffer
+		if n := len(data) / 2; n > 0 {
+			b.Grow(n)
+		}
 		pool := brotliPoolFor(options.BrotliLevel)
 		w := pool.Get().(*brotli.Writer)
 		w.Reset(&b)

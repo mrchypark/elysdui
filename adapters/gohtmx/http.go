@@ -527,6 +527,23 @@ func (h *Handler) action(w http.ResponseWriter, r *http.Request, principal, csrf
 		return
 	}
 	if len(h.replays) >= h.config.MaxIdempotencyEntries || h.replayBytes+MaxRenderBytes > h.config.MaxReplayBytes {
+		// Slow actions can complete out of expiry order, so sweep any remaining expired entries before rejecting.
+		kept := h.order[:h.orderHead]
+		for i := h.orderHead; i < len(h.order); i++ {
+			item := h.order[i]
+			if now.After(item.expires) {
+				if current := h.replays[item.key]; current == item {
+					h.replayBytes -= item.reserved
+					delete(h.replays, item.key)
+				}
+			} else {
+				kept = append(kept, item)
+			}
+		}
+		clear(h.order[len(kept):])
+		h.order = kept
+	}
+	if len(h.replays) >= h.config.MaxIdempotencyEntries || h.replayBytes+MaxRenderBytes > h.config.MaxReplayBytes {
 		h.mu.Unlock()
 		http.Error(w, "replay capacity reached; retry later", 503)
 		return

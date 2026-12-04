@@ -310,17 +310,7 @@ func checkTargetKeys(p Property, value any, depth int) error {
 				return fmt.Errorf("sdui: object exceeds property limit")
 			}
 			for key, elem := range values {
-				child, declared := p.Properties[key]
-				if !declared {
-					if _, conflict := p.reservedTargets[key]; conflict {
-						return fmt.Errorf("sdui: dictionary key %q conflicts with declared target", key)
-					}
-					if p.AdditionalProperties == nil {
-						continue
-					}
-					child = *p.AdditionalProperties
-				}
-				if err := checkTargetKeys(child, elem, depth+1); err != nil {
+				if err := checkTargetObjectEntry(p, key, elem, depth); err != nil {
 					return err
 				}
 			}
@@ -332,18 +322,7 @@ func checkTargetKeys(p Property, value any, depth int) error {
 				return fmt.Errorf("sdui: object exceeds property limit")
 			}
 			for _, keyValue := range v.MapKeys() {
-				key := keyValue.String()
-				child, declared := p.Properties[key]
-				if !declared {
-					if _, conflict := p.reservedTargets[key]; conflict {
-						return fmt.Errorf("sdui: dictionary key %q conflicts with declared target", key)
-					}
-					if p.AdditionalProperties == nil {
-						continue
-					}
-					child = *p.AdditionalProperties
-				}
-				if err := checkTargetKeys(child, v.MapIndex(keyValue).Interface(), depth+1); err != nil {
+				if err := checkTargetObjectEntry(p, keyValue.String(), v.MapIndex(keyValue).Interface(), depth); err != nil {
 					return err
 				}
 			}
@@ -408,4 +387,18 @@ func validateInertFormatScope(p Property, allowed bool, depth int) error {
 		}
 	}
 	return nil
+}
+
+func checkTargetObjectEntry(p Property, key string, elem any, depth int) error {
+	child, declared := p.Properties[key]
+	if !declared {
+		if _, conflict := p.reservedTargets[key]; conflict {
+			return fmt.Errorf("sdui: dictionary key %q conflicts with declared target", key)
+		}
+		if p.AdditionalProperties == nil {
+			return nil
+		}
+		child = *p.AdditionalProperties
+	}
+	return checkTargetKeys(child, elem, depth+1)
 }

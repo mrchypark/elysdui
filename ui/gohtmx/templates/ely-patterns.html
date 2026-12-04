@@ -85,7 +85,7 @@
 {{define "toast"}}
 <article {{attrs . "ui-toast"}} data-ui-component="toast" data-tone="{{or .Variant .Tone "default"}}" role="{{if .Urgent}}alert{{else}}status{{end}}"{{if .Duration}} data-ui-toast-duration="{{.Duration}}"{{end}}>
   <div class="ui-toast__body">{{if .Title}}<strong class="ui-toast__title">{{.Title}}</strong>{{end}}<div class="ui-toast__content">{{if .Body}}{{.Body}}{{else}}{{.Content}}{{end}}</div></div>
-  {{if or (eq .Dismissible nil) (deref .Dismissible)}}<button type="button" class="ui-toast__close" data-ui-toast-close aria-label="{{tr . "CloseLabel" "close" "Close"}}">×</button>{{end}}
+  {{if or (eq (deref .Dismissible) nil) (deref .Dismissible)}}<button type="button" class="ui-toast__close" data-ui-toast-close aria-label="{{tr . "CloseLabel" "close" "Close"}}">×</button>{{end}}
 </article>
 {{end}}
 {{define "toast-stack"}}

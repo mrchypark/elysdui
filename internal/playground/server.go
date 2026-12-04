@@ -28,12 +28,22 @@ import (
 //go:embed web/*
 var web embed.FS
 
-const maxBody = 2 * sdui.MaxSchemaBytes
+const maxBody = 2*sdui.MaxSchemaBytes + 4096
 const cookieName = "ely-playground"
+
+type catalogueEntry struct {
+	name        string
+	family      string
+	nameLower   string
+	searchLower string
+}
 
 type server struct {
 	registry    *sdui.Registry
 	definitions []sdui.Definition
+	byName      map[string]sdui.Definition
+	catalogue   []catalogueEntry
+	indexTpl    *template.Template
 	token       string
 	mux         *http.ServeMux
 	busy        chan struct{}
@@ -62,7 +72,32 @@ func NewHandler() (http.Handler, error) {
 	if _, err = rand.Read(token); err != nil {
 		return nil, err
 	}
-	s := &server{registry: r, definitions: r.Definitions(), token: hex.EncodeToString(token), mux: http.NewServeMux(), busy: make(chan struct{}, 2)}
+	indexTpl, err := template.ParseFS(web, "web/index.html")
+	if err != nil {
+		return nil, err
+	}
+	defs := r.Definitions()
+	byName := make(map[string]sdui.Definition, len(defs))
+	catEntries := make([]catalogueEntry, 0, len(defs))
+	for _, d := range defs {
+		byName[d.Name] = d
+		catEntries = append(catEntries, catalogueEntry{
+			name:        d.Name,
+			family:      d.Family,
+			nameLower:   strings.ToLower(d.Name),
+			searchLower: strings.ToLower(d.Name + " " + d.Family),
+		})
+	}
+	s := &server{
+		registry:    r,
+		definitions: defs,
+		byName:      byName,
+		catalogue:   catEntries,
+		indexTpl:    indexTpl,
+		token:       hex.EncodeToString(token),
+		mux:         http.NewServeMux(),
+		busy:        make(chan struct{}, 2),
+	}
 	s.mux.HandleFunc("GET /{$}", s.index)
 	for _, name := range []string{"app.js", "style.css"} {
 		s.mux.HandleFunc("GET /"+name, func(w http.ResponseWriter, r *http.Request) {
@@ -81,7 +116,7 @@ func NewHandler() (http.Handler, error) {
 	}
 	// Serve the same chrome, typography and theme behavior as the gallery.
 	s.mux.Handle("GET /assets/", http.FileServer(http.FS(sdui.Files)))
-	s.mux.HandleFunc("GET /api/catalogue", s.catalogue)
+	s.mux.HandleFunc("GET /api/catalogue", s.catalogueQuery)
 	s.mux.HandleFunc("GET /api/component", s.component)
 	s.mux.HandleFunc("GET /api/examples", func(w http.ResponseWriter, r *http.Request) { respond(w, 200, examples()) })
 	s.mux.HandleFunc("POST /api/preview", s.preview)
@@ -128,47 +163,47 @@ func respond(w http.ResponseWriter, status int, v any) {
 	json.NewEncoder(w).Encode(v)
 }
 func (s *server) index(w http.ResponseWriter, r *http.Request) {
-	t, e := template.ParseFS(web, "web/index.html")
-	if e != nil {
-		http.Error(w, "editor unavailable", 500)
-		return
-	}
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: s.token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	t.Execute(w, map[string]string{"Token": s.token})
+	_ = s.indexTpl.Execute(w, map[string]string{"Token": s.token})
 }
-func (s *server) catalogue(w http.ResponseWriter, r *http.Request) {
+func (s *server) catalogueQuery(w http.ResponseWriter, r *http.Request) {
 	q := strings.ToLower(r.URL.Query().Get("q"))
 	if len(q) > 192 {
 		respond(w, 400, map[string]string{"error": "Search is too long"})
 		return
 	}
-	items := []map[string]string{}
+	items := make([]map[string]string, 0, 40)
 	matches := 0
-	// An exact type name must remain reachable even when a broad query has
-	// more than the bounded page of matches.
-	for pass := 0; pass < 2; pass++ {
-		for _, d := range s.definitions {
-			exact := strings.EqualFold(d.Name, q)
-			if (pass == 0) != exact {
-				continue
-			}
-			if strings.Contains(strings.ToLower(d.Name+" "+d.Family), q) {
-				matches++
-				if len(items) < 40 {
-					items = append(items, map[string]string{"name": d.Name, "family": d.Family})
-				}
-			}
+	exactIndex := -1
+	for _, entry := range s.catalogue {
+		if !strings.Contains(entry.searchLower, q) {
+			continue
 		}
+		matches++
+		if entry.nameLower == q && exactIndex < 0 {
+			exactIndex = len(items)
+			items = append(items, map[string]string{"name": entry.name, "family": entry.family})
+			continue
+		}
+		if len(items) < 40 {
+			items = append(items, map[string]string{"name": entry.name, "family": entry.family})
+		}
+	}
+	if exactIndex > 0 {
+		exact := items[exactIndex]
+		copy(items[1:exactIndex+1], items[:exactIndex])
+		items[0] = exact
+	}
+	if len(items) > 40 {
+		items = items[:40]
 	}
 	respond(w, 200, map[string]any{"items": items, "total": len(s.definitions), "matches": matches})
 }
 func (s *server) component(w http.ResponseWriter, r *http.Request) {
-	for _, d := range s.definitions {
-		if d.Name == r.URL.Query().Get("name") {
-			respond(w, 200, d)
-			return
-		}
+	if d, ok := s.byName[r.URL.Query().Get("name")]; ok {
+		respond(w, 200, d)
+		return
 	}
 	respond(w, 404, map[string]string{"error": "Unknown component"})
 }
@@ -179,9 +214,9 @@ type previewRequest struct {
 	Data              map[string]any  `json:"data"`
 	Profile           string          `json:"profile"`
 	Strategy          string          `json:"strategy"`
-	MinBytes          int             `json:"minBytes"`
-	MinSavingsBytes   int             `json:"minSavingsBytes"`
-	MinSavingsPercent int             `json:"minSavingsPercent"`
+	MinBytes          *int            `json:"minBytes"`
+	MinSavingsBytes   *int            `json:"minSavingsBytes"`
+	MinSavingsPercent *int            `json:"minSavingsPercent"`
 }
 
 func (s *server) preview(w http.ResponseWriter, r *http.Request) {
@@ -247,9 +282,15 @@ func (s *server) preview(w http.ResponseWriter, r *http.Request) {
 	base, _ := httpencoding.Normalize(nil, profile)
 	base.Disabled = false
 	base.Strategy = input.Strategy
-	base.MinBytes = input.MinBytes
-	base.MinSavingsBytes = input.MinSavingsBytes
-	base.MinSavingsPercent = input.MinSavingsPercent
+	if input.MinBytes != nil {
+		base.MinBytes = *input.MinBytes
+	}
+	if input.MinSavingsBytes != nil {
+		base.MinSavingsBytes = *input.MinSavingsBytes
+	}
+	if input.MinSavingsPercent != nil {
+		base.MinSavingsPercent = *input.MinSavingsPercent
+	}
 	options, e := httpencoding.Normalize(&base, profile)
 	if e != nil {
 		fail(e)

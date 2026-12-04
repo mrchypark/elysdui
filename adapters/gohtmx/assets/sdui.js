@@ -341,6 +341,7 @@
       }));
       // No await after the last sequence/identity check: a superseded response
       // must never replace a newer region, even if fetch ignores abort().
+      if (target.isConnected === false) return;
       try {
         Element.prototype.replaceWith.call(target, region);
         window.htmx?.process?.(region);

@@ -6,7 +6,8 @@
   const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const clone = value => JSON.parse(JSON.stringify(value));
   const pretty = value => JSON.stringify(value, null, 2);
-  const bytes = value => new TextEncoder().encode(value).length;
+  const textEncoder = typeof TextEncoder === 'function' ? new TextEncoder() : null;
+  const bytes = value => textEncoder ? textEncoder.encode(value).length : unescape(encodeURIComponent(value)).length;
   const storageKey = 'ely-studio-draft-v1';
   const maxBytes = 1048576;
   const state = {
@@ -50,7 +51,7 @@
     return current;
   }
   const selectedNode = () => atPath(state.selection);
-  const samePath = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const samePath = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
   const snapshot = () => ({screenText: state.screenText, dataText: state.dataText, selection: [...state.selection]});
   const dirty = () => !state.baseline || state.baseline.screenText !== state.screenText || state.baseline.dataText !== state.dataText;
   const editable = () => !state.screenError && !state.dataError && state.visualSafe && object(state.screen?.root);
@@ -103,20 +104,30 @@
     scan(0);
     return {value, precise};
   }
-  function parseDraft() {
-    state.screenError = ''; state.dataError = ''; state.visualSafe = true;
-    try {
-      const parsed = parseSource(state.screenText, 'Screen');
-      state.screen = parsed.value;
-      state.visualSafe = parsed.precise;
-      if (!object(state.screen.root)) throw new Error('Screen must contain a root node object');
-    } catch (error) { state.screenError = error.message; }
-    try {
-      const parsed = parseSource(state.dataText, 'Data');
-      state.data = parsed.value;
-      state.visualSafe = state.visualSafe && parsed.precise;
-    } catch (error) { state.dataError = error.message; }
-    $('document-size').textContent = `${bytes(state.screenText).toLocaleString()} B`;
+  let screenPrecise = true, dataPrecise = true, lastScreenBytes = 0;
+  function parseDraft(changed = 'both') {
+    if (changed !== 'data' || !state.screen) {
+      state.screenError = '';
+      screenPrecise = true;
+      lastScreenBytes = bytes(state.screenText);
+      try {
+        const parsed = parseSource(state.screenText, 'Screen');
+        state.screen = parsed.value;
+        screenPrecise = parsed.precise;
+        if (!object(state.screen.root)) throw new Error('Screen must contain a root node object');
+      } catch (error) { state.screenError = error.message; }
+    }
+    if (changed !== 'screen') {
+      state.dataError = '';
+      dataPrecise = true;
+      try {
+        const parsed = parseSource(state.dataText, 'Data');
+        state.data = parsed.value;
+        dataPrecise = parsed.precise;
+      } catch (error) { state.dataError = error.message; }
+    }
+    state.visualSafe = screenPrecise && dataPrecise;
+    $('document-size').textContent = `${lastScreenBytes.toLocaleString()} B`;
     if (state.screenError || state.dataError) {
       setValidation(state.screenError || state.dataError, true);
     } else if (!state.visualSafe) {
@@ -163,12 +174,12 @@
     state.group = '';
     refresh(true);
   }
-  function refresh(syncEditors = false, redrawInspector = true) {
+  function refresh(syncEditors = false, redrawInspector = true, changed = 'both') {
     if (syncEditors) {
       $('screen-editor').value = state.screenText;
       $('data-editor').value = state.dataText;
     }
-    parseDraft();
+    parseDraft(changed);
     if (!state.screenError && !object(selectedNode())) state.selection = ['root'];
     renderTree();
     if (redrawInspector) renderInspector();
@@ -184,12 +195,13 @@
     let nextSelection;
     try { nextSelection = change(next); }
     catch (error) { notice(error.message, true); return false; }
+    if (nextSelection === false) return false;
     const text = pretty(next);
     if (text === state.screenText) return true;
     historyBefore();
     state.screenText = text;
     if (Array.isArray(nextSelection)) state.selection = nextSelection;
-    refresh(true, redrawInspector);
+    refresh(true, redrawInspector, 'screen');
     return true;
   }
 
@@ -337,7 +349,7 @@
   function walkNodes(screen, visit) {
     let count = 0;
     function walk(node, path, depth) {
-      if (!object(node) || depth > 64 || ++count > 2000) return;
+      if (!object(node) || depth > 64 || ++count > 3000) return;
       visit(node, path);
       if (Array.isArray(node.children)) node.children.forEach((child, i) => walk(child, [...path, 'children', i], depth + 1));
       if (object(node.slots)) for (const [name, children] of Object.entries(node.slots)) {
@@ -406,7 +418,7 @@
   function moveNode(offset) {
     mutate(screen => {
       const context = siblingContext(screen);
-      if (!context || !context.siblings[context.index + offset]) return;
+      if (!context || !context.siblings[context.index + offset]) return false;
       const [node] = context.siblings.splice(context.index, 1);
       context.siblings.splice(context.index + offset, 0, node);
       return [...context.parentPath, context.index + offset];
@@ -430,7 +442,7 @@
     }
     mutate(screen => {
       const context = siblingContext(screen);
-      if (!context) return;
+      if (!context) return false;
       const copy = clone(context.siblings[context.index]);
       const used = new Set([screen.id]), renamed = new Map();
       walkNodes(screen, node => used.add(node.id));
@@ -456,7 +468,7 @@
   function deleteNode() {
     mutate(screen => {
       const context = siblingContext(screen);
-      if (!context) return;
+      if (!context) return false;
       context.siblings.splice(context.index, 1);
       if (context.siblings.length) return [...context.parentPath, Math.min(context.index, context.siblings.length - 1)];
       return context.parentPath.at(-2) === 'slots' ? context.parentPath.slice(0, -2) : context.parentPath.slice(0, -1);
@@ -475,7 +487,7 @@
     let count = 0;
     const disabled = !editable();
     function appendNode(node, path, list, depth) {
-      if (!object(node) || depth > 64 || count >= 2000) return;
+      if (!object(node) || depth > 64 || count >= 3000) return;
       count++;
       const item = element('li');
       const button = element('button', 'tree-button');
@@ -777,7 +789,10 @@
     try {
       const settings = compressionSettings();
       const currentTheme = window.ElyTheme?.current();
-      if (currentTheme) settings.theme = {mode: currentTheme.mode, colors: window.ElyTheme.get(currentTheme.id)[currentTheme.mode]};
+      if (currentTheme) {
+        const colors = window.ElyTheme.get(currentTheme.id)?.[currentTheme.mode];
+        if (colors) settings.theme = {mode: currentTheme.mode, colors};
+      }
       // Keep raw JSON numbers intact; never stringify the JS-parsed screen/data.
       const body = `{"screen":${state.screenText},"data":${state.dataText},${JSON.stringify(settings).slice(1)}`;
       const result = await api('/api/preview', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content}, body, signal: controller.signal});
@@ -982,7 +997,7 @@
       historyBefore(kind);
       state[field] = event.target.value;
       state.initialized = true;
-      refresh();
+      refresh(false, true, kind);
     });
     $(`${kind}-editor`).addEventListener('keydown', event => {
       if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); schedulePreview(true); }

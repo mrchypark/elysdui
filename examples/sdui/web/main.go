@@ -12,11 +12,14 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	sdui "github.com/mrchypark/elysdui/adapters/gohtmx"
@@ -133,7 +136,10 @@ func token() (string, error) {
 
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Referrer-Policy", "same-origin")
+	w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+	if !strings.HasPrefix(r.URL.Path, "/assets/") {
+		w.Header().Set("Cache-Control", "no-store")
+	}
 	// Only the initial local page visit may bootstrap a demo session. An
 	// unauthenticated POST never creates state or bypasses the runtime checks.
 	if r.Method == http.MethodGet && r.URL.Path == "/" {
@@ -331,7 +337,13 @@ func (s *server) save(_ context.Context, request sdui.Request) (sdui.Result, err
 		if delay > 300 {
 			delay = 300
 		}
-		time.Sleep(time.Duration(delay) * time.Millisecond)
+		timer := time.NewTimer(time.Duration(delay) * time.Millisecond)
+		defer timer.Stop()
+		select {
+		case <-timer.C:
+		case <-request.HTTPRequest.Context().Done():
+			return sdui.Result{}, request.HTTPRequest.Context().Err()
+		}
 	}
 	return result, nil
 }
@@ -349,25 +361,54 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	if os.Getenv("SDUI_WATCH") == "1" {
 		path := os.Getenv("SDUI_SCHEMA")
 		if path == "" {
 			log.Fatal("SDUI_WATCH requires an explicit local SDUI_SCHEMA path")
 		}
 		go func() {
-			err := handler.(*server).screens.WatchFile(context.Background(), path, 250*time.Millisecond, func(snapshot sdui.Snapshot, err error) {
+			err := handler.(*server).screens.WatchFile(ctx, path, 250*time.Millisecond, func(snapshot sdui.Snapshot, err error) {
 				if err != nil {
 					log.Printf("Screen update rejected; active screen retained: %v", err)
 				} else {
 					log.Printf("Active screen revision: %s", snapshot.Revision)
 				}
 			})
-			if err != nil {
+			if err != nil && !errors.Is(err, context.Canceled) {
 				log.Printf("Screen watcher stopped: %v", err)
 			}
 		}()
 	}
 	address := "127.0.0.1:" + strconv.Itoa(number)
+	srv := &http.Server{
+		Addr:              address,
+		Handler:           handler,
+		BaseContext:       func(net.Listener) context.Context { return ctx },
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       time.Minute,
+	}
 	log.Printf("elysdui demo (local demo sessions only): http://%s", address)
-	log.Fatal((&http.Server{Addr: address, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: time.Minute}).ListenAndServe())
+	errCh := make(chan error, 1)
+	go func() {
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- err
+		}
+		close(errCh)
+	}()
+	select {
+	case err := <-errCh:
+		if err != nil {
+			log.Fatal(err)
+		}
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			log.Printf("Shutdown error: %v", err)
+		}
+	}
 }
