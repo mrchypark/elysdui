@@ -35,11 +35,11 @@ type ButtonArgs struct {
 
 // BadgeArgs configures the "badge" template.
 type BadgeArgs struct {
-	ID, Class, Text, Variant, Tag, Href, Type string
-	Dot                                       bool
-	Body                                      template.HTML
-	AriaLabel, AriaLabelledby                 string
-	Attrs                                     map[string]string
+	ID, Class, Text, Variant, Tag, Href, Target, Rel, Type string
+	Dot, Hidden                                            bool
+	Body                                                   template.HTML
+	AriaLabel, AriaLabelledby                              string
+	Attrs                                                  map[string]string
 }
 
 // CardArgs configures the "card" template.
@@ -176,7 +176,7 @@ type PopoverArgs struct {
 // FieldArgs configures the "field" wrapper template.
 type FieldArgs struct {
 	ID, Class, For, Label, Description, DescriptionID, Error, Content string
-	Required, HideOptional, HideBadge                                 bool
+	Required, HideOptional, HideBadge, Hidden                         bool
 	RequiredLabel, OptionalLabel                                      string
 	Body                                                              template.HTML
 	Attrs                                                             map[string]string
@@ -266,7 +266,7 @@ type SliderArgs struct {
 	ID, Class, Name, Form, List                       string
 	Value, Min, Max                                   *int
 	Step                                              string
-	Disabled, Required                                bool
+	Hidden, Disabled, Required                        bool
 	AriaLabel, AriaLabelledby, AriaDescribedby        string
 	AriaValuetext                                     string
 	Attrs                                             map[string]string
@@ -285,7 +285,7 @@ type ProgressArgs struct {
 type RadioGroupArgs struct {
 	ID, Class, Variant, Name, Value, AriaLabel string
 	Options                                    []Option
-	Required, Disabled                         bool
+	Hidden, Required, Disabled                 bool
 	Attrs                                      map[string]string
 }
 
@@ -672,7 +672,7 @@ type SelectableListArgs struct {
 	ID, Class, Name, Label, Value, Placeholder string
 	Size                                       int
 	Options                                    []Option
-	Required, Disabled                         bool
+	Hidden, Required, Disabled                 bool
 	Attrs                                      map[string]string
 }
 
