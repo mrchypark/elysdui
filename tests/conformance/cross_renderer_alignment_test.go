@@ -28,11 +28,24 @@ func TestCrossRendererPatternAlignment(t *testing.T) {
 		"nav-tree-item":      true,
 	}
 
-	seen := map[string]bool{}
-	for _, rel := range []string{
+	files := []string{
 		filepath.Join("ui", "gohtmx", "templates", "ely-patterns.html"),
 		filepath.Join("ui", "gohtmx", "templates", "ely-controls.html"),
-	} {
+	}
+	shadcnFiles, err := filepath.Glob(filepath.Join(root, "ui", "gohtmx", "templates", "shadcn-*.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range shadcnFiles {
+		rel, err := filepath.Rel(root, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, rel)
+	}
+
+	seen := map[string]bool{}
+	for _, rel := range files {
 		raw, err := os.ReadFile(filepath.Join(root, rel))
 		if err != nil {
 			t.Fatal(err)

@@ -72,7 +72,7 @@
   {{template "input" (dict "Type" "hidden" "Name" .Name "Value" .Value "Disabled" true "Attrs" (dict "data-ui-signature-value" ""))}}
   {{template "button" (dict "Type" "button" "Label" (tr . "ClearLabel" "clear" "Clear") "AriaLabel" (tr . "ClearAriaLabel" "clear_signature" "Clear signature") "Variant" "ghost" "Disabled" .Disabled "Attrs" (dict "data-ui-signature-clear" ""))}}
   <output data-ui-signature-count aria-live="polite">{{tr . "StrokesLabel" "zero_strokes" "0 strokes"}}</output>
-  <details class="ui-signature-typing"{{if .Value}} open{{end}}><summary>{{tr . "TypeSignatureLabel" "type_signature" "Type a signature"}}</summary>{{template "textarea" (dict "ID" (printf "%s-fallback" .ID) "Name" .Name "AriaLabel" (or .Label "Typed signature") "Value" .Value "Placeholder" .Placeholder "Required" .Required "Disabled" .Disabled)}}</details>
+  <details class="ui-signature-typing"{{if .Value}} open{{end}}><summary>{{or .TypeLabel (tr . "TypeSignatureLabel" "type_signature" "Type a signature")}}</summary>{{template "textarea" (dict "ID" (printf "%s-fallback" .ID) "Name" .Name "AriaLabel" (or .Label "Typed signature") "Value" .Value "Placeholder" .Placeholder "Required" .Required "Disabled" .Disabled)}}</details>
 </div>
 {{end}}
 
@@ -113,14 +113,14 @@
 {{end}}
 
 {{define "popover"}}
-<div class="ui-popover-wrap{{if .Class}} {{.Class}}{{end}}" data-ui-component="popover"{{if .ID}} id="{{.ID}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
+<div class="ui-popover-wrap{{if .Class}} {{.Class}}{{end}}" data-ui-component="popover"{{if .ID}} id="{{.ID}}"{{end}}{{if .Placement}} data-placement="{{.Placement}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
   {{template "button" (dict "Type" "button" "Label" .TriggerLabel "Body" .TriggerBody "Variant" (or .TriggerVariant "outline") "Size" .TriggerSize "Class" .TriggerClass "Disabled" .Disabled "PopoverTarget" (printf "%s-panel" .ID) "Attrs" (withProps .TriggerAttrs "aria-controls" (printf "%s-panel" .ID)))}}
   <div id="{{.ID}}-panel" class="ui-popover{{if .PanelClass}} {{.PanelClass}}{{end}}" popover="{{or .PopoverMode "auto"}}"{{if .Label}} aria-label="{{.Label}}"{{end}}{{range $k, $v := .PanelAttrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{if .Body}}{{.Body}}{{else}}{{.Content}}{{end}}</div>
 </div>
 {{end}}
 
 {{define "chip"}}
-{{if or .Dismissible .RemoveAttrs .Href}}<span {{attrs . "ui-chip"}}>{{if .Href}}<a class="ui-chip__link" href="{{.Href}}">{{if .Body}}{{.Body}}{{else}}{{.Label}}{{end}}</a>{{else}}<span>{{if .Body}}{{.Body}}{{else}}{{.Label}}{{end}}</span>{{end}}{{if or .Dismissible .RemoveAttrs}}<button type="button" class="ui-chip__remove" aria-label="{{or .RemoveAriaLabel (printf "%s %s" (tr . "RemoveLabel" "remove" "Remove") .Label)}}"{{range $k, $v := .RemoveAttrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>×</button>{{end}}</span>{{else}}<button type="button" {{attrs . "ui-chip"}} aria-pressed="{{if .Pressed}}true{{else}}false{{end}}"{{if .Name}} name="{{.Name}}"{{end}}{{if .Value}} value="{{.Value}}"{{end}}{{if .Disabled}} disabled{{end}}>{{if .Body}}{{.Body}}{{else}}{{.Label}}{{end}}</button>{{end}}
+{{$tone := or .Variant .Tone}}{{if or .Dismissible .RemoveAttrs .Href}}<span {{attrs . "ui-chip"}}{{if $tone}} data-tone="{{$tone}}"{{end}}{{if .Disabled}} aria-disabled="true"{{end}}>{{if .Href}}<a class="ui-chip__link"{{if .Disabled}} aria-disabled="true" tabindex="-1"{{else}} href="{{.Href}}"{{end}}>{{if .Body}}{{.Body}}{{else}}{{.Label}}{{end}}</a>{{else}}<span>{{if .Body}}{{.Body}}{{else}}{{.Label}}{{end}}</span>{{end}}{{if or .Dismissible .RemoveAttrs}}<button type="button" class="ui-chip__remove" aria-label="{{or .RemoveAriaLabel (printf "%s %s" (tr . "RemoveLabel" "remove" "Remove") .Label)}}"{{if .Disabled}} disabled{{end}}{{range $k, $v := .RemoveAttrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>×</button>{{end}}</span>{{else}}<button type="button" {{attrs . "ui-chip"}}{{if $tone}} data-tone="{{$tone}}"{{end}} aria-pressed="{{if .Pressed}}true{{else}}false{{end}}"{{if .Name}} name="{{.Name}}"{{end}}{{if .Value}} value="{{.Value}}"{{end}}{{if .Disabled}} disabled{{end}}>{{if .Body}}{{.Body}}{{else}}{{.Label}}{{end}}</button>{{end}}
 {{end}}
 
 {{define "chip-group"}}
@@ -134,8 +134,8 @@
 {{define "pin-bar"}}{{template "chip-group" .}}{{end}}
 
 {{define "skeleton"}}
-{{- $lines := .Lines -}}
-{{- if and $lines (gt $lines 1) -}}
+{{- $lines := or .Lines 0 -}}
+{{- if gt $lines 1 -}}
 <div {{attrs . "ui-skeleton-group"}} aria-hidden="true">{{range (seq $lines)}}<span class="ui-skeleton"{{if $.Variant}} data-variant="{{$.Variant}}"{{end}}{{if or $.Width $.Height}} style="{{if $.Width}}inline-size:{{$.Width}};{{end}}{{if $.Height}}block-size:{{$.Height}};{{end}}"{{end}}></span>{{end}}</div>
 {{- else -}}
 <span {{attrs . "ui-skeleton"}} aria-hidden="true"{{if .Variant}} data-variant="{{.Variant}}"{{end}}{{if or .Width .Height}} style="{{if .Width}}inline-size:{{.Width}};{{end}}{{if .Height}}block-size:{{.Height}};{{end}}"{{end}}></span>

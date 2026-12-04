@@ -16,7 +16,17 @@ export function createControl(name, attributes = {}, text = '') {
   const node = template.content.firstElementChild.cloneNode(true);
   const control = node.matches('input,textarea,select,button,.ui-toast,.ui-chip') ? node : node.querySelector('input,textarea,select,button,.ui-toast,.ui-chip');
   applyControlAttrs(control, attributes);
-  if (text !== '') control.textContent = text;
+  if (text !== '') {
+    if (name === 'toast') {
+      const contentEl = node.querySelector('.ui-toast__content');
+      if (contentEl) contentEl.textContent = text;
+    } else if (name === 'chip') {
+      const labelEl = node.matches('button') ? node : node.querySelector('a, span');
+      if (labelEl) labelEl.textContent = text;
+    } else if (!control.matches('input')) {
+      control.textContent = text;
+    }
+  }
   return node;
 }
 

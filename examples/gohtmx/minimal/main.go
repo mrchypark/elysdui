@@ -1,4 +1,4 @@
-// A read-only consumer example. Run with go run ./examples/minimal.
+// A read-only consumer example. Run with go run ./examples/gohtmx/minimal.
 package main
 
 import (

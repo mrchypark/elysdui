@@ -88,6 +88,9 @@ func KoreanLabels() map[string]string {
 		"exclude":             "제외",
 		"before":              "이전 값",
 		"after":               "변경 값",
+		"breadcrumb":          "탐색 경로",
+		"prev_month":          "이전 달",
+		"next_month":          "다음 달",
 	}
 }
 

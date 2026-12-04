@@ -70,7 +70,7 @@ func tableColumnInfo(v any) TableColumn {
 		if s, ok := col["Class"].(string); ok {
 			out.Class = s
 		}
-		if a, ok := col["Attrs"].(map[string]string); ok {
+		if a := mapStringAttrs(col["Attrs"]); len(a) > 0 {
 			out.Attrs = a
 		}
 		return out
@@ -144,7 +144,7 @@ func tableCellInfo(v any) TableCell {
 		if s, ok := cell["Class"].(string); ok {
 			out.Class = s
 		}
-		if a, ok := cell["Attrs"].(map[string]string); ok {
+		if a := mapStringAttrs(cell["Attrs"]); len(a) > 0 {
 			out.Attrs = a
 		}
 		return out
@@ -152,6 +152,24 @@ func tableCellInfo(v any) TableCell {
 		return TableCell{}
 	default:
 		return TableCell{Text: fmt.Sprint(v)}
+	}
+}
+
+func mapStringAttrs(v any) map[string]string {
+	switch m := v.(type) {
+	case map[string]string:
+		return m
+	case map[string]any:
+		out := make(map[string]string, len(m))
+		for k, val := range m {
+			if val == nil {
+				continue
+			}
+			out[k] = fmt.Sprint(val)
+		}
+		return out
+	default:
+		return nil
 	}
 }
 
@@ -299,6 +317,11 @@ func DefaultCompressionOptions() CompressionOptions {
 // dynamic data. Applications must separately opt in to compressing that data.
 func DefaultDynamicCompressionOptions() CompressionOptions {
 	return httpencoding.DefaultDynamicCompressionOptions()
+}
+
+// Assets returns the embedded static assets filesystem rooted at "assets".
+func Assets() (fs.FS, error) {
+	return fs.Sub(Files, "assets")
 }
 
 // Shared immutable assets are prepared once, even when several muxes bind them.
@@ -587,6 +610,20 @@ func Funcs() template.FuncMap {
 			case map[string]string:
 				for key, value := range src {
 					out[key] = value
+				}
+			default:
+				rv := reflect.ValueOf(source)
+				if rv.Kind() == reflect.Pointer && !rv.IsNil() {
+					rv = rv.Elem()
+				}
+				if rv.IsValid() && rv.Kind() == reflect.Struct {
+					rt := rv.Type()
+					for i := 0; i < rt.NumField(); i++ {
+						f := rt.Field(i)
+						if f.IsExported() {
+							out[f.Name] = rv.Field(i).Interface()
+						}
+					}
 				}
 			}
 			for i := 0; i < len(values); i += 2 {

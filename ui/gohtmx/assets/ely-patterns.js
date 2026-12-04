@@ -66,6 +66,7 @@
       if (root.dataset.uiPatternsReady) return;
       root.dataset.uiPatternsReady = 'true';
       const popup = root.querySelector('[popover]'), trigger = root.querySelector('[data-ui-menu-trigger]');
+      if (!popup || !trigger) return;
       if (!menuEventsReady) {
         window.addEventListener('scroll', repositionMenus, true);
         window.addEventListener('resize', repositionMenus);

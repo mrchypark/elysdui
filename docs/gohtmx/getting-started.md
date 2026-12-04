@@ -131,8 +131,9 @@ public dynamic compression for personalized or secret-bearing responses; see
 - **Unstyled/inert controls:** inspect asset 404s, include family assets up front, and
   verify root `/assets/` URLs. Use the shared swap-aware runtime, not a second initializer.
 - **Template error after startup:** parse overrides before the first execution; check
-  dictionary types and unsupported `Attrs` names. Only `data-*`, `aria-*`, `hx-*`
-  names pass the Go attribute allowlist. Attribute values remain escaped.
+  dictionary types and unsupported `Attrs` names. Only `data-*`, `aria-*`, `hx-*`,
+  `role`, and `draggable` (lowercase `[a-z0-9]+` segments) pass the Go attribute
+  allowlist. Attribute values remain escaped.
 - **HTMX replaces the entire page:** send the requested fragment for `HX-Request: true`
   and preserve the target ID; vary cached responses by `HX-Request`.
 - **Looks correct but does nothing externally:** implement and authorize the host handler.
