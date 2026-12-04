@@ -62,4 +62,21 @@ func TestElyDesignDefaultsAlignment(t *testing.T) {
 			t.Fatalf("ely-patterns.css missing Ely default %q", want)
 		}
 	}
+
+	// 3. No legacy landing-page or .button compatibility rules remain in input.css, app.css, or ely-controls.css
+	if strings.Contains(string(controlsCSS), ":not(.button)") {
+		t.Fatal("ely-controls.css still contains legacy :not(.button) guard")
+	}
+	for _, path := range []string{"assets/input.css", "assets/app.css"} {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		content := string(b)
+		for _, forbidden := range []string{".button[data-slot", ".button--quiet", ".button--danger", ".hero-copy", ".project-link", ".login-layout"} {
+			if strings.Contains(content, forbidden) {
+				t.Fatalf("%s still contains legacy rule %q", path, forbidden)
+			}
+		}
+	}
 }
