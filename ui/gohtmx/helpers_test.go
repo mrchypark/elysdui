@@ -22,13 +22,13 @@ func TestHelpersAttrsSlotAndTags(t *testing.T) {
 		"Class":     "extra",
 		"TitleAttr": "Hint",
 		"Hidden":    true,
-		"Attrs":     map[string]string{"role": "region", "draggable": "true", "data-x": "1"},
+		"Attrs":     map[string]string{"role": "region", "draggable": "true", "lang": "ko", "data-x": "1"},
 		"Body":      template.HTML(`<strong>Hi</strong>`),
 	}); err != nil {
 		t.Fatal(err)
 	}
 	got := out.String()
-	for _, want := range []string{`<aside `, `id="box-1"`, `class="base extra"`, `title="Hint"`, `hidden`, `data-x="1"`, `draggable="true"`, `role="region"`, `><strong>Hi</strong></aside>`} {
+	for _, want := range []string{`<aside `, `id="box-1"`, `class="base extra"`, `title="Hint"`, `hidden`, `data-x="1"`, `draggable="true"`, `lang="ko"`, `role="region"`, `><strong>Hi</strong></aside>`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in %s", want, got)
 		}
