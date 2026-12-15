@@ -303,3 +303,28 @@ fn submit_event_omits_disabled_drafts_without_erasing_them(cx: &mut TestAppConte
         assert_eq!(view.value("draft"), Some(&json!("private")));
     });
 }
+
+#[gpui::test]
+fn disabled_group_prevents_text_edits_and_enter(cx: &mut TestAppContext) {
+    cx.update(init_for_tests);
+    let (view, vcx) = load(
+        cx,
+        "disabled-group",
+        json!({
+            "id":"form","type":"form","children":[
+                {"id":"group","type":"layout/Card","props":{"disabled":true},"children":[
+                    {"id":"query","type":"input","props":{"name":"query","label":"Query","value":"seed"}}
+                ]},
+                {"id":"send","type":"button","props":{"type":"submit","label":"Send"}}
+            ]
+        }),
+    );
+    let input = vcx.debug_bounds("input-root").unwrap();
+    vcx.simulate_click(input.center(), Modifiers::none());
+    vcx.simulate_keystrokes("a enter");
+    vcx.run_until_parked();
+    vcx.read_entity(&view, |view, _| {
+        assert_eq!(view.value("query"), Some(&json!("seed")));
+        assert!(!view.events().iter().any(|e| e.event == "submit"));
+    });
+}

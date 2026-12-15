@@ -1472,7 +1472,8 @@ impl CatalogueView {
         };
         self._input_subs.clear();
         let mut specs = Vec::new();
-        collect_input_specs(&screen.root, &mut specs);
+        collect_input_specs(&screen.root, false, &mut specs);
+        self.locked_keys.extend(specs.iter().filter(|s| s.disabled).map(|s| s.key.clone()));
         let active_keys: BTreeSet<String> = specs.iter().map(|s| s.key.clone()).collect();
         self.inputs.retain(|k, _| active_keys.contains(k));
 
@@ -1663,6 +1664,7 @@ impl CatalogueView {
                             );
                         }
                     }
+                    InputEvent::Submit if this.locked_keys.contains(&key) => return,
                     InputEvent::Submit => {
                         if matches!(
                             navigation,
@@ -7194,11 +7196,11 @@ pub(crate) fn canonical_component_type(
     node_type.to_owned()
 }
 
-fn collect_input_specs(node: &ScreenNode, out: &mut Vec<InputSpec>) {
+fn collect_input_specs(node: &ScreenNode, inherited: bool, out: &mut Vec<InputSpec>) {
     if prop_bool(node, "hidden") {
         return;
     }
-    let disabled = prop_bool(node, "disabled") || prop_bool(node, "ariaDisabled");
+    let disabled = inherited || prop_disabled(node);
     let readonly = prop_bool(node, "readonly");
     if is_text_input_node(node)
         && !matches!(
@@ -7309,11 +7311,11 @@ fn collect_input_specs(node: &ScreenNode, out: &mut Vec<InputSpec>) {
         }
     }
     for child in &node.children {
-        collect_input_specs(child, out);
+        collect_input_specs(child, disabled || readonly, out);
     }
     for slot in node.slots.values() {
         for child in slot {
-            collect_input_specs(child, out);
+            collect_input_specs(child, disabled || readonly, out);
         }
     }
 }
