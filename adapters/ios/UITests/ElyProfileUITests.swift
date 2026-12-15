@@ -329,20 +329,20 @@ final class ElyProfileUITests: XCTestCase {
             predicate: NSPredicate(format: "exists == false OR hittable == false"), object: keyboard
         )
         let result = XCTWaiter.wait(for: [dismissed], timeout: 5)
-        if result != .completed {
-            let diagnostic = "Keyboard dismissal did not become visible within 5s. " +
-                "exists=\(keyboard.exists); hittable=\(keyboard.isHittable); " +
-                "keyboardFrame=\(String(describing: keyboard.frame)); " +
-                "appFrame=\(String(describing: app.frame))"
-            let attachment = XCTAttachment(string: diagnostic)
-            attachment.name = "Keyboard dismissal accessibility state"
-            attachment.lifetime = .keepAlways
-            add(attachment)
+        guard result != .completed else { return }
+        guard result == .timedOut else {
+            XCTFail("Keyboard dismissal waiter failed with result \(result)")
+            return
         }
-        XCTAssertEqual(result, .completed,
-                       "The native Return key must dismiss the visible keyboard before saving or taking screenshots. " +
-                       "exists=\(keyboard.exists); hittable=\(keyboard.isHittable); " +
-                       "keyboardFrame=\(String(describing: keyboard.frame)); " +
-                       "appFrame=\(String(describing: app.frame))")
+        // A slow accessibility snapshot can finish after the waiter times out.
+        // Requery before diagnosing a keyboard that may already be gone.
+        let remaining = app.keyboards.firstMatch
+        guard remaining.exists && remaining.isHittable else { return }
+        let diagnostic = "The native Return key did not dismiss the keyboard within 5s."
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "Keyboard dismissal accessibility state"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        XCTFail(diagnostic)
     }
 }
