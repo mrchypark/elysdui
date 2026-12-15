@@ -2621,6 +2621,7 @@
     }];
     NSDictionary *state = [self state];
     XCTAssertEqualObjects(state[@"theme"], @"dark");
+    XCTAssertEqualObjects(state[@"kit_theme"], @"dark");
     XCTAssertEqualObjects(state[@"reduced_motion"], @YES);
 }
 

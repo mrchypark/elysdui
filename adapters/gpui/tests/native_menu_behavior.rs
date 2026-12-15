@@ -65,6 +65,8 @@ fn menu_preserves_semantic_rows_and_raw_action_payload(cx: &mut TestAppContext) 
     assert_eq!(node(vcx, "Compact")["role"], "MenuItemRadio");
     assert!(vcx.debug_bounds("menu-row-Project").is_none());
     let nested = vcx.debug_bounds("menu-row-More").unwrap();
+    vcx.simulate_mouse_move(nested.center(), None, Modifiers::none());
+    vcx.run_until_parked();
     vcx.simulate_click(nested.center(), Modifiers::none());
     vcx.run_until_parked();
     assert!(vcx.debug_bounds("menu-row-Nested").is_some());

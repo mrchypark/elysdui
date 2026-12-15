@@ -12,8 +12,8 @@ use elysdui_gpui::{
 };
 use gpui::{
     App, AppContext, Bounds, Context, Entity, InteractiveElement, IntoElement, ParentElement,
-    Pixels, Render, StatefulInteractiveElement, Styled, Subscription, Window, WindowOptions, div,
-    px, canvas, rgb,
+    Pixels, Render, StatefulInteractiveElement, Styled, Subscription, TaskExt, Window,
+    WindowOptions, div, px, canvas, rgb,
 };
 use gpui::prelude::FluentBuilder;
 use gpui_mobile::mobile_events::{MobileEvent, TouchDeliveryPolicy, WindowInsets};
@@ -45,15 +45,21 @@ struct GalleryMedia;
 
 impl gpui::AssetSource for CatalogueMedia {
     fn load(&self, path: &str) -> gpui::Result<Option<std::borrow::Cow<'static, [u8]>>> {
+        if path.starts_with("icons/") {
+            return gpui_kit::assets::Assets.load(path);
+        }
         let root = PathBuf::from(std::env::var("HOME").unwrap_or_default()).join("Documents/catalogue-assets");
         let Some(path) = asset_path::asset_key(path, &root) else { return Ok(None) };
         Ok(Self::get(path).or_else(|| GalleryMedia::get(path)).map(|asset| asset.data))
     }
 
     fn list(&self, path: &str) -> gpui::Result<Vec<gpui::SharedString>> {
-        Ok(Self::iter().chain(GalleryMedia::iter()).map(|name| format!("/assets/{name}"))
-            .collect::<std::collections::BTreeSet<_>>().into_iter()
-            .filter(|name| name.starts_with(path)).map(Into::into).collect())
+        let mut paths = gpui_kit::assets::Assets.list(path)?;
+        let media = Self::iter().chain(GalleryMedia::iter())
+            .map(|name| format!("/assets/{name}"))
+            .collect::<std::collections::BTreeSet<_>>();
+        paths.extend(media.into_iter().filter(|name| name.starts_with(path)).map(gpui::SharedString::from));
+        Ok(paths)
     }
 }
 
@@ -551,7 +557,7 @@ impl Render for ValidationHost {
             }
         }
         let bounds: BTreeMap<_,_> = self.layouts.borrow().iter().map(|(id,bounds)| (id.clone(),json!({"x":f32::from(bounds.origin.x),"y":f32::from(bounds.origin.y),"width":f32::from(bounds.size.width),"height":f32::from(bounds.size.height)}))).collect();
-        let state = json!({"build_id":option_env!("SDUI_VALIDATION_BUILD_ID").unwrap_or("unversioned"),"capture_marker":format!("{:016x}",self.review_sequence),"capture_marker_bounds":self.capture_marker_bounds.map(|b|json!({"x":f32::from(b.origin.x),"y":f32::from(b.origin.y),"width":f32::from(b.size.width),"height":f32::from(b.size.height)})),"review_sequence":self.review_sequence,"review_error":self.review_error,"media_pending":media_pending,"media_errors":media_errors,"review_ready":self.review_frames>=4 && media_pending==0,"input_registration_ready":self.input_registration_ready,"scroll":{"x":f32::from(self.scroll.offset().x),"y":f32::from(self.scroll.offset().y),"max_y":f32::from(self.scroll.max_offset().y),"left":f32::from(self.scroll.bounds().origin.x),"top":f32::from(self.scroll.bounds().origin.y),"width":f32::from(self.scroll.bounds().size.width),"height":f32::from(self.scroll.bounds().size.height)},"mode":self.mode,"scene_rendered":self.scene_reported,"safe_area":{"top":f32::from(safe.top),"right":f32::from(safe.right),"bottom":f32::from(safe.bottom),"left":f32::from(safe.left)},"scene_state":self.scene.as_ref().map(|scene|scene.snapshot(cx)),"events":self.catalogue.read(cx).events(),"values":self.catalogue.read(cx).values(),"focused_input":self.catalogue.read(cx).focused_input(window,cx),"actions":self.observed_actions,"surface_host_requests":self.surface_host_requests.borrow().as_slice(),"bounds":bounds,"viewport":{"width":f32::from(viewport.width),"height":f32::from(viewport.height)},"keyboard_visible":self.insets.keyboard_visible,"keyboard":keyboard.map(|b|json!({"x":f32::from(b.origin.x),"y":f32::from(b.origin.y),"width":f32::from(b.size.width),"height":f32::from(b.size.height)})),"lifecycle":self.lifecycle,"theme":if cx.theme().is_dark(){"dark"}else{"light"},"reduced_motion":cx.theme().reduced_motion,"font_scale":self.font_scale,"fixture_index":self.next_fixture,"fixture_name":self.fixtures.get(self.next_fixture).map(|fixture|fixture.name.as_str()),"completed":self.completed,"error":self.catalogue.read(cx).last_error().or_else(||self.catalogue.read(cx).validation_error()),"a11y_debug":a11y_debug});
+        let state = json!({"build_id":option_env!("SDUI_VALIDATION_BUILD_ID").unwrap_or("unversioned"),"capture_marker":format!("{:016x}",self.review_sequence),"capture_marker_bounds":self.capture_marker_bounds.map(|b|json!({"x":f32::from(b.origin.x),"y":f32::from(b.origin.y),"width":f32::from(b.size.width),"height":f32::from(b.size.height)})),"review_sequence":self.review_sequence,"review_error":self.review_error,"media_pending":media_pending,"media_errors":media_errors,"review_ready":self.review_frames>=4 && media_pending==0,"input_registration_ready":self.input_registration_ready,"scroll":{"x":f32::from(self.scroll.offset().x),"y":f32::from(self.scroll.offset().y),"max_y":f32::from(self.scroll.max_offset().y),"left":f32::from(self.scroll.bounds().origin.x),"top":f32::from(self.scroll.bounds().origin.y),"width":f32::from(self.scroll.bounds().size.width),"height":f32::from(self.scroll.bounds().size.height)},"mode":self.mode,"scene_rendered":self.scene_reported,"safe_area":{"top":f32::from(safe.top),"right":f32::from(safe.right),"bottom":f32::from(safe.bottom),"left":f32::from(safe.left)},"scene_state":self.scene.as_ref().map(|scene|scene.snapshot(cx)),"events":self.catalogue.read(cx).events(),"values":self.catalogue.read(cx).values(),"focused_input":self.catalogue.read(cx).focused_input(window,cx),"actions":self.observed_actions,"surface_host_requests":self.surface_host_requests.borrow().as_slice(),"bounds":bounds,"viewport":{"width":f32::from(viewport.width),"height":f32::from(viewport.height)},"keyboard_visible":self.insets.keyboard_visible,"keyboard":keyboard.map(|b|json!({"x":f32::from(b.origin.x),"y":f32::from(b.origin.y),"width":f32::from(b.size.width),"height":f32::from(b.size.height)})),"lifecycle":self.lifecycle,"kit_theme":if gpui_kit::component::theme::Theme::global(cx).is_dark(){"dark"}else{"light"},"theme":if cx.theme().is_dark(){"dark"}else{"light"},"reduced_motion":cx.theme().reduced_motion,"font_scale":self.font_scale,"fixture_index":self.next_fixture,"fixture_name":self.fixtures.get(self.next_fixture).map(|fixture|fixture.name.as_str()),"completed":self.completed,"error":self.catalogue.read(cx).last_error().or_else(||self.catalogue.read(cx).validation_error()),"a11y_debug":a11y_debug});
         let mut state = state;
         if self.surface_host_test_mode {
             state["surface_host_requests"] =
@@ -652,16 +658,27 @@ impl Render for ValidationHost {
     }
 }
 
+fn set_design_mode(mode: Mode, cx: &mut App) {
+    use gpui_kit::component::theme::{Theme as KitTheme, ThemeMode};
+    let kit_mode = match mode {
+        Mode::Light => ThemeMode::Light,
+        Mode::Dark => ThemeMode::Dark,
+    };
+    KitTheme::change(kit_mode, None, cx);
+    Theme::set_mode_now(mode, cx);
+}
+
 fn open_window(cx: &mut App) {
-    gpui_kit::init(cx);
+    // Kit probes installed fonts at startup. Register Ely’s embedded families first.
     ely_gpui_component::init(cx).expect("initialize embedded Ely assets");
+    gpui_kit::init(cx);
     Theme::update(cx, |theme| {
         theme.touch_mode = true;
         theme.reduced_motion = std::env::var("SDUI_REDUCED_MOTION").is_ok_and(|value| value == "1");
     });
     let font_scale = apply_system_preferences(gpui_mobile::ios::system_preferences(), cx);
     if let Ok(theme) = std::env::var("SDUI_THEME") {
-        Theme::set_mode_now(
+        set_design_mode(
             if theme == "dark" {
                 Mode::Dark
             } else {
@@ -704,8 +721,7 @@ fn open_window(cx: &mut App) {
             .or_else(|| std::env::var("SDUI_FIXTURE_NAME").ok().and_then(|name|fixtures.iter().position(|fixture|fixture.name==name)))
             .unwrap_or(0).min(fixtures.len().saturating_sub(1))
     } else { 0 };
-    let handle = cx
-        .open_window(WindowOptions::default(), move |window, cx| {
+    cx.open_window(WindowOptions::default(), move |window, cx| {
             let layouts: Layout = Rc::new(RefCell::new(BTreeMap::new()));
             let actions = Rc::new(RefCell::new(Vec::new()));
             let surface_host_requests = Rc::new(RefCell::new(Vec::new()));
@@ -815,13 +831,13 @@ fn open_window(cx: &mut App) {
                 };
                 let appearance = cx.observe_window_appearance(window, move |_, window, cx| {
                     if std::env::var("SDUI_THEME").is_err() {
-                        Theme::set_mode_now(window.appearance().into(), cx);
+                        set_design_mode(window.appearance().into(), cx);
                     }
                     sync_system_chrome(cx);
                     cx.notify();
                 });
                 if std::env::var("SDUI_THEME").is_err() {
-                    Theme::set_mode_now(window.appearance().into(), cx);
+                    set_design_mode(window.appearance().into(), cx);
                 }
                 sync_system_chrome(cx);
                 ValidationHost {
@@ -896,8 +912,7 @@ fn open_window(cx: &mut App) {
             )));
             cx.new(|cx| gpui_kit::component::Root::new(host, window, cx))
         })
-        .expect("open simulator validation window");
-    let _ = handle;
+        .detach_and_log_err(cx);
 }
 
 #[cfg(target_os = "ios")]
