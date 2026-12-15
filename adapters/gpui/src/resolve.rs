@@ -136,7 +136,16 @@ impl<'a> Resolver<'a> {
             unstable: bool,
             regions: &mut BTreeSet<String>,
             targets: &mut Vec<String>,
+            depth: usize,
+            visits: &mut usize,
         ) -> Result<(), ScreenError> {
+            if depth > MAX_DEPTH {
+                return Err(err("Tree depth exceeds limit."));
+            }
+            *visits += 1;
+            if *visits > MAX_NODES {
+                return Err(err("Template expansion exceeds node limit."));
+            }
             let unstable = unstable || node.when.is_some() || node.repeat.is_some();
             if let Some(name) = &node.use_template {
                 let template = resolver
@@ -154,6 +163,8 @@ impl<'a> Resolver<'a> {
                     unstable,
                     regions,
                     targets,
+                    depth + 1,
+                    visits,
                 );
             }
             let contract = resolver
@@ -177,17 +188,18 @@ impl<'a> Resolver<'a> {
                 targets.push(event["target"].as_str().unwrap_or_default().to_owned());
             }
             for child in &node.children {
-                walk(resolver, child, rewrite, unstable, regions, targets)?;
+                walk(resolver, child, rewrite, unstable, regions, targets, depth + 1, visits)?;
             }
             for children in node.slots.values() {
                 for child in children {
-                    walk(resolver, child, rewrite, unstable, regions, targets)?;
+                    walk(resolver, child, rewrite, unstable, regions, targets, depth + 1, visits)?;
                 }
             }
             Ok(())
         }
         let mut regions = BTreeSet::new();
         let mut targets = Vec::new();
+        let mut visits = 0;
         walk(
             self,
             root,
@@ -195,6 +207,8 @@ impl<'a> Resolver<'a> {
             false,
             &mut regions,
             &mut targets,
+            1,
+            &mut visits,
         )?;
         for target in targets {
             if !regions.contains(&target) {
@@ -1110,6 +1124,7 @@ fn lookup(path: &str, data: &Value, scope: &Scope) -> Result<Option<Value>, Scre
                 Some(value) => value,
                 None => return Ok(None),
             },
+            Value::Null => return Ok(None),
             _ => {
                 return Err(err(format!(
                     "Binding '{path}' does not traverse an object or array."
@@ -1504,6 +1519,41 @@ mod tests {
         let result = resolve_screen(&screen(root), &json!({})).unwrap();
         assert_eq!(result.root.node_type, "basic/stack");
         assert!(result.root.children.is_empty());
+    }
+
+    #[test]
+    fn nullable_parent_is_missing_for_exists_condition() {
+        let mut root = node("region", "region");
+        let mut text = node("hidden", "text");
+        text.props.insert("text".into(), json!("x"));
+        text.when = Some(json!({"op":"exists","path":"/user/name"}));
+        root.children.push(text);
+        let result = resolve_screen(&screen(root), &json!({"user":null})).unwrap();
+        assert!(result.root.children.is_empty());
+    }
+
+    #[test]
+    fn template_validation_limits_expansion() {
+        let mut root = node("region", "region");
+        let mut use_template = node("use-0", "");
+        use_template.use_template = Some("template-0".into());
+        root.children.push(use_template);
+        let mut source = screen(root);
+        for index in 0..10 {
+            let next = index + 1;
+            source.templates.insert(
+                format!("template-{index}"),
+                json!({"root":{"id":format!("root-{index}"),"type":"stack","children":[{"id":format!("left-{index}"),"use":format!("template-{next}")},{"id":format!("right-{index}"),"use":format!("template-{next}")}]}}),
+            );
+        }
+        source.templates.insert(
+            "template-10".into(),
+            json!({"root":{"id":"leaf","type":"text","props":{"text":"x"}}}),
+        );
+        assert_eq!(
+            resolve_screen(&source, &json!({})).unwrap_err().message,
+            "Template expansion exceeds node limit."
+        );
     }
 
     #[test]

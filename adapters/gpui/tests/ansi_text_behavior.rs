@@ -74,6 +74,19 @@ fn ansi_text_renders_caller_spans_and_preserves_empty_span_fallback(cx: &mut Tes
 }
 
 #[gpui::test]
+fn ansi_text_ignores_non_ascii_seven_byte_span_color(cx: &mut TestAppContext) {
+    cx.update(init_for_tests);
+    let (_, vcx) = load(
+        cx,
+        json!({"ansiSpans":[{"tone":"red","color":"#€abc","text":"safe output"}]}),
+    );
+    assert!(
+        vcx.debug_bounds("terminal-ansi-text").is_some(),
+        "a non-ASCII color must not prevent ANSI text from rendering"
+    );
+}
+
+#[gpui::test]
 fn ansi_text_fixture_pair_has_distinct_accessibility_scopes(cx: &mut TestAppContext) {
     cx.update(init_for_tests);
     let fixture_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

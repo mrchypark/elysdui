@@ -775,7 +775,9 @@ impl CatalogueView {
             }
         }
         mark(&replacement, request.request_id, &mut self.render_versions);
-        self.pending_actions.remove(&request.target);
+        if let Some(region) = runtime::find_node(&current.root, &request.target) {
+            self.pending_actions.retain(|target, _| runtime::find_node(region, target).is_none());
+        }
         self.accept_screen(candidate, Some(&request.target), window, cx);
         Ok(true)
     }
@@ -947,7 +949,10 @@ impl CatalogueView {
             }
             self.values.insert(node_id.to_owned(), value.clone());
         }
-        let detail = json!({"value": value, "action": value.get("action").and_then(Value::as_str).or_else(|| value.as_str()).unwrap_or(event)});
+        let mut detail = value.as_object().cloned().unwrap_or_default();
+        detail.entry("value").or_insert_with(|| value.clone());
+        detail.entry("action").or_insert_with(|| json!(value.as_str().unwrap_or(event)));
+        let detail = Value::Object(detail);
         self.push_event(CatalogueEvent {
             node_id: node_id.to_owned(),
             component_type: component_type.to_owned(),
@@ -6232,7 +6237,10 @@ impl CatalogueView {
                                 _ => String::new(),
                             };
                             if let Some(color) = span.get("color").and_then(Value::as_str) {
-                                if color.len() == 7 && color.starts_with('#') {
+                                if color.len() == 7
+                                    && color.starts_with('#')
+                                    && color[1..].bytes().all(|byte| byte.is_ascii_hexdigit())
+                                {
                                     if let (Ok(red), Ok(green), Ok(blue)) = (
                                         u8::from_str_radix(&color[1..3], 16),
                                         u8::from_str_radix(&color[3..5], 16),

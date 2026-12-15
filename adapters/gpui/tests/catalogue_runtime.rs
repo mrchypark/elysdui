@@ -2,7 +2,7 @@ use ely_gpui_component::init_for_tests;
 use elysdui_gpui::{
     catalogue::{CatalogueContract, CatalogueRegistry, CatalogueView},
     dashboard::{Screen, ScreenNode},
-    runtime::ActionRequest,
+    runtime::{self, ActionRequest},
 };
 use gpui::{AppContext, Modifiers, TestAppContext};
 use serde_json::{Value, json};
@@ -246,6 +246,68 @@ fn action_responses_replace_only_the_target_and_reject_stale_or_invalid_updates(
             );
             assert_eq!(view.value("outside"), Some(&json!("draft")));
             assert_eq!(view.value("inside"), Some(&json!("new")));
+        })
+    });
+}
+
+#[gpui::test]
+fn parent_response_invalidates_pending_descendant_response(cx: &mut TestAppContext) {
+    cx.update(init_for_tests);
+    let (view, mut vcx) = cx.add_window_view(|_, _| CatalogueView::new());
+    let source = screen(json!({
+        "version": "1", "id": "nested-actions",
+        "root": {
+            "id": "root", "type": "layout/Stack", "children": [{
+                "id": "parent", "type": "region", "children": [
+                    {
+                        "id": "child", "type": "region", "children": [{
+                            "id": "child-action", "type": "basic/button", "props": { "label": "Child" },
+                            "events": [{ "on": "click", "action": "child", "target": "child" }]
+                        }]
+                    },
+                    {
+                        "id": "parent-action", "type": "basic/button", "props": { "label": "Parent" },
+                        "events": [{ "on": "click", "action": "parent", "target": "parent" }]
+                    }
+                ]
+            }]
+        }
+    }));
+    vcx.update(|window, cx| {
+        view.update(cx, |view, cx| view.load_screen(source, window, cx).unwrap())
+    });
+    vcx.run_until_parked();
+    click(&mut vcx, "cat-btn-child-action");
+    click(&mut vcx, "cat-btn-parent-action");
+
+    vcx.update(|window, cx| {
+        view.update(cx, |view, cx| {
+            let actions = view.drain_actions();
+            let child = &actions[0];
+            let parent = &actions[1];
+            let parent_replacement: ScreenNode = serde_json::from_value(json!({
+                "id": "parent", "type": "region", "children": [{
+                    "id": "child", "type": "region", "children": [{
+                        "id": "fresh", "type": "text", "props": { "text": "fresh" }
+                    }]
+                }]
+            }))
+            .unwrap();
+            let child_replacement: ScreenNode = serde_json::from_value(json!({
+                "id": "child", "type": "region", "children": [{
+                    "id": "stale", "type": "text", "props": { "text": "stale" }
+                }]
+            }))
+            .unwrap();
+
+            assert!(view
+                .apply_action_response(parent, parent_replacement, window, cx)
+                .unwrap());
+            assert!(!view
+                .apply_action_response(child, child_replacement, window, cx)
+                .unwrap());
+            assert!(runtime::find_node(&view.screen().unwrap().root, "fresh").is_some());
+            assert!(runtime::find_node(&view.screen().unwrap().root, "stale").is_none());
         })
     });
 }

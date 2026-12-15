@@ -170,10 +170,16 @@ pub fn successful_controls(
             .unwrap_or("text");
         let choice = input_type == "checkbox"
             || input_type == "radio"
-            || kind == "checkbox"
-            || kind == "switch"
-            || kind.ends_with("/Checkbox")
-            || kind.ends_with("/Switch");
+            || matches!(
+                kind,
+                "checkbox"
+                    | "switch"
+                    | "basic/checkbox"
+                    | "basic/switch"
+                    | "forms/Checkbox"
+                    | "forms/CheckboxCard"
+                    | "forms/Switch"
+            );
         let multi_select = matches!(kind, "basic/multi-select" | "forms/MultiSelect");
         let single_select = matches!(
             kind,
@@ -532,6 +538,30 @@ mod tests {
                 ("flag".into(), vec![json!("yes")]),
                 ("title".into(), vec![json!("draft")]),
                 ("title.dir".into(), vec![json!("rtl")]),
+            ])
+        );
+    }
+
+    #[test]
+    fn successful_controls_submit_checked_basic_choices_with_declared_values() {
+        let root = node(json!({"id":"form","type":"form","children":[
+            {"id":"enabled","type":"basic/checkbox","props":{"name":"enabled","value":"yes"}},
+            {"id":"disabled","type":"basic/checkbox","props":{"name":"disabled","value":"no","checked":true}},
+            {"id":"notifications","type":"basic/switch","props":{"name":"notifications","value":"enabled"}},
+            {"id":"muted","type":"basic/switch","props":{"name":"muted","value":"muted","checked":true}}
+        ]}));
+        let values = BTreeMap::from([
+            ("enabled".into(), json!(true)),
+            ("disabled".into(), json!(false)),
+            ("notifications".into(), json!(true)),
+            ("muted".into(), json!(false)),
+        ]);
+
+        assert_eq!(
+            successful_controls(&root, &values),
+            BTreeMap::from([
+                ("enabled".into(), vec![json!("yes")]),
+                ("notifications".into(), vec![json!("enabled")]),
             ])
         );
     }
