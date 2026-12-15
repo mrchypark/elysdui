@@ -16,7 +16,7 @@ runtime_shaders = ["ely-gpui-component/runtime_shaders"]
 test-support = ["ely-gpui-component/test-support"]
 
 [dependencies]
-ely-gpui-component = { git = "https://github.com/mrchypark/Ely-GPUI-Components", rev = "eb035745f3cd719562179a8d0c022f45d54b9146", default-features = false }
+ely-gpui-component = { git = "https://github.com/mrchypark/Ely-GPUI-Components", rev = "7765dcffa1fc89dc2fcb4d3d4b4d88eb30c59ce2", default-features = false }
 base64 = "0.22"
 flate2 = "1"
 gpui = { package = "gpui-fast", version = "=0.1.20", default-features = false, features = ["stacker"] }
@@ -37,7 +37,7 @@ sha2 = "0.10"
 url = "2"
 
 [dev-dependencies]
-ely-gpui-component = { git = "https://github.com/mrchypark/Ely-GPUI-Components", rev = "eb035745f3cd719562179a8d0c022f45d54b9146", default-features = false, features = ["test-support"] }
+ely-gpui-component = { git = "https://github.com/mrchypark/Ely-GPUI-Components", rev = "7765dcffa1fc89dc2fcb4d3d4b4d88eb30c59ce2", default-features = false, features = ["test-support"] }
 
 [patch.crates-io]
 gpui-base = { path = "vendor/gpui-base" }
