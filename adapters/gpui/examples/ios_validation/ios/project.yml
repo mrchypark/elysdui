@@ -1,0 +1,108 @@
+name: SDUIValidation
+options:
+  bundleIdPrefix: dev.elysdui.gpui
+  deploymentTarget:
+    iOS: '16.0'
+  xcodeVersion: '16.0'
+
+settings:
+  base:
+    IPHONEOS_DEPLOYMENT_TARGET: '16.0'
+    TARGETED_DEVICE_FAMILY: '1,2'
+    GENERATE_INFOPLIST_FILE: NO
+    CLANG_ENABLE_OBJC_ARC: YES
+    ENABLE_DEBUG_DYLIB: NO
+    DEAD_CODE_STRIPPING: NO
+    CODE_SIGN_STYLE: Manual
+    'CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]': NO
+
+targets:
+  SDUIValidation:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: ${GPUI_MOBILE_ROOT}/example/ios/main.m
+        type: file
+        buildPhase: sources
+      - path: ${GPUI_MOBILE_ROOT}/example/ios/LaunchScreen.storyboard
+        type: file
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.elysdui.gpui.validation
+        PRODUCT_NAME: SDUIValidation
+        INFOPLIST_FILE: App/Info.plist
+        HEADER_SEARCH_PATHS:
+          - ${GPUI_MOBILE_ROOT}/example/ios
+        GCC_PREPROCESSOR_DEFINITIONS:
+          - USE_GPUI_RUST=1
+          - gpui_ios_run_demo=gpui_ios_run_sdui
+          - '$(inherited)'
+        OTHER_LDFLAGS:
+          - -force_load
+          - ${SDUI_RUST_LIBRARY}
+          - -lc++
+          - -liconv
+          - -lresolv
+          - -lz
+          - -framework UIKit
+          - -framework Metal
+          - -framework MetalKit
+          - -framework QuartzCore
+          - -framework CoreGraphics
+          - -framework CoreText
+          - -framework CoreFoundation
+          - -framework Foundation
+          - -framework Security
+          - -framework SystemConfiguration
+          - -framework Network
+          - -framework AudioToolbox
+          - -framework WebKit
+          - -framework CoreMedia
+          - -framework AVFoundation
+          - -framework LocalAuthentication
+          - -framework QuickLook
+          - -framework ImageIO
+          - -framework UniformTypeIdentifiers
+          - -framework Speech
+          - -framework AppTrackingTransparency
+          - -framework Contacts
+          - -framework EventKit
+          - -framework StoreKit
+          - -framework CoreMotion
+          - -framework MediaPlayer
+          - -framework MapKit
+          - -framework CoreLocation
+          - -framework Photos
+          - -framework PhotosUI
+          - -framework CoreVideo
+          - -framework CoreBluetooth
+          - -framework CoreHaptics
+          - -framework UserNotifications
+          - -ObjC
+
+  SDUIValidationUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: SDUIValidation
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: dev.elysdui.gpui.validation.uitests
+        TEST_TARGET_NAME: SDUIValidation
+
+schemes:
+  SDUIValidation:
+    build:
+      targets:
+        SDUIValidation: all
+        SDUIValidationUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [SDUIValidationUITests]

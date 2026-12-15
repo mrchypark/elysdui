@@ -42,6 +42,139 @@ func TestGeneratedYearDurationKeepIntegerCallerBoundsWithoutFixtureMax(t *testin
 	}
 }
 
+func TestGeneratedThemeEditorAllowsFractionalSliderValuesForPrimaryAndAlias(t *testing.T) {
+	manifest, _, err := Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, contract := range manifest.Contracts {
+		if contract.Name != "theme/ThemeEditor" && contract.Name != "theme/ThemeProvider" {
+			continue
+		}
+		for _, key := range []string{"radius", "fontScale"} {
+			if property := contract.Properties[key]; property.Type != "number" {
+				t.Errorf("%s %s = %q, want number for fractional slider values", contract.Name, key, property.Type)
+			}
+		}
+		seen[contract.Name] = true
+	}
+	if len(seen) != 2 {
+		t.Fatalf("missing ThemeEditor primary or alias contract: %v", seen)
+	}
+}
+
+func TestGeneratedConnectionManagerAllowsItsTypedDevtoolsState(t *testing.T) {
+	manifest, _, err := Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, contract := range manifest.Contracts {
+		if contract.Name != "devtools/ConnectionManager" {
+			continue
+		}
+		devtools := contract.Properties["devtools"]
+		if devtools.Type != "object" || devtools.AdditionalProperties != nil {
+			t.Fatalf("ConnectionManager Devtools must remain a closed object: %+v", devtools)
+		}
+		connections := devtools.Properties["connections"]
+		editing := devtools.Properties["editing"]
+		if connections.Items == nil || editing.Type != "object" {
+			t.Fatalf("ConnectionManager editing object missing: %+v", editing)
+		}
+		for key := range connections.Items.Properties {
+			if _, ok := editing.Properties[key]; !ok {
+				t.Errorf("editing lost connection field %q", key)
+			}
+		}
+		test := devtools.Properties["test"]
+		for key, want := range map[string]string{"state": "string", "ms": "number", "error": "string"} {
+			if got := test.Properties[key].Type; got != want {
+				t.Errorf("test.%s = %q, want %q", key, got, want)
+			}
+		}
+		return
+	}
+	t.Fatal("missing ConnectionManager contract")
+}
+
+func TestGeneratedTableStructureEditorKeepsEditableFieldPropertiesClosed(t *testing.T) {
+	manifest, _, err := Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, contract := range manifest.Contracts {
+		if contract.Name != "devtools/TableStructureEditor" {
+			continue
+		}
+		devtools := contract.Properties["devtools"]
+		if devtools.Type != "object" || devtools.AdditionalProperties != nil {
+			t.Fatalf("TableStructureEditor Devtools must remain a closed object: %+v", devtools)
+		}
+		fields := devtools.Properties["fields"]
+		if fields.Type != "array" || fields.Items == nil || fields.Items.Type != "object" || fields.Items.AdditionalProperties != nil {
+			t.Fatalf("TableStructureEditor fields must remain closed objects: %+v", fields)
+		}
+		for key, want := range map[string]string{"nullable": "boolean", "default": "string"} {
+			if got := fields.Items.Properties[key].Type; got != want {
+				t.Errorf("fields.*.%s = %q, want %q", key, got, want)
+			}
+		}
+		return
+	}
+	t.Fatal("missing TableStructureEditor contract")
+}
+
+func TestGeneratedWhiteboardKeepsRoundTrippableShapeGeometryClosed(t *testing.T) {
+	manifest, _, err := Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, contract := range manifest.Contracts {
+		if contract.Name != "canvas/Whiteboard" {
+			continue
+		}
+		scene := contract.Properties["canvasScene"]
+		if scene.Type != "object" || scene.AdditionalProperties != nil {
+			t.Fatalf("Whiteboard canvasScene must remain a closed object: %+v", scene)
+		}
+		shapes := scene.Properties["shapes"]
+		if shapes.Type != "array" || shapes.Items == nil || shapes.Items.Type != "object" || shapes.Items.AdditionalProperties != nil {
+			t.Fatalf("Whiteboard shapes must remain closed objects: %+v", shapes)
+		}
+		for key, want := range map[string]string{"stroke": "number", "hidden": "boolean", "locked": "boolean"} {
+			if got := shapes.Items.Properties[key].Type; got != want {
+				t.Errorf("shapes.*.%s = %q, want %q", key, got, want)
+			}
+		}
+		for key := range map[string]struct{}{"x": {}, "y": {}, "w": {}, "h": {}} {
+			if got := shapes.Items.Properties[key].Type; got != "number" {
+				t.Errorf("shapes.*.%s = %q, want number", key, got)
+			}
+		}
+		points := shapes.Items.Properties["points"]
+		if points.Type != "array" || points.Items == nil || points.Items.Type != "object" || points.Items.AdditionalProperties != nil {
+			t.Fatalf("Whiteboard shape points must remain closed objects: %+v", points)
+		}
+		for key := range map[string]struct{}{"x": {}, "y": {}} {
+			if got := points.Items.Properties[key].Type; got != "number" {
+				t.Errorf("points.*.%s = %q, want number", key, got)
+			}
+		}
+		view := scene.Properties["view"]
+		if view.Type != "object" || view.AdditionalProperties != nil {
+			t.Fatalf("Whiteboard view must remain a closed object: %+v", view)
+		}
+		for key := range map[string]struct{}{"x": {}, "y": {}, "zoom": {}} {
+			if got := view.Properties[key].Type; got != "number" {
+				t.Errorf("view.%s = %q, want number", key, got)
+			}
+		}
+		return
+	}
+	t.Fatal("missing Whiteboard contract")
+}
+
 func TestGeneratedStepperAndStateFixtureValues(t *testing.T) {
 	manifest, fixtures, err := Build()
 	if err != nil {

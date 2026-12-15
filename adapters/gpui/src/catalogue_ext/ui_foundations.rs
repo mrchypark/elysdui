@@ -15,8 +15,8 @@ use ely_gpui_component::{
     },
     forms::{
         Choice, CronEditor, FontPicker, GradientEditor, GradientStop, IconPicker, Input,
-        InputAddon, InputEvent, InputGroup, MentionInput, MonthPicker, ScrubInput, TextInput,
-        TransferList, mention_highlights,
+        InputAddon, InputEvent, InputGroup, MentionInput, MonthPicker, NumberInput, QuarterPicker,
+        ScrubInput, TextInput, TransferList, WeekPicker, YearPicker, mention_highlights,
     },
     i18n::SkipLink,
     interaction::Resizable,
@@ -28,8 +28,8 @@ use ely_gpui_component::{
     lists::{InfiniteList, ListItem, SortableList, SwipeAction, SwipeableListItem, VirtualList},
     menus::{Menu, MenuItem, PieItem, PieMenu, SearchableMenu},
     navigation::{
-        Anchor, Command, CommandPalette, NavigationMenu, QuickOpen, QuickSwitcher, SearchPalette,
-        Sections, TableOfContents,
+        Anchor, Command, CommandPalette, NavGroup, NavItem, NavigationMenu, QuickOpen,
+        QuickSwitcher, SearchPalette, Sections, TabPlacement, TableOfContents, Tabs,
     },
     onboarding::{
         FeedbackWidget, HelpArticle, HelpPanel, KeyboardShortcutCheatsheet, OnboardingStep,
@@ -63,13 +63,52 @@ use serde_json::{Value, json};
 use crate::{
     catalogue::{
         CatalogueView, best_body, best_label, best_title, extract_choices, extract_item_objects,
-        non_empty_or, prop_bool, prop_f64, prop_str, value_to_f64,
+        non_empty_or, prop_bool, prop_disabled, prop_f64, prop_str, value_to_f64,
     },
     dashboard::ScreenNode,
 };
 
 #[derive(Debug)]
 struct UiError(String);
+
+fn format_runs(node: &ScreenNode, make: impl Fn(&Value) -> AnyElement) -> Option<AnyElement> {
+    let runs = node.props.get("formats")?.as_array()?;
+    if runs.is_empty() {
+        return None;
+    }
+    let mut stack = v_stack().gap_2();
+    for (index, run) in runs.iter().enumerate() {
+        let label = run.get("label").and_then(Value::as_str).unwrap_or_default();
+        let selector = format!("typography-format-run-{}-{index}", node.id);
+        stack = stack.child(
+            div()
+                .debug_selector(move || selector)
+                .flex()
+                .flex_wrap()
+                .min_w_0()
+                .gap_2()
+                .child(
+                    div()
+                        .debug_selector({
+                            let selector = format!("typography-format-value-{}-{index}", node.id);
+                            move || selector
+                        })
+                        .min_w_0()
+                        .child(make(run)),
+                )
+                .child(
+                    div()
+                        .debug_selector({
+                            let selector = format!("typography-format-label-{}-{index}", node.id);
+                            move || selector
+                        })
+                        .min_w_0()
+                        .child(Label::new(label)),
+                ),
+        );
+    }
+    Some(stack.into_any_element())
+}
 
 impl fmt::Display for UiError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -84,10 +123,12 @@ struct HeldInput {
     _sub: Subscription,
 }
 
+const MAX_STATIC_STR_BYTES: usize = 128;
+
 fn static_str(raw: &str, fallback: &'static str) -> &'static str {
     static INTERNED: OnceLock<Mutex<BTreeSet<&'static str>>> = OnceLock::new();
     let trimmed = raw.trim();
-    if trimmed.is_empty() {
+    if trimmed.is_empty() || trimmed.len() > MAX_STATIC_STR_BYTES {
         return fallback;
     }
     let cache = INTERNED.get_or_init(|| Mutex::new(BTreeSet::new()));
@@ -103,6 +144,20 @@ fn static_str(raw: &str, fallback: &'static str) -> &'static str {
     let leaked: &'static str = Box::leak(trimmed.to_owned().into_boxed_str());
     set.insert(leaked);
     leaked
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn static_str_rejects_long_values_without_changing_normal_values() {
+        assert_eq!(static_str(" EUR ", "USD"), "EUR");
+        assert_eq!(
+            static_str(&"x".repeat(MAX_STATIC_STR_BYTES + 1), "USD"),
+            "USD"
+        );
+    }
 }
 
 fn icon_by_name(name: Option<&str>, fallback: IconName) -> IconName {
@@ -387,7 +442,7 @@ pub(crate) fn render(
 ) -> Option<AnyElement> {
     let eid = eid.clone();
     let state_key = state_key.to_owned();
-    let disabled = prop_bool(node, "disabled");
+    let disabled = prop_disabled(node);
 
     let el: AnyElement = match kind {
         "buttons/QuickActions" => {
@@ -512,6 +567,7 @@ pub(crate) fn render(
             let sk = state_key.clone();
             let ntype = node.node_type.clone();
             ErrorBoundary::new(eid, res)
+                .disabled(prop_disabled(node))
                 .on_retry(move |_, cx| {
                     emit_event(&v, &sk, &ntype, "change", json!("recovered"), cx);
                 })
@@ -764,7 +820,7 @@ pub(crate) fn render(
             let runs = prop_f64(node, "max")
                 .map(|v| (v as usize).clamp(1, 10))
                 .unwrap_or(3);
-            let mut editor = CronEditor::new(eid, &input).runs(runs);
+            let mut editor = CronEditor::new(eid, &input).runs(runs).disabled(disabled);
             if let Some(now_str) = prop_str(node, "now")
                 && let Ok(ts) = now_str.parse::<Timestamp>()
             {
@@ -844,6 +900,7 @@ pub(crate) fn render(
             let sk = state_key.clone();
             let ntype = node.node_type.clone();
             GradientEditor::new(eid, stops)
+                .disabled(prop_disabled(node))
                 .on_change(move |next, _, cx| {
                     let out: Vec<Value> = next.iter().map(|s| json!({ "at": s.at })).collect();
                     emit_event(&v, &sk, &ntype, "change", Value::Array(out), cx);
@@ -900,6 +957,7 @@ pub(crate) fn render(
                         Button::new(SharedString::from(format!("{eid}-sfx")), suffix)
                             .size(ControlSize::Sm)
                             .variant(ButtonVariant::Ghost)
+                            .disabled(disabled)
                             .on_click(move |_, _, cx| {
                                 emit_event(&v, &nid, &ntype, "ely:action", json!(act), cx);
                             }),
@@ -951,27 +1009,172 @@ pub(crate) fn render(
                 .and_then(Value::as_str)
                 .map(ToOwned::to_owned)
                 .or_else(|| prop_str(node, "value"));
-            let parsed = raw.as_deref().and_then(|s| {
-                let (y, m) = s.split_once('-')?;
-                let year = y.trim().parse::<i16>().ok()?.clamp(1900, 2100);
-                let month = m.trim().parse::<i8>().ok()?.clamp(1, 12);
-                Some((year, month))
-            });
+            let blocked = disabled || prop_bool(node, "readonly");
             let v = view.clone();
-            let sk = state_key.clone();
+            let sk = state_key.to_owned();
             let ntype = node.node_type.clone();
-            MonthPicker::new(eid, parsed)
-                .on_change(move |(y, m), _, cx| {
-                    emit_event(
-                        &v,
-                        &sk,
-                        &ntype,
-                        "change",
-                        json!(format!("{y:04}-{m:02}")),
-                        cx,
-                    );
-                })
-                .into_any_element()
+            match node.node_type.as_str() {
+                "forms/QuarterPicker" => {
+                    let has_year_field = prop_str(node, "year")
+                        .is_some_and(|year| !year.is_empty())
+                        || prop_str(node, "yearLabel").is_some_and(|label| !label.is_empty());
+                    let year_key = format!("{state_key}:year");
+                    let raw_year = view_state
+                        .value(&year_key)
+                        .and_then(Value::as_str)
+                        .map(ToOwned::to_owned)
+                        .or_else(|| prop_str(node, "year"));
+                    let configured_year = raw_year
+                        .as_deref()
+                        .and_then(|year| year.parse::<i16>().ok());
+                    let initial_year = configured_year.unwrap_or_else(|| jiff::Zoned::now().year());
+                    let quarter = raw
+                        .as_deref()
+                        .and_then(|raw| raw.strip_prefix('Q'))
+                        .and_then(|raw| raw.parse::<i8>().ok())
+                        .filter(|q| (1..=4).contains(q));
+                    let picked_year_key = year_key.clone();
+                    let picked_year_view = view.clone();
+                    let quarter_picker =
+                        QuarterPicker::new(eid.clone(), quarter.map(|q| (initial_year, q)))
+                            .disabled(blocked)
+                            .on_change(move |(year, q), _, cx| {
+                                if has_year_field {
+                                    let _ = picked_year_view.update(cx, |view, cx| {
+                                        view.set_value(
+                                            &picked_year_key,
+                                            json!(year.to_string()),
+                                            cx,
+                                        );
+                                    });
+                                }
+                                emit_event(&v, &sk, &ntype, "change", json!(format!("Q{q}")), cx);
+                            });
+                    if !has_year_field {
+                        quarter_picker.into_any_element()
+                    } else {
+                        let label = prop_str(node, "yearLabel")
+                            .filter(|label| !label.is_empty())
+                            .unwrap_or_else(|| "Year".into());
+                        let year_state_key = year_key.clone();
+                        let year_view = view.clone();
+                        let mut year_input = NumberInput::new(
+                            (gpui::ElementId::from(eid.clone()), "quarter-year"),
+                            f64::from(initial_year),
+                        )
+                        .range(f64::from(i16::MIN), f64::from(i16::MAX))
+                        .label(label.clone())
+                        .disabled(blocked)
+                        .on_change(move |year, _, cx| {
+                            let year = year as i16;
+                            let _ = year_view.update(cx, |view, cx| {
+                                view.set_value(&year_state_key, json!(year.to_string()), cx);
+                            });
+                        });
+                        if configured_year.is_none() {
+                            year_input = year_input.blank("Year");
+                        }
+                        v_stack()
+                            .gap_1()
+                            .child(quarter_picker)
+                            .child(
+                                div()
+                                    .debug_selector(|| "quarter-year-label".into())
+                                    .child(label),
+                            )
+                            .child(
+                                div()
+                                    .debug_selector(|| "quarter-year-input".into())
+                                    .child(year_input),
+                            )
+                            .into_any_element()
+                    }
+                }
+                "forms/YearPicker" => {
+                    let min = prop_str(node, "min").and_then(|year| year.parse::<i16>().ok());
+                    let max = prop_str(node, "max").and_then(|year| year.parse::<i16>().ok());
+                    let year = raw.as_deref().and_then(|raw| raw.parse::<i16>().ok());
+                    YearPicker::new(eid.clone(), year)
+                        .disabled(blocked)
+                        .on_change(move |year, _, cx| {
+                            if min.is_none_or(|min| year >= min)
+                                && max.is_none_or(|max| year <= max)
+                            {
+                                emit_event(&v, &sk, &ntype, "change", json!(year.to_string()), cx)
+                            }
+                        })
+                        .into_any_element()
+                }
+                "forms/WeekPicker" => {
+                    let parse = |raw: &str| {
+                        let (year, week) = raw.split_once("-W")?;
+                        jiff::civil::ISOWeekDate::new(
+                            year.parse().ok()?,
+                            week.parse().ok()?,
+                            jiff::civil::Weekday::Monday,
+                        )
+                        .ok()
+                        .map(|week| week.date())
+                    };
+                    let date = raw.as_deref().and_then(parse);
+                    let min = prop_str(node, "min").as_deref().and_then(parse);
+                    let max = prop_str(node, "max")
+                        .as_deref()
+                        .and_then(parse)
+                        .and_then(|date| date.checked_add(jiff::Span::new().days(6)).ok());
+                    let selected = date.map(|date| {
+                        let week = date.iso_week_date();
+                        (week.year(), week.week())
+                    });
+                    WeekPicker::new(eid.clone(), selected)
+                        .range(min, max)
+                        .disabled(blocked)
+                        .on_change(move |(year, week), _, cx| {
+                            emit_event(
+                                &v,
+                                &sk,
+                                &ntype,
+                                "change",
+                                json!(format!("{year:04}-W{week:02}")),
+                                cx,
+                            );
+                        })
+                        .into_any_element()
+                }
+                _ => {
+                    let parse_month = |raw: &str| {
+                        let (year, month) = raw.split_once('-')?;
+                        Some((
+                            year.parse::<i16>().ok()?,
+                            month
+                                .parse::<i8>()
+                                .ok()
+                                .filter(|month| (1..=12).contains(month))?,
+                        ))
+                    };
+                    let min = prop_str(node, "min").as_deref().and_then(parse_month);
+                    let max = prop_str(node, "max").as_deref().and_then(parse_month);
+                    let parsed = raw.as_deref().and_then(|s| parse_month(s));
+                    MonthPicker::new(eid.clone(), parsed)
+                        .disabled(blocked)
+                        .on_change(move |(y, m), _, cx| {
+                            let picked = (y, m);
+                            if min.is_none_or(|min| picked >= min)
+                                && max.is_none_or(|max| picked <= max)
+                            {
+                                emit_event(
+                                    &v,
+                                    &sk,
+                                    &ntype,
+                                    "change",
+                                    json!(format!("{y:04}-{m:02}")),
+                                    cx,
+                                )
+                            }
+                        })
+                        .into_any_element()
+                }
+            }
         }
         "forms/ScrubInput" => {
             let label = non_empty_or(&best_label(node), "Value");
@@ -1154,6 +1357,7 @@ pub(crate) fn render(
         "layout/Dock" => {
             let items = extract_string_items(node);
             let center_text = best_body(node).unwrap_or_else(|| "Center".into());
+            let compact = window.viewport_size().width < window.rem_size() * 48.;
             let dock = window.use_keyed_state(
                 (gpui::ElementId::from(eid.clone()), "dock"),
                 cx,
@@ -1172,6 +1376,10 @@ pub(crate) fn render(
                         },
                         |id, _, cx| {
                             div()
+                                .debug_selector({
+                                    let selector = format!("catalogue-dock-panel-{id}");
+                                    move || selector.clone()
+                                })
                                 .p_2()
                                 .text_size(cx.theme().text_size(TextSize::Sm))
                                 .text_color(cx.theme().colors.fg_muted)
@@ -1179,7 +1387,8 @@ pub(crate) fn render(
                                 .into_any_element()
                         },
                         cx,
-                    );
+                    )
+                    .compact(compact);
                     if items.is_empty() {
                         d.add(
                             DockPanel {
@@ -1217,7 +1426,13 @@ pub(crate) fn render(
                     d
                 },
             );
-            div().w_full().h(px(280.)).child(dock).into_any_element()
+            dock.update(cx, |dock, cx| dock.set_compact(compact, cx));
+            div()
+                .debug_selector(|| "catalogue-dock".into())
+                .w_full()
+                .h(px(280.))
+                .child(dock)
+                .into_any_element()
         }
         "layout/Drawer" => {
             let open = prop_open(view_state, &state_key, node);
@@ -1450,7 +1665,12 @@ pub(crate) fn render(
                 let v = view.clone();
                 let nid = node.id.clone();
                 let ntype = node.node_type.clone();
-                let act = lbl.clone();
+                let value = lbl.clone();
+                let action = item
+                    .get("href")
+                    .and_then(Value::as_str)
+                    .unwrap_or(&lbl)
+                    .to_owned();
                 sb = sb.child(
                     Button::new(
                         SharedString::from(format!("{eid}-si-{idx}")),
@@ -1459,8 +1679,13 @@ pub(crate) fn render(
                     .icon(icon)
                     .size(ControlSize::Sm)
                     .variant(ButtonVariant::Ghost)
+                    .debug_selector({
+                        let selector = format!("catalogue-sidebar-item-{eid}-{idx}");
+                        move || selector.clone()
+                    })
                     .on_click(move |_, _, cx| {
-                        emit_event(&v, &nid, &ntype, "ely:action", json!(act), cx);
+                        emit_event(&v, &nid, &ntype, "change", json!(value), cx);
+                        emit_event(&v, &nid, &ntype, "ely:action", json!(action), cx);
                     }),
                 );
             }
@@ -1616,6 +1841,7 @@ pub(crate) fn render(
                     PaneGroup::new(|id, _, _| Label::new(format!("Pane {id}")).into_any_element())
                 },
             );
+            panes.update(cx, |panes, cx| panes.set_disabled(disabled, cx));
             let saved = window.use_keyed_state(
                 (gpui::ElementId::from(eid.clone()), "ws-saved"),
                 cx,
@@ -1897,16 +2123,13 @@ pub(crate) fn render(
                 }
             }
             let label = non_empty_or(&best_label(node), "Menu");
-            let mut sm = SearchableMenu::new(eid, label, menu);
-            if let Some(ph) = prop_str(node, "placeholder") {
-                sm = sm.placeholder(ph);
-            }
-            if let Some(icon) = prop_str(node, "icon") {
-                sm = sm.icon(icon_by_name(Some(&icon), IconName::FolderOpen));
-            }
+            let mut sm = SearchableMenu::new(eid, label, menu).disabled(disabled);
+            if let Some(ph) = prop_str(node, "placeholder") { sm = sm.placeholder(ph); }
+            if let Some(icon) = prop_str(node, "icon") { sm = sm.icon(icon_by_name(Some(&icon), IconName::FolderOpen)); }
             sm.into_any_element()
         }
         "navigation/Anchor" => {
+            let compact = window.viewport_size().width < window.rem_size() * 48.;
             let scroll = window
                 .use_keyed_state(
                     (gpui::ElementId::from(eid.clone()), "anc-sh"),
@@ -1924,8 +2147,13 @@ pub(crate) fn render(
             let mut toc = TableOfContents::new(SharedString::from(format!("{eid}-toc")), &sections);
             let mut body_col = div()
                 .id(SharedString::from(format!("{eid}-anc-scroll")))
+                .debug_selector({
+                    let id = node.id.clone();
+                    move || format!("anchor-body-{id}")
+                })
                 .flex_1()
-                .h(px(180.))
+                .min_h_0()
+                .min_w_0()
                 .overflow_y_scroll()
                 .track_scroll(&scroll)
                 .flex()
@@ -1933,9 +2161,18 @@ pub(crate) fn render(
                 .gap_3();
             if items.is_empty() {
                 toc = toc.entry("s1", non_empty_or(&best_title(node), "Section 1"), 0);
-                body_col = body_col.child(Anchor::new(&sections, "s1").child(Paragraph::new(
-                    best_body(node).unwrap_or_else(|| "Section".into()),
-                )));
+                body_col = body_col.child(
+                    Anchor::new(&sections, "s1").child(
+                        div()
+                            .debug_selector({
+                                let id = node.id.clone();
+                                move || format!("anchor-section-{id}-0")
+                            })
+                            .child(Paragraph::new(
+                                best_body(node).unwrap_or_else(|| "Section".into()),
+                            )),
+                    ),
+                );
             } else {
                 for (idx, item) in items.iter().enumerate() {
                     let val =
@@ -1949,6 +2186,11 @@ pub(crate) fn render(
                     body_col = body_col.child(
                         Anchor::new(&sections, val).child(
                             v_stack()
+                                .debug_selector({
+                                    let id = node.id.clone();
+                                    move || format!("anchor-section-{id}-{idx}")
+                                })
+                                .min_w_0()
                                 .gap_1()
                                 .child(Label::new(lbl))
                                 .child(Paragraph::new(text)),
@@ -1956,13 +2198,31 @@ pub(crate) fn render(
                     );
                 }
             }
-            h_stack()
-                .items_start()
-                .gap_4()
-                .w_full()
-                .child(toc)
-                .child(body_col)
-                .into_any_element()
+            let toc = div()
+                .debug_selector({
+                    let id = node.id.clone();
+                    move || format!("anchor-toc-{id}")
+                })
+                .child(toc);
+            if compact {
+                v_stack()
+                    .items_start()
+                    .gap_3()
+                    .w_full()
+                    .h_full()
+                    .min_h_0()
+                    .child(toc)
+                    .child(body_col.w_full().flex_1().min_h_0())
+                    .into_any_element()
+            } else {
+                h_stack()
+                    .items_start()
+                    .gap_4()
+                    .w_full()
+                    .child(toc)
+                    .child(body_col)
+                    .into_any_element()
+            }
         }
         "navigation/CommandPalette" => {
             let open = prop_open(view_state, &state_key, node);
@@ -1972,6 +2232,10 @@ pub(crate) fn render(
             let ntype = node.node_type.clone();
             let mut stack = v_stack().gap_2().child(
                 Button::new(SharedString::from(format!("{eid}-open")), label)
+                    .debug_selector({
+                        let id = node.id.clone();
+                        move || format!("catalogue-palette-open-{id}")
+                    })
                     .variant(ButtonVariant::Secondary)
                     .disabled(disabled)
                     .on_click(move |_, _, cx| {
@@ -2007,6 +2271,12 @@ pub(crate) fn render(
                     let icon =
                         icon_by_name(item.get("icon").and_then(Value::as_str), IconName::Terminal);
                     let mut cmd = Command::new(val, lbl).icon(icon);
+                    if item.get("disabled").and_then(Value::as_bool) == Some(true) {
+                        cmd = cmd.disabled();
+                    }
+                    if item.get("selected").and_then(Value::as_bool) == Some(true) {
+                        cmd = cmd.selected();
+                    }
                     if let Some(raw_sc) = item.get("shortcut").and_then(Value::as_str)
                         && let Some(norm) = normalize_keystroke(raw_sc)
                     {
@@ -2020,7 +2290,7 @@ pub(crate) fn render(
                 for (grp, cmds) in grouped {
                     palette = palette.group(grp, cmds);
                 }
-                stack = stack.child(palette);
+                stack = stack.child(palette.disabled(disabled));
             }
             stack.into_any_element()
         }
@@ -2029,9 +2299,12 @@ pub(crate) fn render(
             let v = view.clone();
             let sk = state_key.clone();
             let ntype = node.node_type.clone();
-            let mut nav = NavigationMenu::new(eid).on_select(move |val, _, cx| {
-                emit_event(&v, &sk, &ntype, "change", json!(val.to_string()), cx);
-            });
+            let mut nav =
+                NavigationMenu::new(eid)
+                    .disabled(disabled)
+                    .on_select(move |val, _, cx| {
+                        emit_event(&v, &sk, &ntype, "change", json!(val.to_string()), cx);
+                    });
             if items.is_empty() {
                 nav = nav.entry("Menu", [Choice::new("home", "Home")]);
             } else {
@@ -2059,6 +2332,9 @@ pub(crate) fn render(
                                     if let Some(icon) = l.get("icon").and_then(Value::as_str) {
                                         ch = ch.icon(icon_by_name(Some(icon), IconName::Compass));
                                     }
+                                    if l.get("disabled").and_then(Value::as_bool) == Some(true) {
+                                        ch = ch.disabled();
+                                    }
                                     ch
                                 })
                                 .collect()
@@ -2067,39 +2343,308 @@ pub(crate) fn render(
                     if links.is_empty() {
                         links.push(Choice::new(format!("entry-{idx}"), elbl.clone()));
                     }
-                    nav = nav.entry(elbl, links);
+                    nav = nav.entry(elbl, links).entry_disabled(
+                        entry.get("disabled").and_then(Value::as_bool) == Some(true),
+                    );
                 }
             }
             nav.into_any_element()
         }
+        "basic/tabs" | "navigation/Tabs" => {
+            let item_str = |item: &serde_json::Map<String, Value>, keys: &[&str]| {
+                keys.iter().find_map(|key| {
+                    item.get(*key)
+                        .and_then(Value::as_str)
+                        .map(ToOwned::to_owned)
+                })
+            };
+            let raw = extract_item_objects(node);
+            let mut choices = Vec::new();
+            for (idx, item) in raw.iter().enumerate() {
+                let label = item_str(item, &["label", "title"])
+                    .unwrap_or_else(|| format!("Tab {}", idx + 1));
+                let value = item_str(item, &["value", "id"]).unwrap_or_else(|| label.clone());
+                let mut choice = Choice::new(value, label);
+                if let Some(note) = item_str(item, &["note"]) {
+                    choice = choice.note(note);
+                }
+                if let Some(icon) = item.get("icon").and_then(Value::as_str) {
+                    choice = choice.icon(icon_by_name(Some(icon), IconName::Circle));
+                }
+                if disabled || item.get("disabled").and_then(Value::as_bool) == Some(true) {
+                    choice = choice.disabled();
+                }
+                choices.push(choice);
+            }
+            if choices.is_empty() {
+                return Some(div().into_any_element());
+            }
+            let selected = view_state
+                .value(&state_key)
+                .and_then(Value::as_str)
+                .map(ToOwned::to_owned)
+                .or_else(|| prop_str(node, "value"))
+                .or_else(|| {
+                    raw.iter().find_map(|item| {
+                        (item.get("selected").and_then(Value::as_bool) == Some(true))
+                            .then(|| item_str(item, &["value", "id", "label"]))
+                            .flatten()
+                    })
+                })
+                .or_else(|| {
+                    choices
+                        .iter()
+                        .find(|choice| !choice.disabled)
+                        .map(|choice| choice.value.to_string())
+                })
+                .unwrap_or_else(|| choices[0].value.to_string());
+            let panel = raw
+                .iter()
+                .find(|item| {
+                    item_str(item, &["value", "id", "label"]).as_deref() == Some(selected.as_str())
+                })
+                .and_then(|item| item_str(item, &["content", "text", "body"]));
+            let mut tabs = Tabs::new(
+                gpui::ElementId::from(eid.clone()),
+                choices,
+                selected.clone(),
+            )
+            .strip_debug_selector(format!("catalogue-tabs-strip-{}", node.id));
+            if let Some(panel) = panel {
+                tabs = tabs.panel(
+                    div()
+                        .debug_selector({
+                            let id = node.id.clone();
+                            move || format!("catalogue-tabs-panel-{id}")
+                        })
+                        .child(Paragraph::new(panel)),
+                );
+            }
+            tabs = tabs.placement(match prop_str(node, "placement").as_deref() {
+                Some("left") => TabPlacement::Left,
+                Some("bottom") => TabPlacement::Bottom,
+                _ => TabPlacement::Top,
+            });
+            if !disabled {
+                let v = view.clone();
+                let sk = state_key.clone();
+                let ntype = node.node_type.clone();
+                tabs = tabs.on_change(move |picked, _, cx| {
+                    emit_event(&v, &sk, &ntype, "change", json!(picked.to_string()), cx);
+                });
+                if let Some(action) = prop_str(node, "contextAction") {
+                    let v = view.clone();
+                    let nid = node.id.clone();
+                    let ntype = node.node_type.clone();
+                    tabs = tabs.on_context(move |value, point, _, cx| {
+                        emit_event(
+                            &v,
+                            &nid,
+                            &ntype,
+                            "ely:action",
+                            json!({"action": action, "value": value.as_ref(), "x": f32::from(point.x), "y": f32::from(point.y)}),
+                            cx,
+                        );
+                    });
+                }
+            }
+            tabs.into_any_element()
+        }
+        "navigation/Sidebar Navigation" => {
+            let item_str = |item: &serde_json::Map<String, Value>, keys: &[&str]| {
+                keys.iter().find_map(|key| {
+                    item.get(*key)
+                        .and_then(Value::as_str)
+                        .map(ToOwned::to_owned)
+                })
+            };
+            let item_bool = |item: &serde_json::Map<String, Value>, key: &str| {
+                item.get(key).and_then(Value::as_bool) == Some(true)
+            };
+            let folded = prop_bool(node, "folded");
+            let active_key = view_state
+                .value(&state_key)
+                .and_then(Value::as_str)
+                .map(ToOwned::to_owned);
+            let mut sidebar = Sidebar::new(gpui::ElementId::from(format!("{eid}-sidebar")), folded);
+            let mut selected_content = None;
+            for (ix, item) in extract_item_objects(node).iter().enumerate() {
+                let label =
+                    item_str(item, &["label"]).unwrap_or_else(|| format!("Item {}", ix + 1));
+                let value = item_str(item, &["value"]).unwrap_or_else(|| label.clone());
+                let icon = icon_by_name(item.get("icon").and_then(Value::as_str), IconName::Circle);
+                let active = active_key.as_deref() == Some(value.as_str())
+                    || (active_key.is_none()
+                        && item.get("selected").and_then(Value::as_bool) == Some(true));
+                if active {
+                    selected_content = item_str(item, &["content"]);
+                }
+                let v = view.clone();
+                let sk = state_key.clone();
+                let ntype = node.node_type.clone();
+                let href = item_str(item, &["href"]);
+                let mut nav = NavItem::new(
+                    SharedString::from(format!("{eid}-sidebar-{ix}")),
+                    icon,
+                    label,
+                )
+                .active(active)
+                .folded(folded)
+                .on_click(move |_, cx| {
+                    emit_event(&v, &sk, &ntype, "change", json!(value), cx);
+                    if let Some(href) = &href {
+                        emit_event(&v, &sk, &ntype, "ely:action", json!(href), cx);
+                    }
+                });
+                if let Some(count) = item_str(item, &["count"]).filter(|count| !count.is_empty()) {
+                    nav = nav.count(count);
+                }
+                sidebar = sidebar.child(nav);
+            }
+            for (group_ix, group) in node
+                .props
+                .get("groups")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_object)
+                .enumerate()
+            {
+                let title = item_str(group, &["label", "value"])
+                    .unwrap_or_else(|| format!("Group {}", group_ix + 1));
+                let initial_open = !item_bool(group, "collapsed");
+                let open_state = window.use_keyed_state(
+                    (
+                        gpui::ElementId::from(eid.clone()),
+                        format!("sidebar-group-{group_ix}"),
+                    ),
+                    cx,
+                    |_, _| initial_open,
+                );
+                let mut nav_group = NavGroup::new(
+                    SharedString::from(format!("{eid}-sidebar-group-{group_ix}")),
+                    title,
+                    *open_state.read(cx),
+                )
+                .folded(folded);
+                let toggle = open_state.clone();
+                nav_group = nav_group.on_toggle(move |open, _, cx| {
+                    toggle.update(cx, |current, cx| {
+                        *current = open;
+                        cx.notify();
+                    });
+                });
+                for (item_ix, item) in group
+                    .get("items")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_object)
+                    .enumerate()
+                {
+                    let label = item_str(item, &["label"])
+                        .unwrap_or_else(|| format!("Item {}", item_ix + 1));
+                    let value = item_str(item, &["value"]).unwrap_or_else(|| label.clone());
+                    let icon = icon_by_name(item_str(item, &["icon"]).as_deref(), IconName::Folder);
+                    let active = active_key.as_deref() == Some(value.as_str())
+                        || (active_key.is_none() && item_bool(item, "selected"));
+                    if active {
+                        selected_content = item_str(item, &["content"]);
+                    }
+                    let v = view.clone();
+                    let sk = state_key.clone();
+                    let ntype = node.node_type.clone();
+                    let href = item_str(item, &["href"]);
+                    let mut nav = NavItem::new(
+                        SharedString::from(format!("{eid}-sidebar-{group_ix}-{item_ix}")),
+                        icon,
+                        label,
+                    )
+                    .active(active)
+                    .folded(folded)
+                    .on_click(move |_, cx| {
+                        emit_event(&v, &sk, &ntype, "change", json!(value), cx);
+                        if let Some(href) = &href {
+                            emit_event(&v, &sk, &ntype, "ely:action", json!(href), cx);
+                        }
+                    });
+                    if let Some(count) =
+                        item_str(item, &["count"]).filter(|count| !count.is_empty())
+                    {
+                        nav = nav.count(count);
+                    }
+                    nav_group = nav_group.child(nav);
+                }
+                sidebar = sidebar.child(nav_group);
+            }
+            let content = selected_content.unwrap_or_default();
+            h_stack()
+                .gap_2()
+                .h(px(240.))
+                .child(sidebar)
+                .when(!content.is_empty(), |stack| {
+                    stack.child(
+                        div()
+                            .debug_selector({
+                                let selector = format!("catalogue-sidebar-content-{eid}");
+                                move || selector.clone()
+                            })
+                            .child(
+                                Card::new().header(CardHeader::new("Content").description(content)),
+                            ),
+                    )
+                })
+                .into_any_element()
+        }
         "navigation/QuickOpen" => {
             let open = prop_open(view_state, &state_key, node);
+            let hide_trigger = prop_bool(node, "hideTrigger") || prop_bool(node, "triggerless");
             let label = non_empty_or(&best_label(node), "Go to file");
             let v_open = view.clone();
             let sk_open = state_key.clone();
             let ntype = node.node_type.clone();
-            let mut stack = v_stack().gap_2().child(
-                Button::new(SharedString::from(format!("{eid}-open")), label)
-                    .variant(ButtonVariant::Secondary)
-                    .disabled(disabled)
-                    .on_click(move |_, _, cx| {
-                        emit_event(&v_open, &sk_open, &ntype, "change", json!(true), cx);
-                    }),
-            );
+            let mut stack = v_stack().gap_2();
+            if !hide_trigger {
+                stack = stack.child(
+                    Button::new(SharedString::from(format!("{eid}-open")), label)
+                        .debug_selector({
+                            let id = node.id.clone();
+                            move || format!("catalogue-palette-open-{id}")
+                        })
+                        .variant(ButtonVariant::Secondary)
+                        .disabled(disabled)
+                        .on_click(move |_, _, cx| {
+                            emit_event(&v_open, &sk_open, &ntype, "change", json!(true), cx);
+                        }),
+                );
+            }
             if open {
                 let items = extract_item_objects(node);
                 let mut paths = Vec::new();
                 let mut recent = Vec::new();
+                let mut selected = None;
                 for item in &items {
                     let p =
                         str_from_obj(item, &["value", "label"]).unwrap_or_else(|| "main.rs".into());
                     if item.get("recent").and_then(Value::as_bool) == Some(true) {
                         recent.push(p.clone());
                     }
-                    paths.push(p);
+                    let mut choice = Choice::new(
+                        p.clone(),
+                        str_from_obj(item, &["label", "title"]).unwrap_or_else(|| p.clone()),
+                    );
+                    if item.get("disabled").and_then(Value::as_bool) == Some(true) {
+                        choice = choice.disabled();
+                    }
+                    if selected.is_none()
+                        && item.get("selected").and_then(Value::as_bool) == Some(true)
+                    {
+                        selected = Some(p.clone());
+                    }
+                    paths.push(choice);
                 }
                 if paths.is_empty() {
-                    paths.push("src/lib.rs".into());
+                    paths.push(Choice::new("src/lib.rs", "src/lib.rs"));
                 }
                 let v_close = view.clone();
                 let sk_close = state_key.clone();
@@ -2107,11 +2652,13 @@ pub(crate) fn render(
                 let v_pick = view.clone();
                 let nid_pick = node.id.clone();
                 let ntype3 = node.node_type.clone();
-                stack = stack.child(
-                    QuickOpen::new(eid, paths, move |_, cx| {
+                let mut quick_open =
+                    QuickOpen::new(eid, std::iter::empty::<SharedString>(), move |_, cx| {
                         emit_event(&v_close, &sk_close, &ntype2, "change", json!(false), cx);
                     })
                     .recent(recent)
+                    .items(paths)
+                    .disabled(disabled)
                     .on_open(move |path, _, cx| {
                         emit_event(
                             &v_pick,
@@ -2121,26 +2668,38 @@ pub(crate) fn render(
                             json!(path.to_string()),
                             cx,
                         );
-                    }),
-                );
+                    });
+                if let Some(selected) = selected {
+                    quick_open = quick_open.selected(selected);
+                }
+                stack = stack.child(quick_open);
             }
             stack.into_any_element()
         }
         "navigation/QuickSwitcher" => {
             let open = prop_open(view_state, &state_key, node);
+            let hide_trigger = prop_bool(node, "hideTrigger") || prop_bool(node, "triggerless");
             let label = non_empty_or(&best_label(node), "Switch");
             let v_open = view.clone();
             let sk_open = state_key.clone();
             let ntype = node.node_type.clone();
-            let mut stack = v_stack().gap_2().child(
-                Button::new(SharedString::from(format!("{eid}-open")), label)
-                    .variant(ButtonVariant::Secondary)
-                    .disabled(disabled)
-                    .on_click(move |_, _, cx| {
-                        emit_event(&v_open, &sk_open, &ntype, "change", json!(true), cx);
-                    }),
-            );
+            let mut stack = v_stack().gap_2();
+            if !hide_trigger {
+                stack = stack.child(
+                    Button::new(SharedString::from(format!("{eid}-open")), label)
+                        .debug_selector({
+                            let id = node.id.clone();
+                            move || format!("catalogue-palette-open-{id}")
+                        })
+                        .variant(ButtonVariant::Secondary)
+                        .disabled(disabled)
+                        .on_click(move |_, _, cx| {
+                            emit_event(&v_open, &sk_open, &ntype, "change", json!(true), cx);
+                        }),
+                );
+            }
             if open {
+                let mut selected = None;
                 let items: Vec<Choice> = extract_item_objects(node)
                     .iter()
                     .enumerate()
@@ -2155,6 +2714,14 @@ pub(crate) fn render(
                         if let Some(icon) = o.get("icon").and_then(Value::as_str) {
                             ch = ch.icon(icon_by_name(Some(icon), IconName::FileText));
                         }
+                        if o.get("disabled").and_then(Value::as_bool) == Some(true) {
+                            ch = ch.disabled();
+                        }
+                        if selected.is_none()
+                            && o.get("selected").and_then(Value::as_bool) == Some(true)
+                        {
+                            selected = Some(ch.value.clone());
+                        }
                         ch
                     })
                     .collect();
@@ -2164,97 +2731,119 @@ pub(crate) fn render(
                 let v_sw = view.clone();
                 let nid_sw = node.id.clone();
                 let ntype3 = node.node_type.clone();
-                stack = stack.child(
-                    QuickSwitcher::new(eid, items, move |_, cx| {
-                        emit_event(&v_close, &sk_close, &ntype2, "change", json!(false), cx);
-                    })
-                    .on_switch(move |val, _, cx| {
-                        emit_event(
-                            &v_sw,
-                            &nid_sw,
-                            &ntype3,
-                            "ely:action",
-                            json!(val.to_string()),
-                            cx,
-                        );
-                    }),
-                );
+                let mut switcher = QuickSwitcher::new(eid, items, move |_, cx| {
+                    emit_event(&v_close, &sk_close, &ntype2, "change", json!(false), cx);
+                })
+                .disabled(disabled)
+                .on_switch(move |val, _, cx| {
+                    emit_event(
+                        &v_sw,
+                        &nid_sw,
+                        &ntype3,
+                        "ely:action",
+                        json!(val.to_string()),
+                        cx,
+                    );
+                });
+                if let Some(selected) = selected {
+                    switcher = switcher.selected(selected);
+                }
+                stack = stack.child(switcher);
             }
             stack.into_any_element()
         }
         "navigation/SearchPalette" => {
             let open = prop_open(view_state, &state_key, node);
+            let hide_trigger = prop_bool(node, "hideTrigger") || prop_bool(node, "triggerless");
             let label = non_empty_or(&best_label(node), "Search");
             let v_open = view.clone();
             let sk_open = state_key.clone();
             let ntype = node.node_type.clone();
-            let mut stack = v_stack().gap_2().child(
-                Button::new(SharedString::from(format!("{eid}-open")), label)
-                    .variant(ButtonVariant::Secondary)
-                    .disabled(disabled)
-                    .on_click(move |_, _, cx| {
-                        emit_event(&v_open, &sk_open, &ntype, "change", json!(true), cx);
-                    }),
-            );
+            let mut stack = v_stack().gap_2();
+            if !hide_trigger {
+                stack = stack.child(
+                    Button::new(SharedString::from(format!("{eid}-open")), label)
+                        .debug_selector({
+                            let id = node.id.clone();
+                            move || format!("catalogue-palette-open-{id}")
+                        })
+                        .variant(ButtonVariant::Secondary)
+                        .disabled(disabled)
+                        .on_click(move |_, _, cx| {
+                            emit_event(&v_open, &sk_open, &ntype, "change", json!(true), cx);
+                        }),
+                );
+            }
             if open {
                 let all_items = extract_item_objects(node);
+                let selected = all_items.iter().find_map(|item| {
+                    (item.get("selected").and_then(Value::as_bool) == Some(true))
+                        .then(|| str_from_obj(item, &["value", "id", "label"]))
+                        .flatten()
+                });
                 let v_close = view.clone();
                 let sk_close = state_key.clone();
                 let ntype2 = node.node_type.clone();
                 let v_pick = view.clone();
                 let nid_pick = node.id.clone();
                 let ntype3 = node.node_type.clone();
-                stack = stack.child(
-                    SearchPalette::new(
-                        eid,
-                        move |query| {
-                            let q = query.trim().to_ascii_lowercase();
-                            let mut grouped: BTreeMap<String, Vec<Choice>> = BTreeMap::new();
-                            for (idx, item) in all_items.iter().enumerate() {
-                                let lbl = str_from_obj(item, &["label", "title"])
-                                    .unwrap_or_else(|| format!("Result {}", idx + 1));
-                                let note = str_from_obj(item, &["content", "note"]);
-                                if !q.is_empty()
-                                    && !lbl.to_ascii_lowercase().contains(&q)
-                                    && !note
-                                        .as_deref()
-                                        .is_some_and(|n| n.to_ascii_lowercase().contains(&q))
-                                {
-                                    continue;
-                                }
-                                let grp = str_from_obj(item, &["group"])
-                                    .unwrap_or_else(|| "Results".into());
-                                let val = str_from_obj(item, &["value", "id"])
-                                    .unwrap_or_else(|| lbl.clone());
-                                let mut ch = Choice::new(val, lbl);
-                                if let Some(n) = note {
-                                    ch = ch.note(n);
-                                }
-                                if let Some(icon) = item.get("icon").and_then(Value::as_str) {
-                                    ch = ch.icon(icon_by_name(Some(icon), IconName::Search));
-                                }
-                                grouped.entry(grp).or_default().push(ch);
+                let mut search = SearchPalette::new(
+                    eid,
+                    move |query| {
+                        let q = query.trim().to_ascii_lowercase();
+                        let mut grouped: BTreeMap<String, Vec<Choice>> = BTreeMap::new();
+                        for (idx, item) in all_items.iter().enumerate() {
+                            let lbl = str_from_obj(item, &["label", "title"])
+                                .unwrap_or_else(|| format!("Result {}", idx + 1));
+                            let note = str_from_obj(item, &["content", "note"]);
+                            if !q.is_empty()
+                                && !lbl.to_ascii_lowercase().contains(&q)
+                                && !note
+                                    .as_deref()
+                                    .is_some_and(|n| n.to_ascii_lowercase().contains(&q))
+                            {
+                                continue;
                             }
-                            grouped
-                                .into_iter()
-                                .map(|(g, list)| (SharedString::from(g), list))
-                                .collect()
-                        },
-                        move |_, cx| {
-                            emit_event(&v_close, &sk_close, &ntype2, "change", json!(false), cx);
-                        },
-                    )
-                    .on_open(move |val, _, cx| {
-                        emit_event(
-                            &v_pick,
-                            &nid_pick,
-                            &ntype3,
-                            "ely:action",
-                            json!(val.to_string()),
-                            cx,
-                        );
-                    }),
-                );
+                            let grp =
+                                str_from_obj(item, &["group"]).unwrap_or_else(|| "Results".into());
+                            let val =
+                                str_from_obj(item, &["value", "id"]).unwrap_or_else(|| lbl.clone());
+                            let mut ch = Choice::new(val, lbl);
+                            if let Some(n) = note {
+                                ch = ch.note(n);
+                            }
+                            if let Some(icon) = item.get("icon").and_then(Value::as_str) {
+                                ch = ch.icon(icon_by_name(Some(icon), IconName::Search));
+                            }
+                            if item.get("disabled").and_then(Value::as_bool) == Some(true) {
+                                ch = ch.disabled();
+                            }
+                            grouped.entry(grp).or_default().push(ch);
+                        }
+                        grouped
+                            .into_iter()
+                            .map(|(g, list)| (SharedString::from(g), list))
+                            .collect()
+                    },
+                    move |_, cx| {
+                        emit_event(&v_close, &sk_close, &ntype2, "change", json!(false), cx);
+                    },
+                )
+                .disabled(disabled)
+                .on_open(move |val, _, cx| {
+                    emit_event(
+                        &v_pick,
+                        &nid_pick,
+                        &ntype3,
+                        "ely:action",
+                        json!(val.to_string()),
+                        cx,
+                    );
+                });
+                if let Some(selected) = selected {
+                    search = search.selected(selected);
+                }
+                stack = stack.child(search);
             }
             stack.into_any_element()
         }
@@ -2306,6 +2895,7 @@ pub(crate) fn render(
             SetupChecklist::new(eid, title, tasks, move |key, _, cx| {
                 emit_event(&v, &nid, &ntype, "ely:action", json!(key.to_string()), cx);
             })
+            .disabled(disabled)
             .on_dismiss(move |_, cx| {
                 emit_event(
                     &v_dis,
@@ -2323,16 +2913,17 @@ pub(crate) fn render(
             let sk = state_key.clone();
             let ntype = node.node_type.clone();
             FeedbackWidget::new(eid, move |sentiment, msg, _, cx| {
-                emit_event(
-                    &v,
-                    &sk,
-                    &ntype,
-                    "change",
-                    json!({ "sentiment": sentiment.key(), "message": msg }),
-                    cx,
-                );
-            })
-            .into_any_element()
+                    emit_event(
+                        &v,
+                        &sk,
+                        &ntype,
+                        "change",
+                        json!({ "sentiment": sentiment.key(), "message": msg }),
+                        cx,
+                    );
+                })
+                .disabled(disabled)
+                .into_any_element()
         }
         "onboarding/HelpPanel" => {
             let search = window.use_keyed_state(
@@ -2399,7 +2990,8 @@ pub(crate) fn render(
                             json!("shortcuts"),
                             cx,
                         );
-                    }),
+                    })
+                    .disabled(disabled),
                 )
                 .into_any_element()
         }
@@ -2516,6 +3108,7 @@ pub(crate) fn render(
             .on_skip(move |_, cx| {
                 emit_event(&v_skip, &nid_skip, &ntype3, "ely:action", json!("skip"), cx);
             })
+            .disabled(disabled)
             .into_any_element()
         }
         "overlays/Callout" => {
@@ -2696,7 +3289,7 @@ pub(crate) fn render(
             let body = best_body(node).unwrap_or_else(|| "Popover content".into());
             let mut pop = Popover::new(eid, label, move |_, _| {
                 div().w(px(220.)).child(Paragraph::new(body.clone()))
-            });
+            }).disabled(disabled);
             if prop_str(node, "buttonVariant").as_deref() == Some("link") {
                 pop = pop.variant(ButtonVariant::Link);
             }
@@ -2827,6 +3420,9 @@ pub(crate) fn render(
             let mut scope = FocusScope::new(&handle)
                 .trap()
                 .flex()
+                .flex_wrap()
+                .w_full()
+                .min_w_0()
                 .gap_2()
                 .p_2()
                 .rounded(theme.radius(Radius::Md))
@@ -2848,16 +3444,29 @@ pub(crate) fn render(
                     );
                 } else {
                     for (idx, item) in items.into_iter().enumerate() {
+                        let selector = format!("focus-scope-item-{idx}");
+                        let label_selector = format!("focus-scope-label-{idx}");
                         scope = scope.child(
                             div()
                                 .id(SharedString::from(format!("{eid}-stop-{idx}")))
+                                .debug_selector(move || selector)
+                                .min_w_0()
+                                .max_w_full()
                                 .tab_index(0)
                                 .px_2()
                                 .py_1()
                                 .border_1()
                                 .border_color(theme.colors.border)
                                 .focus_ring(cx)
-                                .child(item),
+                                .aria_label(item.clone())
+                                .child(
+                                    div()
+                                        .debug_selector(move || label_selector)
+                                        .w_full()
+                                        .min_w_0()
+                                        .whitespace_normal()
+                                        .child(Paragraph::new(item)),
+                                ),
                         );
                     }
                 }
@@ -3364,11 +3973,30 @@ pub(crate) fn render(
                 .into_any_element()
         }
         "typography/CurrencyText" => {
+            if let Some(runs) = format_runs(node, |run| {
+                let amount = run.get("value").and_then(value_to_f64).unwrap_or(0.0);
+                let code = run.get("currency").and_then(Value::as_str).unwrap_or("USD");
+                CurrencyText::new(amount, static_str(code, "USD")).into_any_element()
+            }) {
+                return Some(runs);
+            }
             let amount = prop_f64(node, "value").unwrap_or(0.0);
             let code = prop_str(node, "currency").unwrap_or_else(|| "USD".into());
             CurrencyText::new(amount, static_str(&code, "USD")).into_any_element()
         }
         "typography/DateTimeText" => {
+            if let Some(runs) = format_runs(node, |run| {
+                let ts = parse_timestamp(run.get("dateTime").and_then(Value::as_str));
+                let mut value = DateTimeText::new(ts);
+                if let Some(pattern) = run.get("pattern").and_then(Value::as_str) {
+                    if strtime::format(pattern, &ts.to_zoned(TimeZone::UTC)).is_ok() {
+                        value = value.pattern(static_str(pattern, "%b %-d, %Y · %H:%M"));
+                    }
+                }
+                value.into_any_element()
+            }) {
+                return Some(runs);
+            }
             let ts = parse_timestamp(
                 prop_str(node, "dateTime")
                     .or_else(|| prop_str(node, "value"))
@@ -3384,6 +4012,21 @@ pub(crate) fn render(
             dt.into_any_element()
         }
         "typography/DurationText" => {
+            if let Some(runs) = format_runs(node, |run| {
+                let secs = run
+                    .get("value")
+                    .and_then(value_to_f64)
+                    .unwrap_or(0.0)
+                    .clamp(0.0, u64::MAX as f64) as u64;
+                let style = if run.get("durationStyle").and_then(Value::as_str) == Some("clock") {
+                    DurationStyle::Clock
+                } else {
+                    DurationStyle::Compact
+                };
+                DurationText::new(secs, style).into_any_element()
+            }) {
+                return Some(runs);
+            }
             let secs = prop_f64(node, "value")
                 .unwrap_or(0.0)
                 .clamp(0.0, u64::MAX as f64) as u64;
@@ -3404,6 +4047,20 @@ pub(crate) fn render(
                 .into_any_element()
         }
         "typography/FileSizeText" => {
+            if let Some(runs) = format_runs(node, |run| {
+                let bytes = run
+                    .get("value")
+                    .and_then(value_to_f64)
+                    .unwrap_or(0.0)
+                    .clamp(0.0, u64::MAX as f64) as u64;
+                let mut value = FileSizeText::new(bytes);
+                if run.get("binary").and_then(Value::as_bool).unwrap_or(false) {
+                    value = value.binary();
+                }
+                value.into_any_element()
+            }) {
+                return Some(runs);
+            }
             let bytes = prop_f64(node, "value")
                 .unwrap_or(0.0)
                 .clamp(0.0, u64::MAX as f64) as u64;
@@ -3414,6 +4071,39 @@ pub(crate) fn render(
             fs.into_any_element()
         }
         "typography/GradientText" => {
+            if let Some(gradients) = node.props.get("gradients").and_then(Value::as_array) {
+                let mut stack = v_stack().gap_2();
+                for (index, gradient) in gradients.iter().enumerate() {
+                    let value = gradient
+                        .get("value")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default();
+                    let label = gradient
+                        .get("label")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default();
+                    let tone = gradient
+                        .get("tone")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default();
+                    let selector = format!("typography-gradient-{}-{index}-{label}", node.id);
+                    let colors = &cx.theme().colors;
+                    let text = match tone {
+                        "focus" => GradientText::new(value).colors(colors.focus, colors.fg),
+                        "muted" => {
+                            GradientText::new(value).colors(colors.fg_subtle, colors.border_strong)
+                        }
+                        _ => GradientText::new(value),
+                    };
+                    stack = stack.child(
+                        div()
+                            .debug_selector(move || selector)
+                            .child(text)
+                            .child(Label::new(label)),
+                    );
+                }
+                return Some(stack.into_any_element());
+            }
             let text = prop_str(node, "value")
                 .or_else(|| best_body(node))
                 .unwrap_or_else(|| "Gradient".into());
@@ -3437,6 +4127,18 @@ pub(crate) fn render(
                 .into_any_element()
         }
         "typography/NumberText" => {
+            if let Some(runs) = format_runs(node, |run| {
+                let value = run.get("value").and_then(value_to_f64).unwrap_or(0.0);
+                let decimals = run
+                    .get("decimals")
+                    .and_then(value_to_f64)
+                    .unwrap_or(0.0)
+                    .max(0.0)
+                    .min(12.0) as usize;
+                NumberText::new(value).decimals(decimals).into_any_element()
+            }) {
+                return Some(runs);
+            }
             let val = prop_f64(node, "value").unwrap_or(0.0);
             let decimals = prop_f64(node, "decimals")
                 .map(|d| (d.max(0.0) as usize).min(12))
@@ -3444,6 +4146,22 @@ pub(crate) fn render(
             NumberText::new(val).decimals(decimals).into_any_element()
         }
         "typography/PercentText" => {
+            if let Some(runs) = format_runs(node, |run| {
+                let value = run.get("value").and_then(value_to_f64).unwrap_or(0.0);
+                let decimals = run
+                    .get("decimals")
+                    .and_then(value_to_f64)
+                    .unwrap_or(1.0)
+                    .max(0.0)
+                    .min(12.0) as usize;
+                let mut value = PercentText::new(value).decimals(decimals);
+                if run.get("signed").and_then(Value::as_bool).unwrap_or(false) {
+                    value = value.signed();
+                }
+                value.into_any_element()
+            }) {
+                return Some(runs);
+            }
             let ratio = prop_f64(node, "value").unwrap_or(0.0);
             let decimals = prop_f64(node, "decimals")
                 .map(|d| (d.max(0.0) as usize).min(12))
@@ -3455,6 +4173,22 @@ pub(crate) fn render(
             pt.into_any_element()
         }
         "typography/PluralText" => {
+            if let Some(runs) = format_runs(node, |run| {
+                let count = run
+                    .get("value")
+                    .and_then(value_to_f64)
+                    .unwrap_or(0.0)
+                    .clamp(0.0, u64::MAX as f64) as u64;
+                let one = run.get("unit").and_then(Value::as_str).unwrap_or("item");
+                let other = run
+                    .get("otherUnit")
+                    .and_then(Value::as_str)
+                    .unwrap_or("items");
+                PluralText::new(count, static_str(one, "item"), static_str(other, "items"))
+                    .into_any_element()
+            }) {
+                return Some(runs);
+            }
             let count = prop_f64(node, "value")
                 .unwrap_or(0.0)
                 .clamp(0.0, u64::MAX as f64) as u64;
@@ -3464,6 +4198,15 @@ pub(crate) fn render(
                 .into_any_element()
         }
         "typography/RelativeTime" => {
+            if let Some(runs) = format_runs(node, |run| {
+                RelativeTime::new(
+                    eid.clone(),
+                    parse_timestamp(run.get("dateTime").and_then(Value::as_str)),
+                )
+                .into_any_element()
+            }) {
+                return Some(runs);
+            }
             let ts = parse_timestamp(
                 prop_str(node, "dateTime")
                     .or_else(|| prop_str(node, "value"))
@@ -3478,13 +4221,78 @@ pub(crate) fn render(
             ShimmerText::new(eid, text).into_any_element()
         }
         "typography/Typewriter" => {
-            let text = prop_str(node, "value")
-                .or_else(|| best_body(node))
-                .unwrap_or_else(|| "Hello".into());
-            let speed = prop_f64(node, "speed")
-                .filter(|s| s.is_finite() && *s > 0.0)
-                .unwrap_or(32.0) as f32;
-            Typewriter::new(eid, text).speed(speed).into_any_element()
+            let lines: Vec<String> = node
+                .props
+                .get("typewriterLines")
+                .and_then(Value::as_array)
+                .map(|lines| {
+                    lines
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .filter(|line| !line.is_empty())
+                        .map(ToOwned::to_owned)
+                        .collect()
+                })
+                .unwrap_or_default();
+            let duration_ms = prop_f64(node, "duration")
+                .filter(|duration| *duration != 0.0)
+                .unwrap_or(300.0)
+                .clamp(0.0, 10_000.0);
+            let disabled = prop_disabled(node);
+            let duration = if disabled {
+                Duration::ZERO
+            } else {
+                Duration::from_secs_f64(duration_ms / 1_000.0)
+            };
+            let line_state = (!lines.is_empty()).then(|| {
+                window.use_keyed_state(
+                    (gpui::ElementId::from(eid.clone()), "typewriter-line"),
+                    cx,
+                    |_, _| 0usize,
+                )
+            });
+            let current = if lines.is_empty() {
+                prop_str(node, "value")
+                    .or_else(|| best_body(node))
+                    .unwrap_or_default()
+            } else {
+                let at = *line_state.as_ref().expect("line state").read(cx) % lines.len();
+                lines[at].clone()
+            };
+            let typewriter = div()
+                .debug_selector({
+                    let id = node.id.clone();
+                    move || format!("cat-typewriter-text-{id}")
+                })
+                .child(Typewriter::new(eid.clone(), current).duration(duration));
+            if lines.is_empty() {
+                typewriter.into_any_element()
+            } else {
+                let line_state = line_state.expect("line state");
+                let count = lines.len();
+                let next_label = prop_str(node, "nextLabel").unwrap_or_default();
+                v_stack()
+                    .gap_2()
+                    .child(typewriter)
+                    .child(
+                        Button::new(
+                            SharedString::from(format!("{eid}-typewriter-next")),
+                            next_label,
+                        )
+                        .debug_selector({
+                            let id = node.id.clone();
+                            move || format!("cat-typewriter-next-{id}")
+                        })
+                        .disabled(disabled)
+                        .on_click(move |_, _, cx| {
+                            line_state.update(cx, |at, cx| {
+                                *at = (*at + 1) % count;
+                                cx.notify();
+                            });
+                        }),
+                    )
+                    .into_any_element()
+            }
         }
         _ => return None,
     };

@@ -267,14 +267,19 @@ test('action camera tall-page, outline and centered native-modal causal pixels',
     const actionCSS=fixtureSource.match(/const actionCSS = `([^`]+)`/)[1];
     assert.equal(actionCSS,'.basic-record{margin-block-end:100vh}.basic-pair{row-gap:100vh}.basic-frame[data-basic-component="basic/slider"]{padding:1rem .5rem;margin-inline:-.5rem}');
     receipt.modalCausal={stages:[]};
+    // Isolate outline paint from the independent dialog elevation shadow in both controls.
     for(const spacing of ['320px','100vh']){
-      await page.setContent(`<style>body{margin:0;background:magenta}#spacer{height:2000px}.gallery{max-width:1248px;margin:auto}.basic-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.basic-frame{min-width:0;height:50px}#next-title{height:80px;margin:0}select{box-sizing:border-box;width:100%;height:110px}dialog{box-sizing:border-box;position:fixed;inset:0;margin:0;width:196.203125px;height:54px;padding:0;border:0;background:white;color:black}button[data-slot]:focus-visible{outline:2px solid blue;outline-offset:4px}</style><div id="spacer"></div><main class="gallery"><article class="basic-record"><div class="basic-pair"><div data-audit-main><section class="basic-frame" id="main-frame" data-basic-component="basic/dialog"><button id="open">Open</button><dialog id="owned-dialog" data-ui-component="dialog">Native modal<form method="dialog"><button id="close" data-slot="button">Close</button></form></dialog></section></div><div data-audit-twin><section class="basic-frame" id="twin-frame" data-basic-component="basic/dialog"><select size="3"><option>Independent peer</option></select></section></div></div></article><article class="basic-record"><h2 id="next-title">Following case</h2><div data-audit-main><section id="next-frame" data-basic-component="basic/selectable-list"><select size="3"><option>Following foreign native control</option></select></section></div></article></main><div style="height:2000px"></div>`);
+      await page.setContent(`<style>body{margin:0;background:magenta}#spacer{height:2000px}.gallery{max-width:1248px;margin:auto}.basic-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.basic-frame{min-width:0;height:50px}#next-title{height:80px;margin:0}select{box-sizing:border-box;width:100%;height:110px}dialog{--shadow-md:none;box-sizing:border-box;position:fixed;inset:0;margin:0;width:196.203125px;height:54px;padding:0;border:0;background:white;color:black}button[data-slot]:focus-visible{outline:2px solid blue;outline-offset:4px}</style><div id="spacer"></div><main class="gallery"><article class="basic-record"><div class="basic-pair"><div data-audit-main><section class="basic-frame" id="main-frame" data-basic-component="basic/dialog"><button id="open">Open</button><dialog id="owned-dialog" data-ui-component="dialog">Native modal<form method="dialog"><button id="close" data-slot="button">Close</button></form></dialog></section></div><div data-audit-twin><section class="basic-frame" id="twin-frame" data-basic-component="basic/dialog"><select size="3"><option>Independent peer</option></select></section></div></div></article><article class="basic-record"><h2 id="next-title">Following case</h2><div data-audit-main><section id="next-frame" data-basic-component="basic/selectable-list"><select size="3"><option>Following foreign native control</option></select></section></div></article></main><div style="height:2000px"></div>`);
       await page.addStyleTag({content:controlCSS});
       await page.addStyleTag({content:spacing==='100vh'?actionCSS:'.basic-record{margin-block-end:320px}.basic-pair{row-gap:320px}'});
       await page.locator('#main-frame').evaluate(node=>node.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
       await page.locator('#open').evaluate(node=>node.addEventListener('click',()=>node.parentElement.querySelector('dialog').showModal()));
       await page.locator('#open').click();
       const main=page.locator('#main-frame'),dialog=page.locator('#owned-dialog'),twin=page.locator('#twin-frame');
+      await dialog.evaluate(async node=>{
+        node.getBoundingClientRect();
+        await Promise.all(node.getAnimations().map(animation=>animation.finished));
+      });
       const selection=await main.evaluate(basicOwnedModal);assert.deepEqual(selection,{id:'owned-dialog',checkedRootID:'main-frame'});
       const inventory=await main.evaluate(ownedOverlayInventory);assert.equal(inventory.filter(p=>p.id===selection.id&&p.owned&&p.ownershipScope==='component-root').length,1);
       const panelRect=await dialog.boundingBox();assert(panelRect);
@@ -355,7 +360,7 @@ test('action camera slider checked-frame allocation contains native paint in fou
   const fixture=await readFile(join(repo,paths[0]),'utf8'),slider=await readFile(join(repo,paths[1]),'utf8');
   const fixtureCSS=fixture.match(/const fixtureCSS = `([^`]+)`/)[1],actionCSS=fixture.match(/const actionCSS = `([^`]+)`/)[1];
   const inputClass=slider.match(/class="(h-2 w-full[^\"]+)"/)[1];
-  const wrapperClass=slider.match(/<span data-slot="slider"[\s\S]*?class="([^"]+)"/)[1].replace('{{if .Disabled}}opacity-50{{end}}','');
+  const wrapperClass=slider.match(/<span data-slot="slider"[\s\S]*?class="([^"]+)"/)[1].replace('{{if .Disabled}}opacity-50{{end}}{{if .Class}} {{.Class}}{{end}}','');
   assert(!wrapperClass.includes('{{'),'Controlled enabled wrapper must contain no unrendered template action');
   const receipt={node:process.version,runnerPID:process.pid,revision:execFileSync('git',['rev-parse','HEAD'],{cwd:repo,encoding:'utf8'}).trim(),sources:await sources(),status:'running',browserClosed:false,states:[],loadedAssets:[],assetProofKind:'Local file bytes read and route-fulfilled; NOT11-asset requestfinished production delivery proof',scope:'Controlled CSS/native paint calibration with extracted enabled wrapper/input classes and named endpoint variants; actual canonical fixture/props, all11 delivered assets and4-profile Slider action proof still required'};
   let browser;
@@ -380,10 +385,11 @@ test('action camera slider checked-frame allocation contains native paint in fou
           const r=node.getBoundingClientRect(),s=getComputedStyle(node),frame=node.closest('.basic-frame').getBoundingClientRect();
           return {rect:{x:r.x,y:r.y,width:r.width,height:r.height},frame:{x:frame.x,y:frame.y,width:frame.width,height:frame.height},value:node.value,activeID:document.activeElement?.id,focusVisible:node.matches(':focus-visible'),fontReady:document.fonts.status,fontLoaded:document.fonts.check('16px Inter','Slider'),rootFontSize:getComputedStyle(document.documentElement).fontSize,metrics:Object.fromEntries(['fontFamily','fontSize','lineHeight','appearance','boxSizing','padding','borderWidth','margin','width','height','direction','writingMode','outlineStyle','outlineWidth'].map(key=>[key,s[key]]))};
         });
+        stage.initial=await snapshot();
+        if(focused){await page.keyboard.press('Tab');assert.equal(await input.evaluate(node=>node===document.activeElement),true,'Real Tab must reach the primary slider');}
         stage.unallocated=await snapshot();
         await page.locator('#allocation-control').evaluate(node=>node.textContent='');
         await root.scrollIntoViewIfNeeded();
-        if(focused){await page.keyboard.press('Tab');assert.equal(await input.evaluate(node=>node===document.activeElement),true,'Real Tab must reach the primary slider');}
         stage.allocated=await snapshot();
         assert.equal(stage.allocated.rect.width,stage.unallocated.rect.width,'Host allocation must preserve actual input width');
         assert.equal(stage.allocated.rect.height,stage.unallocated.rect.height,'Host allocation must preserve actual input height');
@@ -408,7 +414,7 @@ test('action camera slider checked-frame allocation contains native paint in fou
         let blurred=null;
         if(focused){
           await page.mouse.click(2,2);stage.blurred=await snapshot();assert(!stage.blurred.focusVisible);assert.notEqual(stage.blurred.activeID,'basic-slider-main');
-          for(const field of ['rect','frame','metrics','value','fontReady','fontLoaded','rootFontSize'])assert.deepEqual(stage.blurred[field],before[field],'Blur comparison preserves '+field);
+          for(const field of ['rect','frame','metrics','value','fontReady','fontLoaded','rootFontSize'])assert.deepEqual(stage.blurred[field],field==='metrics'?stage.initial.metrics:before[field],'Blur comparison preserves '+field);
           blurred=await screenshotWithoutCaretMutation(page,{path:join(output,key+'-blurred-focus-negative.png'),animations:'disabled',scale:'css'});
           for(let tabs=0;tabs<4;tabs++){await page.keyboard.press('Tab');if(await input.evaluate(node=>node===document.activeElement))break;}
           stage.refocused=await snapshot();assert.deepEqual(stage.refocused,before,'Real Tab restores identical focus-visible state without changing geometry/value');

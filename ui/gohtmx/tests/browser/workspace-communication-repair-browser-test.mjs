@@ -163,7 +163,7 @@ try{
   for(const family of ['workspace','communication']){
     await page.goto(`${base}/components/audit?family=${family}&aliases=1`);await page.waitForTimeout(200);
     if(process.env.WORKSPACE_CLASSIC_SCROLLBAR==='1')await page.evaluate(()=>{const sheet=new CSSStyleSheet();sheet.replaceSync('::-webkit-scrollbar{width:15px;height:15px}');document.adoptedStyleSheets=[...document.adoptedStyleSheets,sheet];});
-    const theme=await page.evaluate(mode=>{window.ElyTheme.apply('ely',mode);return window.ElyTheme.current();},colorScheme);assert.deepEqual(theme,{id:'ely',mode:colorScheme});
+    const theme=await page.evaluate(mode=>{window.ElyTheme.apply('ely',mode);return window.ElyTheme.current();},colorScheme);assert.deepEqual(theme,{id:'ely',mode:colorScheme,preference:colorScheme});
     await page.evaluate(()=>document.fonts.ready);
     await page.evaluate(()=>Promise.all([...document.querySelectorAll('[data-ely-family]')].flatMap(n=>n.getAnimations().map(a=>a.finished))));
     await page.locator('img').evaluateAll(nodes=>Promise.all(nodes.map(async node=>{node.loading='eager';try{await node.decode();}catch{}})));

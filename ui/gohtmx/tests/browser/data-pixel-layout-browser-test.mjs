@@ -212,7 +212,7 @@ try {
     page.on('pageerror',error => report.console.push({profile,type:'pageerror',message:error.message}));
     await page.addInitScript(mode => {localStorage.setItem('ely-palette','ely');localStorage.setItem('ely-theme',mode);},theme);
     await page.goto(`${base}/components/audit?family=data&aliases=1`,{timeout:30000});
-    assert.deepEqual(await page.evaluate(mode => {window.ElyTheme.apply('ely',mode);return window.ElyTheme.current();},theme),{id:'ely',mode:theme});
+    assert.deepEqual(await page.evaluate(mode => {window.ElyTheme.apply('ely',mode);return window.ElyTheme.current();},theme),{id:'ely',mode:theme,preference:theme});
     await page.evaluate(() => document.fonts.ready);
     for (const [group,names] of Object.entries(groups)) for (const identity of names) {
       const root = page.locator(`[data-audit-name="${identity}"] [data-audit-main] > [data-ely-family]`);

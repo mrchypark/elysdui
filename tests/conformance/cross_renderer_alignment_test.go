@@ -12,14 +12,31 @@ var definePattern = regexp.MustCompile(`\{\{define "([^"]+)"\}\}`)
 
 // TestCrossRendererPatternAlignment automatically discovers every public
 // template in ui/gohtmx/templates/ely-{patterns,controls}.html and verifies
-// that adapters/gpui/src/catalogue.rs handles its corresponding basic/<name>.
+// that the GPUI catalogue dispatch handles its corresponding basic/<name>.
 func TestCrossRendererPatternAlignment(t *testing.T) {
 	root := filepath.Join("..", "..")
-	gpuiCatalogue, err := os.ReadFile(filepath.Join(root, "adapters", "gpui", "src", "catalogue.rs"))
+	gpuiFiles := []string{filepath.Join(root, "adapters", "gpui", "src", "catalogue.rs")}
+	extensions, err := filepath.Glob(filepath.Join(root, "adapters", "gpui", "src", "catalogue_ext", "*.rs"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	gpuiSrc := string(gpuiCatalogue)
+	gpuiFiles = append(gpuiFiles, extensions...)
+	var gpuiSrc strings.Builder
+	for _, file := range gpuiFiles {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gpuiSrc.Write(raw)
+		gpuiSrc.WriteByte('\n')
+	}
+	gpuiDispatch := gpuiSrc.String()
+
+	// The shared skeleton template is rendered by GPUI's canonical motion
+	// component rather than a basic/* alias.
+	gpuiHandlers := map[string][]string{
+		"skeleton": {`"motion/Skeleton"`},
+	}
 
 	internalHelpers := map[string]bool{
 		"card-inner":         true,
@@ -56,8 +73,16 @@ func TestCrossRendererPatternAlignment(t *testing.T) {
 				continue
 			}
 			seen[name] = true
-			if !strings.Contains(gpuiSrc, `"basic/`+name+`"`) {
-				t.Errorf("adapters/gpui/src/catalogue.rs missing handler for \"basic/%s\" (defined in %s)", name, rel)
+			handlers := append([]string{`"basic/` + name + `"`}, gpuiHandlers[name]...)
+			handled := false
+			for _, handler := range handlers {
+				if strings.Contains(gpuiDispatch, handler) {
+					handled = true
+					break
+				}
+			}
+			if !handled {
+				t.Errorf("GPUI catalogue dispatch missing handler for \"basic/%s\" (defined in %s)", name, rel)
 			}
 		}
 	}

@@ -20,3 +20,91 @@ From `adapters/gpui`:
 ```sh
 cargo +1.99.0 test
 ```
+
+## Raw SDUI screens and host actions
+
+`CatalogueView::load_screen_with_data(screen, data, window, cx)` resolves the
+screen before activation. `resolve::resolve_screen` is also available without a
+window. Resolution supports data and parameter bindings, typed template
+parameters, conditions, stable-key repetition, named slots and property defaults.
+Invalid candidates leave the active tree and drafts intact.
+
+The registry includes the ten semantic core types alongside the catalogue.
+Use `CatalogueRegistry::global().clone()`, `register(contract)` and
+`CatalogueView::with_registry(registry)` to add trusted host contracts. Declared
+slot children render in a vertical layout. `header` and `leading` precede the
+component body. Other slots follow it in name order. A host contract can use a
+structural container for a composed component.
+
+Control state uses node IDs. `value(name)` and `set_text(name, ...)` also accept a
+field name when exactly one control has that name. Repeated names keep separate
+state and appear as repeated values in `ActionRequest.fields`.
+
+Use `on_action` or `drain_actions()` to receive declared actions. Each request
+includes its action, target region, typed payload, successful form controls,
+screen generation and request ID. The host owns loader execution, transport,
+authentication, authorization, CSRF and external services. Load host data before
+calling `load_screen_with_data`.
+
+Return server data through `apply_action_data(&request, data, window, cx)`, or
+return a resolved region through `apply_action_response`. Both preserve drafts
+outside the target region. Newer requests to the same region supersede older
+responses. Reloading invalidates pending requests. A response with an invalid
+region or schema leaves the active tree intact.
+
+`update_data` resolves a complete new screen and uses server values throughout.
+`drain_events()` returns and clears local events. Local event history retains at
+most 256 entries. Drain queued actions regularly when using the polling API.
+Host actions require declared `events` with a registered event name, a host action
+key and an existing region target. Payload extraction uses declared JSON Pointers
+and exact JSON types.
+
+`fail_action` displays a current host failure while preserving drafts and the
+request identity for a host-managed retry. Server-side ordering and idempotency
+remain host responsibilities.
+
+## RenderSurface frames
+
+`rendering/RenderSurface` and its aliases `ShaderView`, `CameraTexture`,
+`ZeroCopyTexture`, and `MetalSurface` share one contract. With `field: true`,
+the catalogue draws its local contour field and exposes a **Source position**
+slider. Its `change` event carries `{ "position": number }`. With
+`field: false`, the host supplies the frame through `CatalogueView`:
+
+```rust
+use elysdui_gpui::catalogue::{CatalogueView, RenderSurfaceFrame};
+use gpui::Task;
+
+let catalogue = CatalogueView::new().on_render_surface(|request, _cx| {
+    let pixel_len = usize::try_from(request.width).unwrap()
+        * usize::try_from(request.height).unwrap()
+        * 4;
+    Task::ready(Ok(RenderSurfaceFrame {
+        width: request.width,
+        height: request.height,
+        pixels: vec![0; pixel_len], // row-major RGBA
+    }))
+});
+```
+
+`width` and `height` are physical pixels. A frame must return the same values
+and exactly `width * height * 4` RGBA bytes. `revision` is a string supplied by
+the screen. A stale request is rejected without changing the current frame; a
+current frame with invalid dimensions or byte count is rejected with an error.
+
+The callback result is delivered automatically. For delayed delivery, retain
+the `RenderSurfaceRequest` received by the callback and call
+`CatalogueView::apply_render_surface_frame(&request, frame, cx)`. The request's
+identity fields are private; do not construct or alter a request. Call
+`retry_render_surface(node_id, cx)` to discard the current host frame and queue
+one fresh request on the next paint. Render-surface frames are separate from
+region action responses; `apply_action_response` keeps its existing behavior.
+
+For Perses documents containing provider extension fields, use `PersesDocument`
+and edit its `dashboard` field. Its serializer preserves unmodelled data through
+edits. `DashboardSpec::from_perses_json` reports extension fields that its typed
+model cannot retain.
+
+Semantic parity fixtures and core contracts are generated from the Go core.
+Verify their freshness from the repository root with
+`go run scripts/ci/gpui-semantic-fixtures.go -check`.

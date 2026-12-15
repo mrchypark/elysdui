@@ -180,13 +180,13 @@ try {
         const computedScheme=getComputedStyle(document.documentElement).colorScheme;
         return {current,computedScheme,expected,actual};
       },profile.colorScheme);
-      assert.deepEqual(themeVerification.current,{id:'ely',mode:profile.colorScheme},'project theme API must apply requested theme');
+      assert.deepEqual(themeVerification.current,{id:'ely',mode:profile.colorScheme,preference:profile.colorScheme},'project theme API must apply requested theme');
       assert.equal(themeVerification.computedScheme,profile.colorScheme,'computed document color scheme must match requested theme');
       for(const [token,value] of Object.entries(themeVerification.expected))assert.equal(themeVerification.actual[token],value.toUpperCase(),`computed Ely theme token ${token}`);
       for(const item of phase.items){
         if(item.family==='foundation')await page.goto(`${origin}/components/audit?family=foundation&aliases=1`,{waitUntil:'networkidle'});
         const captureTheme= item.family==='foundation'?await page.evaluate(()=>({current:window.ElyTheme.current(),computedScheme:getComputedStyle(document.documentElement).colorScheme,tokens:Object.fromEntries(window.ElyTheme.tokens.map(token=>[token,getComputedStyle(document.documentElement).getPropertyValue(`--${token}`).trim().toUpperCase()]))})):themeVerification;
-        assert.deepEqual(captureTheme.current,{id:'ely',mode:profile.colorScheme},`${item.family||'native'} theme mode for ${profile.name}`);
+        assert.deepEqual(captureTheme.current,{id:'ely',mode:profile.colorScheme,preference:profile.colorScheme},`${item.family||'native'} theme mode for ${profile.name}`);
         assert.equal(captureTheme.computedScheme,profile.colorScheme,`${item.family||'native'} computed scheme for ${profile.name}`);
         const scopedCard=page.locator(`[data-audit-name="${item.key}"]`).first();
         assert.equal(await scopedCard.count(),1,`missing audit case ${item.key}`);
