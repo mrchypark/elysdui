@@ -285,12 +285,16 @@ fn enter_respects_the_first_submit_button(cx: &mut TestAppContext) {
 #[gpui::test]
 fn submit_event_omits_disabled_drafts_without_erasing_them(cx: &mut TestAppContext) {
     cx.update(init_for_tests);
-    let (view, vcx) = load(cx, "draft", json!({
-        "id":"form","type":"form","children":[
-            {"id":"draft","type":"input","props":{"name":"draft","value":"private","disabled":true}},
-            {"id":"keep","type":"input","props":{"name":"keep","value":"public","readonly":true}}
-        ]
-    }));
+    let (view, vcx) = load(
+        cx,
+        "draft-screen",
+        json!({
+            "id":"form","type":"form","children":[
+                {"id":"draft","type":"input","props":{"name":"draft","label":"Draft","value":"private","disabled":true}},
+                {"id":"keep","type":"input","props":{"name":"keep","label":"Keep","value":"public","readonly":true}}
+            ]
+        }),
+    );
     vcx.update(|_, cx| view.update(cx, |view, cx| view.submit("form", cx)));
     vcx.read_entity(&view, |view, _| {
         let event = view.events().iter().find(|e| e.event == "submit").unwrap();

@@ -2,7 +2,7 @@
 
 [![Crates.io](https://img.shields.io/crates/v/gpui-base.svg)](https://crates.io/crates/gpui-base)
 [![Documentation](https://docs.rs/gpui-base/badge.svg)](https://docs.rs/gpui-base)
-[![License](https://img.shields.io/crates/l/gpui-base.svg)](../../LICENSE-APACHE)
+[![License](https://img.shields.io/crates/l/gpui-base.svg)](LICENSE-APACHE)
 
 `gpui-base` is the reusable foundation of the [GPUI Component](https://github.com/longbridge/gpui-kit) Rust desktop application framework, built on GPUI. It is intended for applications that want to build and own their own design systems. It provides interaction behavior, focus management, accessibility semantics, animation, virtual lists, theme tokens, and other foundational capabilities without imposing a visual style.
 
@@ -215,9 +215,9 @@ complete editor interface on every text field:
 
 | Control                                                 | State           | Use                                                                                       |
 | ------------------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------- |
-| [`Input`](../../website/base/primitives/input.md)       | `InputState`    | Single-line values, masking, validation, and number stepping                              |
-| [`Textarea`](../../website/base/primitives/textarea.md) | `TextareaState` | Ordinary multi-line text, fixed rows, wrapping, and auto-grow                             |
-| [`Editor`](../../website/base/primitives/editor.md)     | `EditorState`   | Source code, highlighting, gutter, folding, decorations, diagnostics, and LSP integration |
+| [`Input`](https://github.com/longbridge/gpui-kit/blob/7fa360ad951364126c9d76b4842e2765b054c19f/website/base/primitives/input.md)       | `InputState`    | Single-line values, masking, validation, and number stepping                              |
+| [`Textarea`](https://github.com/longbridge/gpui-kit/blob/7fa360ad951364126c9d76b4842e2765b054c19f/website/base/primitives/textarea.md) | `TextareaState` | Ordinary multi-line text, fixed rows, wrapping, and auto-grow                             |
+| [`Editor`](https://github.com/longbridge/gpui-kit/blob/7fa360ad951364126c9d76b4842e2765b054c19f/website/base/primitives/editor.md)     | `EditorState`   | Source code, highlighting, gutter, folding, decorations, diagnostics, and LSP integration |
 
 All three share the internal `InputBaseState` editing engine. Applications
 should construct the purpose-specific state rather than configuring modes on
@@ -252,7 +252,7 @@ A virtual list requires the caller to provide item sizes. Vertical lists use eac
 
 Foundation controls do not install animation automatically. Applications choose animation properties and timing according to their own visual language.
 
-See the [Motion guide](../../website/base/motion.md) and run its five focused interactive demonstrations with:
+See the [Motion guide](https://github.com/longbridge/gpui-kit/blob/7fa360ad951364126c9d76b4842e2765b054c19f/website/base/motion.md) and run its five focused interactive demonstrations with:
 
 ```bash
 cargo run -p gpui-base-examples --bin motion
@@ -332,9 +332,9 @@ cargo clippy -p gpui-base -- --deny warnings
 ```
 
 The current Rust interface is defined by the source code and generated API
-documentation. See [`../../docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md)
+documentation. See [`../../docs/ARCHITECTURE.md`](https://github.com/longbridge/gpui-kit/blob/7fa360ad951364126c9d76b4842e2765b054c19f/docs/ARCHITECTURE.md)
 for the source-derived module architecture and
-[`../../docs/STYLING-AND-MOTION.md`](../../docs/STYLING-AND-MOTION.md) for the
+[`../../docs/STYLING-AND-MOTION.md`](https://github.com/longbridge/gpui-kit/blob/7fa360ad951364126c9d76b4842e2765b054c19f/docs/STYLING-AND-MOTION.md) for the
 style and motion contracts.
 
 ## Related Resources
@@ -344,8 +344,8 @@ style and motion contracts.
 - [`gpui-component` crate](https://crates.io/crates/gpui-component)
 - [`gpui-base` API documentation](https://docs.rs/gpui-base)
 - GPUI
-- [Contributing guide](../../CONTRIBUTING.md)
+- [Contributing guide](https://github.com/longbridge/gpui-kit/blob/7fa360ad951364126c9d76b4842e2765b054c19f/CONTRIBUTING.md)
 
 ## License
 
-Apache-2.0. See [`../../LICENSE-APACHE`](../../LICENSE-APACHE).
+Apache-2.0. See [`../../LICENSE-APACHE`](LICENSE-APACHE).
