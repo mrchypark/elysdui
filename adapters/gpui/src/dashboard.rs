@@ -24,6 +24,7 @@ use gpui_liveplot::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 use crate::profile::{
     MAX_DEPTH, MAX_NODES, MAX_RESPONSE_BYTES, MAX_STRING_BYTES, is_valid_node_id,
@@ -193,7 +194,27 @@ pub fn validate_screen(screen: &Screen) -> Result<(), ScreenError> {
         Ok(())
     }
 
-    visit(&screen.root, 1, &mut ids, &mut count)?;
+    let digest = format!("{:x}", Sha256::digest(screen.id.as_bytes()));
+    let synthetic = screen.root.id == format!("sdui-root-{}", &digest[..16])
+        && screen.root.node_type == "basic/stack"
+        && screen.root.props.is_empty()
+        && screen.root.bindings.is_empty()
+        && screen.root.slots.is_empty()
+        && screen.root.event.is_none()
+        && screen.root.events.is_empty()
+        && screen.root.use_template.is_none()
+        && screen.root.params.is_empty()
+        && screen.root.param_bindings.is_empty()
+        && screen.root.when.is_none()
+        && screen.root.repeat.is_none();
+    if synthetic {
+        ids.insert(screen.root.id.clone());
+        for child in &screen.root.children {
+            visit(child, 1, &mut ids, &mut count)?;
+        }
+    } else {
+        visit(&screen.root, 1, &mut ids, &mut count)?;
+    }
     Ok(())
 }
 
@@ -318,6 +339,110 @@ pub struct JsonRef {
     pub reference: String,
 }
 
+/// A dashboard document that preserves provider-specific fields while typed fields are edited.
+#[derive(Clone, Debug)]
+pub struct PersesDocument {
+    pub dashboard: DashboardSpec,
+    original: Value,
+    baseline: Value,
+}
+
+impl PersesDocument {
+    pub fn from_perses_json(raw: &str) -> Result<Self, ScreenError> {
+        if raw.len() > MAX_SCHEMA_BYTES {
+            return Err(ScreenError::new("Dashboard exceeds schema byte limit."));
+        }
+        reject_ambiguous_json(raw.as_bytes()).map_err(|error| ScreenError::new(error.message))?;
+        let original: Value =
+            serde_json::from_str(raw).map_err(|error| ScreenError::new(error.to_string()))?;
+        let dashboard: DashboardSpec = serde_json::from_value(original.clone())
+            .map_err(|error| ScreenError::new(error.to_string()))?;
+        dashboard.validate_perses()?;
+        let baseline = serde_json::to_value(&dashboard)
+            .map_err(|error| ScreenError::new(error.to_string()))?;
+        Ok(Self {
+            dashboard,
+            original,
+            baseline,
+        })
+    }
+
+    pub fn to_perses_json(&self) -> Result<String, ScreenError> {
+        self.dashboard.validate_perses()?;
+        let updated = serde_json::to_value(&self.dashboard)
+            .map_err(|error| ScreenError::new(error.to_string()))?;
+        let merged = merge_document(&self.original, &self.baseline, &updated);
+        serde_json::to_string_pretty(&merged).map_err(|error| ScreenError::new(error.to_string()))
+    }
+}
+
+fn has_unknown_fields(raw: &Value, typed: &Value) -> bool {
+    match (raw, typed) {
+        (Value::Object(raw), Value::Object(typed)) => raw.iter().any(|(key, value)| {
+            typed
+                .get(key)
+                .is_none_or(|known| has_unknown_fields(value, known))
+        }),
+        (Value::Array(raw), Value::Array(typed)) => raw
+            .iter()
+            .zip(typed)
+            .any(|(raw, known)| has_unknown_fields(raw, known)),
+        _ => false,
+    }
+}
+
+fn document_item_key(value: &Value) -> Option<&str> {
+    value
+        .pointer("/content/$ref")
+        .or_else(|| value.pointer("/spec/name"))
+        .or_else(|| value.get("id"))
+        .and_then(Value::as_str)
+}
+
+fn merge_document(original: &Value, before: &Value, after: &Value) -> Value {
+    if before == after {
+        return original.clone();
+    }
+    match (original, before, after) {
+        (Value::Object(original), Value::Object(before), Value::Object(after)) => {
+            let mut result = original.clone();
+            for key in before.keys() {
+                if !after.contains_key(key) {
+                    result.remove(key);
+                }
+            }
+            for (key, value) in after {
+                let updated = match (original.get(key), before.get(key)) {
+                    (Some(original), Some(before)) => merge_document(original, before, value),
+                    _ => value.clone(),
+                };
+                result.insert(key.clone(), updated);
+            }
+            Value::Object(result)
+        }
+        (Value::Array(original), Value::Array(before), Value::Array(after)) => Value::Array(
+            after
+                .iter()
+                .enumerate()
+                .map(|(index, item)| {
+                    let previous = document_item_key(item)
+                        .and_then(|key| {
+                            before
+                                .iter()
+                                .position(|old| document_item_key(old) == Some(key))
+                        })
+                        .or_else(|| document_item_key(item).is_none().then_some(index));
+                    match previous.and_then(|index| original.get(index).zip(before.get(index))) {
+                        Some((original, before)) => merge_document(original, before, item),
+                        None => item.clone(),
+                    }
+                })
+                .collect(),
+        ),
+        _ => after.clone(),
+    }
+}
+
 fn default_timezone() -> String {
     "UTC".into()
 }
@@ -339,17 +464,14 @@ impl DashboardSpec {
             .items
             .iter()
             .filter_map(|item| {
-                let key = item.content.reference.strip_prefix("#/spec/panels/")?;
+                let encoded_key = item.content.reference.strip_prefix("#/spec/panels/")?;
+                let key = json_pointer_token_decode(encoded_key).ok()?;
                 let height = if compact && key == "filters" {
                     item.height.min(3)
                 } else {
                     item.height
                 };
-                Some(Tile::new(
-                    key.to_owned(),
-                    (item.x, item.y),
-                    (item.width, height),
-                ))
+                Some(Tile::new(key, (item.x, item.y), (item.width, height)))
             })
             .collect()
     }
@@ -367,7 +489,7 @@ impl DashboardSpec {
                 width: tile.w,
                 height: tile.h,
                 content: JsonRef {
-                    reference: format!("#/spec/panels/{}", tile.key),
+                    reference: format!("#/spec/panels/{}", json_pointer_token_encode(&tile.key)),
                 },
             })
             .collect();
@@ -400,24 +522,49 @@ impl DashboardSpec {
     }
 
     pub fn from_perses_json(raw: &str) -> Result<Self, ScreenError> {
-        let spec: Self = serde_json::from_str(raw).map_err(|e| ScreenError::new(e.to_string()))?;
+        let document = PersesDocument::from_perses_json(raw)?;
+        let typed = serde_json::to_value(&document.dashboard)
+            .map_err(|e| ScreenError::new(e.to_string()))?;
+        if has_unknown_fields(&document.original, &typed) {
+            return Err(ScreenError::new(
+                "Dashboard contains extension fields. Use PersesDocument to preserve them.",
+            ));
+        }
+        Ok(document.dashboard)
+    }
+
+    fn validate_perses(&self) -> Result<(), ScreenError> {
+        let spec = self;
         if spec.kind != "Dashboard" {
             return Err(ScreenError::new("Invalid Perses kind: expected Dashboard."));
         }
         for layout in &spec.spec.layouts {
+            if layout.kind != "Grid" {
+                return Err(ScreenError::new(format!(
+                    "Unsupported layout kind: expected Grid, got {}.",
+                    layout.kind
+                )));
+            }
             for item in &layout.spec.items {
-                let Some(key) = item.content.reference.strip_prefix("#/spec/panels/") else {
+                let Some(encoded_key) = item.content.reference.strip_prefix("#/spec/panels/")
+                else {
                     return Err(ScreenError::new(format!(
                         "Invalid panel ref: {}",
                         item.content.reference
                     )));
                 };
-                if !spec.spec.panels.contains_key(key) {
+                let key = json_pointer_token_decode(encoded_key)?;
+                if !spec.spec.panels.contains_key(&key) {
                     return Err(ScreenError::new(format!("Missing panel for ref: {key}")));
+                }
+                if item.width == 0 || item.height == 0 {
+                    return Err(ScreenError::new(format!(
+                        "Grid item for panel '{key}' must have non-zero width and height."
+                    )));
                 }
             }
         }
-        Ok(spec)
+        Ok(())
     }
 
     pub fn to_elysdui_screen(&self, loader: impl Into<String>) -> Screen {
@@ -439,8 +586,15 @@ impl DashboardSpec {
                 if !panel.spec.plugin.spec.is_null() {
                     props.insert("pluginSpec".into(), panel.spec.plugin.spec.clone());
                 }
+                let candidate_id = format!("widget-{}", tile.key);
+                let id = if is_valid_node_id(&candidate_id) {
+                    candidate_id
+                } else {
+                    props.insert("tileKey".into(), json!(tile.key.as_ref()));
+                    format!("widget-{:x}", Sha256::digest(tile.key.as_bytes()))
+                };
                 Some(ScreenNode {
-                    id: format!("widget-{}", tile.key),
+                    id,
                     node_type,
                     props,
                     bindings: BTreeMap::from([("variables".into(), "variables".into())]),
@@ -487,6 +641,31 @@ impl DashboardSpec {
             },
         }
     }
+}
+
+fn json_pointer_token_encode(token: &str) -> String {
+    token.replace('~', "~0").replace('/', "~1")
+}
+
+fn json_pointer_token_decode(token: &str) -> Result<String, ScreenError> {
+    let mut decoded = String::with_capacity(token.len());
+    let mut chars = token.chars();
+    while let Some(ch) = chars.next() {
+        if ch != '~' {
+            decoded.push(ch);
+            continue;
+        }
+        match chars.next() {
+            Some('0') => decoded.push('~'),
+            Some('1') => decoded.push('/'),
+            _ => {
+                return Err(ScreenError::new(format!(
+                    "Invalid JSON Pointer escape in panel ref: {token}"
+                )));
+            }
+        }
+    }
+    Ok(decoded)
 }
 
 fn resolve_elysdui_type(plugin: &PluginSpec) -> String {
@@ -590,6 +769,14 @@ fn node_description(node: &ScreenNode) -> Option<String> {
         .map(ToOwned::to_owned)
 }
 
+fn widget_property<'a>(node: &'a ScreenNode, name: &str) -> Option<&'a Value> {
+    node.props
+        .get("pluginSpec")
+        .and_then(Value::as_object)
+        .and_then(|spec| spec.get(name))
+        .or_else(|| node.props.get(name))
+}
+
 struct DefaultStatSummaryWidget;
 
 impl WidgetPlugin for DefaultStatSummaryWidget {
@@ -608,9 +795,7 @@ impl WidgetPlugin for DefaultStatSummaryWidget {
         if let Some(desc) = node_description(node) {
             card = card.subtitle(desc);
         }
-        let metrics = node
-            .props
-            .get("metrics")
+        let metrics = widget_property(node, "metrics")
             .and_then(Value::as_array)
             .cloned()
             .unwrap_or_default();
@@ -660,9 +845,7 @@ impl WidgetPlugin for DefaultFilterSidebarWidget {
         if let Some(desc) = node_description(node) {
             card = card.subtitle(desc);
         }
-        let items = node
-            .props
-            .get("items")
+        let items = widget_property(node, "items")
             .and_then(Value::as_array)
             .cloned()
             .unwrap_or_default();
@@ -718,7 +901,7 @@ impl WidgetPlugin for DefaultTimeSeriesWidget {
             card = card.subtitle(desc);
         }
         let mut plot = Plot::builder().theme(PlotTheme::light()).build();
-        if let Some(series_list) = node.props.get("series").and_then(Value::as_array) {
+        if let Some(series_list) = widget_property(node, "series").and_then(Value::as_array) {
             for (idx, series) in series_list.iter().enumerate() {
                 let name = series
                     .get("name")
@@ -759,7 +942,56 @@ pub struct DashboardRenderer;
 
 impl DashboardRenderer {
     pub fn tile_key(node: &ScreenNode) -> &str {
-        node.id.strip_prefix("widget-").unwrap_or(&node.id)
+        node.props
+            .get("tileKey")
+            .and_then(Value::as_str)
+            .unwrap_or_else(|| node.id.strip_prefix("widget-").unwrap_or(&node.id))
+    }
+
+    pub fn validate_grid(screen: &Screen, tiles: &[Tile]) -> Result<(), ScreenError> {
+        validate_screen(screen)?;
+        if screen.root.node_type != "dashboard/DashboardGrid" {
+            return Err(ScreenError::new(format!(
+                "Expected 'dashboard/DashboardGrid', got '{}'.",
+                screen.root.node_type
+            )));
+        }
+
+        let mut tile_keys = BTreeSet::new();
+        for tile in tiles {
+            let key = tile.key.to_string();
+            if tile.w == 0 || tile.h == 0 {
+                return Err(ScreenError::new(format!(
+                    "Dashboard tile '{key}' must have non-zero width and height."
+                )));
+            }
+            if !tile_keys.insert(key.clone()) {
+                return Err(ScreenError::new(format!(
+                    "Duplicate dashboard tile key '{key}'."
+                )));
+            }
+        }
+
+        let mut child_keys = BTreeSet::new();
+        for child in &screen.root.children {
+            let key = Self::tile_key(child).to_owned();
+            if !child_keys.insert(key.clone()) {
+                return Err(ScreenError::new(format!(
+                    "Duplicate dashboard child key '{key}'."
+                )));
+            }
+        }
+        if let Some(key) = child_keys.difference(&tile_keys).next() {
+            return Err(ScreenError::new(format!(
+                "Missing dashboard tile for child '{key}'."
+            )));
+        }
+        if let Some(key) = tile_keys.difference(&child_keys).next() {
+            return Err(ScreenError::new(format!(
+                "Missing dashboard child for tile '{key}'."
+            )));
+        }
+        Ok(())
     }
 
     pub fn render_grid(
@@ -773,25 +1005,13 @@ impl DashboardRenderer {
         cx: &mut App,
     ) -> AnyElement {
         let id = id.into();
-        if let Err(err) = validate_screen(screen) {
+        if let Err(err) = Self::validate_grid(screen, &tiles) {
             return Alert::new(
                 (id, "invalid"),
                 Severity::Danger,
                 "Invalid dashboard screen",
             )
             .body(err.message)
-            .into_any_element();
-        }
-        if screen.root.node_type != "dashboard/DashboardGrid" {
-            return Alert::new(
-                (id, "wrong-root"),
-                Severity::Danger,
-                "Unsupported dashboard root",
-            )
-            .body(format!(
-                "Expected 'dashboard/DashboardGrid', got '{}'.",
-                screen.root.node_type
-            ))
             .into_any_element();
         }
         let columns = screen

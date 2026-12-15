@@ -10,19 +10,36 @@ description = "GPUI native profile-v1 and dashboard widget renderer for elysdui"
 publish = false
 
 [features]
+diagnostics = []
 default = ["runtime_shaders"]
 runtime_shaders = ["ely-gpui-component/runtime_shaders"]
 test-support = ["ely-gpui-component/test-support"]
 
 [dependencies]
-ely-gpui-component = { git = "https://github.com/mrchypark/Ely-GPUI-Components", rev = "13a0fc97158e83d9691db76f895ac0d6ac08ff0c", default-features = false }
+ely-gpui-component = { git = "https://github.com/mrchypark/Ely-GPUI-Components", rev = "5430e6eb0d8633d31ceb847847666fd36abeebad", default-features = false }
+base64 = "0.22"
 flate2 = "1"
-gpui = { package = "gpui-fast", version = "=0.1.17", default-features = false, features = ["stacker"] }
-gpui-liveplot = { git = "https://github.com/mrchypark/gpui-liveplot.git", rev = "511235702fa1c20b6624e36f5e6f6c5e38d7e6b0", features = ["gpui-fast", "gpui_component_theme"] }
-image = { version = "0.25", default-features = false }
+gpui = { package = "gpui-fast", version = "=0.1.20", default-features = false, features = ["stacker"] }
+gpui-liveplot = { git = "https://github.com/mrchypark/gpui-liveplot.git", rev = "18d72239f3aeed69a482433c071f4018e7333de8", features = ["gpui-fast", "gpui_component_theme"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+fixed_decimal = { version = "0.7.3", features = ["ryu"] }
+icu_calendar = { version = "2.4.0", features = ["compiled_data"] }
+icu_datetime = { version = "2.4.0", features = ["compiled_data"] }
+icu_decimal = { version = "2.4.0", features = ["compiled_data"] }
+icu_locale = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 jiff = "0.2"
+mime_guess = "2"
+mermaid-rs-renderer = { version = "=0.3.1", default-features = false }
+regex = "1"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["arbitrary_precision"] }
+sha2 = "0.10"
+url = "2"
 
 [dev-dependencies]
-ely-gpui-component = { git = "https://github.com/mrchypark/Ely-GPUI-Components", rev = "13a0fc97158e83d9691db76f895ac0d6ac08ff0c", default-features = false, features = ["test-support"] }
+ely-gpui-component = { git = "https://github.com/mrchypark/Ely-GPUI-Components", rev = "5430e6eb0d8633d31ceb847847666fd36abeebad", default-features = false, features = ["test-support"] }
+
+[patch.crates-io]
+gpui-base = { path = "vendor/gpui-base" }
+gpui-fast = { git = "https://github.com/mrchypark/gpui-fast", rev = "b2358b4b117a8dc11eab0af7126ea42de9b8e949" }
+gpui-fast-macos = { git = "https://github.com/mrchypark/gpui-fast", rev = "b2358b4b117a8dc11eab0af7126ea42de9b8e949" }

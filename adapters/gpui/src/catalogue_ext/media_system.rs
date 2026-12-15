@@ -1,23 +1,26 @@
+use gpui::prelude::FluentBuilder as _;
 use std::{
-    collections::HashSet,
-    hash::{DefaultHasher, Hash, Hasher},
+    collections::{HashMap, HashSet},
     path::PathBuf,
     sync::Arc,
     time::{Duration, Instant},
 };
 
 use ely_gpui_component::{
-    buttons::{Button, ButtonVariant, IconButton, SegmentedControl},
+    buttons::{Button, ButtonVariant, ConfirmButton, ConfirmMode, IconButton, SegmentedControl},
     charts::LIMIT as CHART_LIMIT,
     data_display::Meter,
     feedback::Suspense,
-    forms::{Choice, Input, Switch, TextInput, Upload, UploadList, UploadState},
+    forms::{
+        Checkbox, Choice, ColorPicker, Input, InputEvent, Select, Switch, TextInput, Upload,
+        UploadList, UploadState,
+    },
     generative::{
-        ABCompareView, AudioGenerationPlayer, Download, DownloadState, Embedded,
-        EmbeddingVisualizer, FineTuneJobCard, GenerationGrid, GenerationQueue, InpaintCanvas, Job,
-        JobState, MaskStroke, ModelCard, ModelDownloadManager, ModelState, ModelStatus, Outcome,
-        PromptDiff, PromptPlayground, PromptVersion, PromptVersionHistory, Shot, TTSVoicePicker,
-        TunePhase, VariationPicker, Verdict, VideoGenerationTimeline, Voice,
+        AudioGenerationPlayer, Download, DownloadState, Embedded, EmbeddingVisualizer,
+        FineTuneJobCard, GenerationGrid, GenerationQueue, InpaintCanvas, Job, JobState, MaskStroke,
+        ModelCard, ModelDownloadManager, ModelState, ModelStatus, Outcome, PromptDiff,
+        PromptPlayground, PromptVersion, PromptVersionHistory, Shot, TTSVoicePicker, TunePhase,
+        VariationPicker, VideoGenerationTimeline, Voice,
     },
     layout::{Card, CardHeader, h_stack, v_stack},
     media::{
@@ -30,7 +33,7 @@ use ely_gpui_component::{
     misc::{
         Captcha, CaptchaState, CsvImporter, ExportDialog, ExportFormat, Flashcards, IframeEmbed,
         ImportDialog, ImportField, LicenseViewer, Package, QrCodeScanner, Quiz, QuizQuestion,
-        UnitConverter, WebSource, WebView,
+        WebSource, WebView,
     },
     motion::{
         AnimatePresence, AnimatedGradient, Blink, Confetti, Entrance, Flash, Flip, Glow, LazyLoad,
@@ -38,27 +41,28 @@ use ely_gpui_component::{
         Ripple, Shake, Shimmer, SkeletonCard, Stagger, Transition, TypingIndicator,
     },
     primitives::{Icon, IconName},
-    rendering::RenderSurface,
     settings::{
-        SettingsLayout, SettingsRow, SettingsSection, SyntaxThemePicker, ThemeDraft, ThemeEditor,
-        ThemeImporter,
+        AccentColorPicker, FontSizeControl, KeyboardShortcutsList, Proxy, ProxySettings,
+        SettingEntry, SettingsLayout, SettingsRow, SettingsSearch, SettingsSection, Shortcut,
+        SyntaxThemePicker, ThemeDraft, ThemeEditor, ThemeImporter,
     },
     shell::{
         AboutDialog, ActivityBar, ActivityItem, ColumnShell, Connectivity, CrashReporter,
-        OfflineIndicator, ShellColumn, SplashScreen, Toolbar, ToolbarGroup, ToolbarSeparator,
-        UpdateBanner, UpdateDialog, UpdateState, WindowControls, WindowSwitcher, ZoomControl,
-        ZoomStep,
+        OfflineIndicator, ShellColumn, SplashScreen, TabBar, Toolbar, ToolbarGroup,
+        ToolbarSeparator, UpdateBanner, UpdateDialog, UpdateState, WindowControls, WindowSwitcher,
+        WindowSwitcherItem, WindowTab, ZoomControl, ZoomStep,
     },
     theme::{
-        ActiveTheme, ControlSize, Elevation, IconSize, Mode, Platform, Radius, TextSize,
+        ActiveTheme, ControlSize, Density, Elevation, IconSize, Mode, Platform, Radius, TextSize,
         syntax_themes,
     },
     tooling::{A11yChecker, DesignTokenViewer, EventLogger, FpsMeter, RenderCounter},
     typography::{Caption, Label, Paragraph},
 };
 use gpui::{
-    AnyElement, App, DevicePixels, FontStyle, HighlightStyle, Hsla, ImageSource, IntoElement,
-    ParentElement, RenderImage, Resource, Rgba, SharedString, SharedUri, Size, Styled, StyledText,
+    AnyElement, App, AppContext, DevicePixels, FontStyle, HighlightStyle, Hsla, ImageSource,
+    InteractiveElement, IntoElement, ParentElement, RenderImage, Resource, Rgba, Role,
+    SharedString, SharedUri, Size, StatefulInteractiveElement, Styled, StyledText, Subscription,
     WeakEntity, Window, div, px, rgb,
 };
 use jiff::Timestamp;
@@ -67,10 +71,812 @@ use serde_json::{Value, json};
 use crate::{
     catalogue::{
         CatalogueView, best_body, best_label, best_title, extract_choices, extract_item_objects,
-        non_empty_or, prop_bool, prop_f64, prop_str, value_to_f64,
+        non_empty_or, prop_bool, prop_disabled, prop_f64, prop_str, value_to_f64,
     },
     dashboard::ScreenNode,
 };
+
+const MAX_INPAINT_STROKES: usize = 128;
+const MAX_INPAINT_POINTS_PER_STROKE: usize = 512;
+const MAX_ANIMATE_PRESENCE_ROWS: usize = 64;
+const MAX_CONVERTER_UNITS: usize = 64;
+const MAX_CONVERTER_CATEGORIES: usize = 16;
+
+#[derive(Clone, Debug, PartialEq)]
+struct ConversionUnit {
+    key: String,
+    label: String,
+    symbol: String,
+    scale: f64,
+    offset: f64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct ConversionCategory {
+    key: String,
+    label: String,
+    units: Vec<ConversionUnit>,
+    from: String,
+    to: String,
+}
+
+fn conversion_field<'a>(value: &'a Value, lower: &str, upper: &str) -> Option<&'a Value> {
+    value.get(lower).or_else(|| value.get(upper))
+}
+
+fn conversion_json(value: &Value) -> Option<Value> {
+    match value.as_str() {
+        Some(text) => serde_json::from_str(text).ok(),
+        None => Some(value.clone()),
+    }
+}
+
+fn conversion_option<'a>(node: &'a ScreenNode, side: &str, key: &str) -> Option<&'a Value> {
+    node.props
+        .get(&format!("{side}Options"))?
+        .as_array()?
+        .iter()
+        .take(MAX_CONVERTER_UNITS)
+        .find(|option| {
+            conversion_field(option, "value", "Value").and_then(Value::as_str) == Some(key)
+        })
+}
+
+fn conversion_selected_option(node: &ScreenNode, side: &str) -> Option<String> {
+    let options = node.props.get(&format!("{side}Options"))?.as_array()?;
+    options
+        .iter()
+        .take(MAX_CONVERTER_UNITS)
+        .find(|option| {
+            conversion_field(option, "selected", "Selected").and_then(Value::as_bool) == Some(true)
+        })
+        .and_then(|option| conversion_field(option, "value", "Value"))?
+        .as_str()
+        .map(ToOwned::to_owned)
+}
+
+fn conversion_choice(node: &ScreenNode, side: &str, key: &str, label: &str) -> Choice {
+    let option = conversion_option(node, side, key);
+    let label = option
+        .and_then(|option| conversion_field(option, "label", "Label"))
+        .and_then(Value::as_str)
+        .unwrap_or(label);
+    let mut choice = Choice::new(key.to_owned(), label.to_owned());
+    choice.disabled = option
+        .and_then(|option| conversion_field(option, "disabled", "Disabled"))
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    choice
+}
+
+fn default_conversion_categories() -> Vec<ConversionCategory> {
+    // These definitions match unitCategories in ely-api-native-misc.js.
+    let category = |key: &str, from: usize, to: usize, entries: &[(&str, &str, f64)]| {
+        let units: Vec<_> = entries
+            .iter()
+            .map(|(key, symbol, scale)| ConversionUnit {
+                key: (*key).into(),
+                label: (*key).into(),
+                symbol: (*symbol).into(),
+                scale: *scale,
+                offset: 0.0,
+            })
+            .collect();
+        ConversionCategory {
+            key: key.into(),
+            label: key.into(),
+            from: units[from].key.clone(),
+            to: units[to].key.clone(),
+            units,
+        }
+    };
+    let mut categories = vec![
+        category(
+            "Length",
+            2,
+            5,
+            &[
+                ("Millimeter", "mm", 0.001),
+                ("Centimeter", "cm", 0.01),
+                ("Meter", "m", 1.0),
+                ("Kilometer", "km", 1000.0),
+                ("Inch", "in", 0.0254),
+                ("Foot", "ft", 0.3048),
+                ("Yard", "yd", 0.9144),
+                ("Mile", "mi", 1609.344),
+            ],
+        ),
+        category(
+            "Area",
+            0,
+            3,
+            &[
+                ("Square meter", "m²", 1.0),
+                ("Hectare", "ha", 1e4),
+                ("Square kilometer", "km²", 1e6),
+                ("Square foot", "ft²", 0.09290304),
+                ("Acre", "ac", 4046.8564224),
+                ("Square mile", "mi²", 2589988.110336),
+            ],
+        ),
+        category(
+            "Volume",
+            1,
+            6,
+            &[
+                ("Milliliter", "mL", 0.001),
+                ("Liter", "L", 1.0),
+                ("Cubic meter", "m³", 1000.0),
+                ("US fluid ounce", "fl oz", 0.0295735295625),
+                ("US cup", "cup", 0.2365882365),
+                ("US pint", "pt", 0.473176473),
+                ("US gallon", "gal", 3.785411784),
+            ],
+        ),
+        category(
+            "Mass",
+            2,
+            5,
+            &[
+                ("Milligram", "mg", 1e-6),
+                ("Gram", "g", 0.001),
+                ("Kilogram", "kg", 1.0),
+                ("Tonne", "t", 1000.0),
+                ("Ounce", "oz", 0.028349523125),
+                ("Pound", "lb", 0.45359237),
+                ("Stone", "st", 6.35029318),
+            ],
+        ),
+        category(
+            "Temperature",
+            0,
+            1,
+            &[
+                ("Celsius", "°C", 1.0),
+                ("Fahrenheit", "°F", 5.0 / 9.0),
+                ("Kelvin", "K", 1.0),
+            ],
+        ),
+        category(
+            "Speed",
+            1,
+            2,
+            &[
+                ("Meter per second", "m/s", 1.0),
+                ("Kilometer per hour", "km/h", 1.0 / 3.6),
+                ("Mile per hour", "mph", 0.44704),
+                ("Knot", "kn", 1852.0 / 3600.0),
+            ],
+        ),
+        category(
+            "Data",
+            4,
+            8,
+            &[
+                ("Bit", "b", 0.125),
+                ("Byte", "B", 1.0),
+                ("Kilobyte", "kB", 1e3),
+                ("Megabyte", "MB", 1e6),
+                ("Gigabyte", "GB", 1e9),
+                ("Terabyte", "TB", 1e12),
+                ("Kibibyte", "KiB", 1024.0),
+                ("Mebibyte", "MiB", 1048576.0),
+                ("Gibibyte", "GiB", 1073741824.0),
+            ],
+        ),
+    ];
+    categories[4].units[0].offset = 273.15;
+    categories[4].units[1].offset = 273.15 - 32.0 * 5.0 / 9.0;
+    categories
+}
+
+fn conversion_categories(node: &ScreenNode) -> Option<Vec<ConversionCategory>> {
+    if let Some(raw) = node.props.get("rates") {
+        let raw = conversion_json(raw)?;
+        let rates = raw.as_object()?;
+        if rates.is_empty() || rates.len() > MAX_CONVERTER_UNITS {
+            return None;
+        }
+        let units: Option<Vec<_>> = rates
+            .iter()
+            .map(|(key, value)| {
+                let rate = value_to_f64(value)?;
+                let scale = 1.0 / rate;
+                if key.is_empty()
+                    || key.len() > 128
+                    || rate <= 0.0
+                    || !scale.is_finite()
+                    || scale <= 0.0
+                {
+                    return None;
+                }
+                let label = ["from", "to"]
+                    .iter()
+                    .find_map(|side| conversion_option(node, side, key))
+                    .and_then(|option| conversion_field(option, "label", "Label"))
+                    .and_then(Value::as_str)
+                    .unwrap_or(key)
+                    .to_owned();
+                Some(ConversionUnit {
+                    key: key.clone(),
+                    label,
+                    symbol: key.clone(),
+                    scale,
+                    offset: 0.0,
+                })
+            })
+            .collect();
+        let units = units?;
+        let first_option = |side| {
+            node.props
+                .get(&format!("{side}Options"))?
+                .as_array()?
+                .first()
+                .and_then(|option| conversion_field(option, "value", "Value"))?
+                .as_str()
+                .map(ToOwned::to_owned)
+        };
+        let from = conversion_selected_option(node, "from")
+            .or_else(|| first_option("from"))
+            .unwrap_or_else(|| units[0].key.clone());
+        let to = conversion_selected_option(node, "to")
+            .or_else(|| first_option("to"))
+            .unwrap_or_else(|| units[0].key.clone());
+        return Some(vec![ConversionCategory {
+            key: "custom".into(),
+            label: "Units".into(),
+            units,
+            from,
+            to,
+        }]);
+    }
+    let Some(raw) = node.props.get("categories").and_then(conversion_json) else {
+        return Some(default_conversion_categories());
+    };
+    let Some(categories) = raw.as_array().filter(|categories| !categories.is_empty()) else {
+        return Some(default_conversion_categories());
+    };
+    if categories.len() > MAX_CONVERTER_CATEGORIES {
+        return None;
+    }
+    let mut keys = HashSet::new();
+    categories
+        .iter()
+        .map(|category| {
+            let key = conversion_field(category, "value", "Value")?.as_str()?;
+            if key.is_empty() || key.len() > 128 || !keys.insert(key) {
+                return None;
+            }
+            let raw_units = conversion_field(category, "units", "Units")?.as_array()?;
+            if raw_units.is_empty() || raw_units.len() > MAX_CONVERTER_UNITS {
+                return None;
+            }
+            let mut unit_keys = HashSet::new();
+            let units: Option<Vec<_>> = raw_units
+                .iter()
+                .map(|unit| {
+                    let key = conversion_field(unit, "value", "Value")?.as_str()?;
+                    let scale = conversion_field(unit, "scale", "Scale").and_then(value_to_f64)?;
+                    let offset = match conversion_field(unit, "offset", "Offset") {
+                        Some(value) => value_to_f64(value)?,
+                        None => 0.0,
+                    };
+                    if key.is_empty() || key.len() > 128 || !unit_keys.insert(key) || scale == 0.0 {
+                        return None;
+                    }
+                    Some(ConversionUnit {
+                        key: key.into(),
+                        label: conversion_field(unit, "label", "Label")
+                            .and_then(Value::as_str)
+                            .unwrap_or(key)
+                            .into(),
+                        symbol: conversion_field(unit, "symbol", "Symbol")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .into(),
+                        scale,
+                        offset,
+                    })
+                })
+                .collect();
+            let units = units?;
+            Some(ConversionCategory {
+                key: key.into(),
+                label: conversion_field(category, "label", "Label")
+                    .and_then(Value::as_str)
+                    .unwrap_or(key)
+                    .into(),
+                from: conversion_field(category, "from", "From")
+                    .and_then(Value::as_str)
+                    .unwrap_or(&units[0].key)
+                    .into(),
+                to: conversion_field(category, "to", "To")
+                    .and_then(Value::as_str)
+                    .unwrap_or(&units[0].key)
+                    .into(),
+                units,
+            })
+        })
+        .collect()
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct ConversionSelection {
+    category: String,
+    from: String,
+    to: String,
+}
+
+fn initial_conversion_selection(
+    node: &ScreenNode,
+    categories: &[ConversionCategory],
+) -> ConversionSelection {
+    let category = prop_str(node, "category")
+        .filter(|value| !value.is_empty())
+        .or_else(|| conversion_selected_option(node, "category"))
+        .unwrap_or_else(|| categories[0].key.clone());
+    let selected = categories.iter().find(|item| item.key == category);
+    let from = prop_str(node, "from")
+        .filter(|value| !value.is_empty())
+        .or_else(|| conversion_selected_option(node, "from"))
+        .unwrap_or_else(|| selected.map(|item| item.from.clone()).unwrap_or_default());
+    let to = prop_str(node, "to")
+        .filter(|value| !value.is_empty())
+        .or_else(|| conversion_selected_option(node, "to"))
+        .unwrap_or_else(|| selected.map(|item| item.to.clone()).unwrap_or_default());
+    ConversionSelection { category, from, to }
+}
+
+#[derive(Clone)]
+struct ConversionState {
+    categories: Vec<ConversionCategory>,
+    selected: ConversionSelection,
+    initial: ConversionSelection,
+}
+
+impl ConversionState {
+    fn new(node: &ScreenNode) -> Option<Self> {
+        let categories = conversion_categories(node)?;
+        let initial = initial_conversion_selection(node, &categories);
+        Some(Self {
+            categories,
+            selected: initial.clone(),
+            initial,
+        })
+    }
+
+    fn sync(&mut self, next: Self) {
+        if self.categories != next.categories || self.initial != next.initial {
+            *self = next;
+        }
+    }
+
+    fn select_category(&mut self, key: &str) {
+        if let Some(category) = self.categories.iter().find(|category| category.key == key) {
+            self.selected = ConversionSelection {
+                category: key.into(),
+                from: category.from.clone(),
+                to: category.to.clone(),
+            };
+        }
+    }
+
+    fn units(&self) -> &[ConversionUnit] {
+        self.categories
+            .iter()
+            .find(|category| category.key == self.selected.category)
+            .map(|category| category.units.as_slice())
+            .unwrap_or_default()
+    }
+
+    fn swap(&mut self) {
+        std::mem::swap(&mut self.selected.from, &mut self.selected.to);
+    }
+
+    fn payload(&self, input: &str) -> Value {
+        json!({"input": input, "value": conversion_value(input, &self.selected.from, &self.selected.to, self.units()),
+            "from": self.selected.from, "to": self.selected.to, "category": self.selected.category})
+    }
+}
+
+fn conversion_value(input: &str, from: &str, to: &str, units: &[ConversionUnit]) -> Option<f64> {
+    let amount: f64 = input
+        .trim()
+        .replace('−', "-")
+        .replace(',', "")
+        .parse()
+        .ok()?;
+    let source = units.iter().find(|unit| unit.key == from)?;
+    let target = units.iter().find(|unit| unit.key == to)?;
+    let value = (amount * source.scale + source.offset - target.offset) / target.scale;
+    (amount.is_finite() && value.is_finite()).then_some(value)
+}
+
+fn conversion_output(value: Option<f64>, symbol: &str) -> String {
+    value
+        .map(|value| {
+            // Match the web converter's six significant display digits, retaining full precision in events.
+            let rounded = format!("{value:.5e}").parse::<f64>().unwrap_or(value);
+            let rounded = if rounded == 0.0 { 0.0 } else { rounded };
+            format!("{rounded} {symbol}").trim().to_owned()
+        })
+        .unwrap_or_else(|| "—".into())
+}
+
+struct ConversionInput {
+    input: gpui::Entity<TextInput>,
+    initial: String,
+    _subscription: gpui::Subscription,
+}
+
+#[cfg(test)]
+mod conversion_tests {
+    use super::*;
+
+    fn converter(props: Value) -> ScreenNode {
+        serde_json::from_value(
+            json!({"id": "converter", "type": "misc/UnitConverter", "props": props}),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn caller_rates_and_selected_options_produce_the_expected_result() {
+        for rates in [
+            json!({"meter": 1, "foot": 3.28084}),
+            json!(r#"{"meter":1,"foot":3.28084}"#),
+        ] {
+            let node = converter(json!({"rates": rates,
+                "fromOptions": [{"value": "meter", "label": "Metres", "selected": true}],
+                "toOptions": [{"value": "foot", "label": "Feet", "selected": true}]}));
+            let state = ConversionState::new(&node).unwrap();
+            let units = state.units();
+            let (from, to) = (&state.selected.from, &state.selected.to);
+            let value = conversion_value("3", from, to, units).unwrap();
+            assert!((value - 9.84252).abs() < 1e-10);
+            assert!((conversion_value("3.28084", to, from, units).unwrap() - 1.0).abs() < 1e-10);
+            assert_eq!(
+                units.iter().find(|unit| unit.key == "meter").unwrap().label,
+                "Metres"
+            );
+        }
+    }
+
+    #[test]
+    fn invalid_and_excessive_rates_do_not_create_a_converter() {
+        for rates in [
+            json!({}),
+            json!({"unit": 0}),
+            json!({"unit": -1}),
+            json!({"unit": "NaN"}),
+            json!("invalid"),
+        ] {
+            assert!(ConversionState::new(&converter(json!({"rates": rates}))).is_none());
+        }
+        let rates: serde_json::Map<String, Value> = (0..=MAX_CONVERTER_UNITS)
+            .map(|index| (format!("unit-{index}"), json!(1)))
+            .collect();
+        assert!(ConversionState::new(&converter(json!({"rates": rates}))).is_none());
+    }
+
+    #[test]
+    fn conversion_reports_invalid_input_and_overflow_as_null() {
+        let state =
+            ConversionState::new(&converter(json!({"rates": {"meter": 1, "foot": 3.28084},
+            "from": "meter", "to": "foot"})))
+            .unwrap();
+        let units = state.units();
+        for input in ["", "words", "NaN", "inf", "1e308"] {
+            assert_eq!(state.payload(input)["value"], Value::Null);
+        }
+        assert_eq!(conversion_value("3", "unknown", "foot", &units), None);
+        assert!(
+            (conversion_value("−1,000", "meter", "foot", &units).unwrap() + 3280.84).abs() < 1e-10
+        );
+    }
+
+    #[test]
+    fn no_rates_props_control_default_categories_and_affine_conversion() {
+        let node = converter(
+            json!({"category": "Temperature", "from": "Fahrenheit", "to": "Celsius", "value": 32}),
+        );
+        let state = ConversionState::new(&node).unwrap();
+        assert_eq!(state.categories.len(), 7);
+        assert_eq!(state.selected.category, "Temperature");
+        let payload = state.payload(&prop_str(&node, "value").unwrap());
+        assert!(payload["value"].as_f64().unwrap().abs() < 1e-10);
+        assert_eq!(payload["category"], "Temperature");
+        assert_eq!(payload["from"], "Fahrenheit");
+        assert_eq!(payload["to"], "Celsius");
+        assert_eq!(conversion_output(Some(32.0), "°F"), "32 °F");
+        assert_eq!(conversion_output(Some(1.23456789123), "m"), "1.23457 m");
+    }
+
+    #[test]
+    fn default_unit_pairs_and_category_switch_swap_and_payload_are_consistent() {
+        let mut state = ConversionState::new(&converter(json!({}))).unwrap();
+        assert_eq!(state.selected.from, "Meter");
+        assert_eq!(state.selected.to, "Foot");
+        state.select_category("Temperature");
+        assert_eq!(state.selected.from, "Celsius");
+        assert_eq!(state.selected.to, "Fahrenheit");
+        assert!((state.payload("0")["value"].as_f64().unwrap() - 32.0).abs() < 1e-10);
+        state.swap();
+        assert!(state.payload("32")["value"].as_f64().unwrap().abs() < 1e-10);
+        state.select_category("Data");
+        assert_eq!(state.selected.from, "Gigabyte");
+        assert_eq!(state.selected.to, "Gibibyte");
+        assert_eq!(state.payload("1")["value"], json!(1e9 / 1073741824.0));
+    }
+
+    #[test]
+    fn custom_categories_accept_json_text_and_typed_lower_camel_keys() {
+        for categories in [
+            json!([{"Value": "custom", "Label": "Caller category", "From": "a", "To": "b",
+                "Units": [{"Value": "a", "Label": "Source", "Symbol": "A", "Scale": 2, "Offset": 10},
+                    {"Value": "b", "Label": "Target", "Symbol": "B", "Scale": 5}]}]).to_string().into(),
+            json!([{"value": "custom", "label": "Caller category", "from": "a", "to": "b",
+                "units": [{"value": "a", "label": "Source", "symbol": "A", "scale": 2, "offset": 10},
+                    {"value": "b", "label": "Target", "symbol": "B", "scale": 5}]}]),
+        ] {
+            let state = ConversionState::new(&converter(json!({"categories": categories}))).unwrap();
+            assert_eq!(state.categories[0].label, "Caller category");
+            assert_eq!(state.units()[1].symbol, "B");
+            assert_eq!(state.payload("0")["value"], json!(2.0));
+            assert_eq!(state.payload("5")["value"], json!(4.0));
+        }
+        let state = ConversionState::new(&converter(json!({"categories": [{
+        "value": "reverse", "from": "a", "to": "b", "units": [
+            {"value": "a", "scale": -2, "offset": 10}, {"value": "b", "scale": 5}
+        ]}]})))
+        .unwrap();
+        assert_eq!(state.payload("3")["value"], json!(0.8));
+    }
+
+    #[test]
+    fn category_options_and_explicit_selection_have_defined_precedence() {
+        let node = converter(
+            json!({"categoryOptions": [{"value": "Temperature", "label": "Heat", "selected": true}],
+            "fromOptions": [{"value": "Kelvin", "selected": true}]}),
+        );
+        let state = ConversionState::new(&node).unwrap();
+        assert_eq!(state.selected.category, "Temperature");
+        assert_eq!(state.selected.from, "Kelvin");
+        let explicit = converter(json!({"category": "Length", "from": "Inch", "to": "Meter",
+            "categoryOptions": [{"value": "Temperature", "selected": true}]}));
+        let state = ConversionState::new(&explicit).unwrap();
+        assert_eq!(state.selected.category, "Length");
+        assert_eq!(state.payload("1")["value"], json!(0.0254));
+    }
+
+    #[test]
+    fn rates_override_categories_and_use_option_defaults() {
+        let node = converter(
+            json!({"rates": {"a": 1, "b": 2}, "categories": [{"invalid": true}],
+            "fromOptions": [{"value": "a"}], "toOptions": [{"value": "b"}]}),
+        );
+        let state = ConversionState::new(&node).unwrap();
+        assert_eq!(state.categories.len(), 1);
+        assert_eq!(state.payload("3")["category"], "custom");
+        assert_eq!(state.payload("3")["value"], json!(6.0));
+    }
+
+    #[test]
+    fn unchanged_props_preserve_local_selection_and_changed_props_replace_it() {
+        let node = converter(json!({}));
+        let mut state = ConversionState::new(&node).unwrap();
+        state.select_category("Mass");
+        state.swap();
+        let selected = state.selected.clone();
+        state.sync(ConversionState::new(&node).unwrap());
+        assert_eq!(state.selected, selected);
+        let next = converter(json!({"category": "Temperature", "from": "Kelvin", "to": "Celsius"}));
+        state.sync(ConversionState::new(&next).unwrap());
+        assert_eq!(state.selected.from, "Kelvin");
+        assert_eq!(state.selected.to, "Celsius");
+        assert_eq!(state.selected.category, "Temperature");
+    }
+
+    #[test]
+    fn invalid_or_unknown_selection_produces_null_instead_of_a_false_result() {
+        let state = ConversionState::new(&converter(json!({"category": "missing"}))).unwrap();
+        assert!(state.units().is_empty());
+        assert_eq!(state.payload("1")["value"], Value::Null);
+        let state = ConversionState::new(&converter(json!({"from": "missing"}))).unwrap();
+        assert_eq!(state.payload("1")["value"], Value::Null);
+        assert_eq!(conversion_output(None, ""), "—");
+    }
+
+    #[test]
+    fn malformed_duplicate_and_excessive_category_definitions_are_rejected() {
+        let category = json!({"value": "custom", "units": [{"value": "a", "scale": 1}]});
+        for categories in [
+            json!([{"value": "custom", "units": []}]),
+            json!([{"value": "custom", "units": [{"value": "a", "scale": 0}]}]),
+            json!([{"value": "custom", "units": [{"value": "a", "scale": 1, "offset": "NaN"}]}]),
+            json!([{"value": "custom", "units": [{"value": "a", "scale": 1}, {"value": "a", "scale": 2}]}]),
+            json!([category.clone(), category.clone()]),
+            json!(vec![category; MAX_CONVERTER_CATEGORIES + 1]),
+        ] {
+            assert!(ConversionState::new(&converter(json!({"categories": categories}))).is_none());
+        }
+        let units: Vec<_> = (0..=MAX_CONVERTER_UNITS)
+            .map(|index| json!({"value": format!("u-{index}"), "scale": 1}))
+            .collect();
+        assert!(
+            ConversionState::new(&converter(
+                json!({"categories": [{"value": "large", "units": units}]})
+            ))
+            .is_none()
+        );
+        for categories in [json!([]), json!("invalid JSON"), Value::Null] {
+            assert_eq!(
+                ConversionState::new(&converter(json!({"categories": categories})))
+                    .unwrap()
+                    .categories
+                    .len(),
+                7
+            );
+        }
+    }
+
+    #[test]
+    fn caller_option_labels_and_disabled_state_reach_native_choices() {
+        let node = converter(
+            json!({"categoryOptions": [{"value": "Temperature", "label": "Heat", "disabled": true}],
+            "fromOptions": [{"value": "Celsius", "label": "Caller degrees"}]}),
+        );
+        let category = conversion_choice(&node, "category", "Temperature", "Temperature");
+        assert_eq!(category.label.as_ref(), "Heat");
+        assert!(category.disabled);
+        let unit = conversion_choice(&node, "from", "Celsius", "Celsius");
+        assert_eq!(unit.label.as_ref(), "Caller degrees");
+        assert!(!unit.disabled);
+    }
+
+    #[gpui::test]
+    fn native_converter_input_swap_category_and_disabled_state(cx: &mut gpui::TestAppContext) {
+        use gpui::Modifiers;
+        cx.update(ely_gpui_component::init_for_tests);
+        let (view, vcx) = cx.add_window_view(|_, _| CatalogueView::new());
+        let screen: crate::dashboard::Screen = serde_json::from_value(json!({
+            "version": "1", "id": "converter-test",
+            "root": {"id": "converter", "type": "misc/UnitConverter",
+                "props": {"category": "Temperature", "from": "Celsius", "to": "Fahrenheit", "value": "0"}}
+        })).unwrap();
+        vcx.update(|window, cx| {
+            view.update(cx, |view, cx| {
+                view.load_screen(screen.clone(), window, cx).unwrap()
+            })
+        });
+        vcx.run_until_parked();
+        let input = vcx
+            .debug_bounds("unit-converter-converter-input")
+            .expect("rendered value input");
+        vcx.simulate_click(input.center(), Modifiers::none());
+        vcx.simulate_keystrokes("secondary-a 1 0 0");
+        vcx.run_until_parked();
+        vcx.read_entity(&view, |view, _| {
+            let event = view.events().last().expect("input change");
+            assert_eq!(event.value["input"], "100");
+            assert!((event.value["value"].as_f64().unwrap() - 212.0).abs() < 1e-10);
+        });
+        let swap = vcx
+            .debug_bounds("unit-converter-converter-swap")
+            .expect("rendered swap");
+        vcx.simulate_click(swap.center(), Modifiers::none());
+        vcx.run_until_parked();
+        vcx.read_entity(&view, |view, _| {
+            let event = view.events().last().expect("swap change");
+            assert_eq!(event.value["from"], "Fahrenheit");
+            assert_eq!(event.value["to"], "Celsius");
+            assert!((event.value["value"].as_f64().unwrap() - 37.77777777777778).abs() < 1e-10);
+        });
+        let category = vcx
+            .debug_bounds("unit-converter-converter-category")
+            .expect("rendered category");
+        vcx.simulate_click(category.center(), Modifiers::none());
+        vcx.run_until_parked();
+        vcx.simulate_keystrokes("end enter");
+        vcx.run_until_parked();
+        vcx.read_entity(&view, |view, _| {
+            let event = view.events().last().expect("category change");
+            assert_eq!(event.value["category"], "Data");
+            assert_eq!(event.value["from"], "Gigabyte");
+            assert_eq!(event.value["to"], "Gibibyte");
+            assert_eq!(event.value["value"], json!(100.0 * 1e9 / 1073741824.0));
+        });
+        let mut disabled_screen = screen;
+        disabled_screen
+            .root
+            .props
+            .insert("disabled".into(), json!(true));
+        vcx.update(|window, cx| {
+            view.update(cx, |view, cx| {
+                view.load_screen(disabled_screen, window, cx).unwrap();
+                view.drain_events();
+            })
+        });
+        vcx.run_until_parked();
+        for selector in [
+            "unit-converter-converter-input",
+            "unit-converter-converter-swap",
+            "unit-converter-converter-category",
+        ] {
+            let bounds = vcx.debug_bounds(selector).unwrap();
+            vcx.simulate_click(bounds.center(), Modifiers::none());
+            vcx.simulate_keystrokes("9 enter");
+            vcx.run_until_parked();
+        }
+        vcx.read_entity(&view, |view, _| {
+            assert!(view.events().is_empty(), "disabled controls emitted events")
+        });
+    }
+
+    #[gpui::test]
+    fn native_converter_custom_categories_options_and_prop_updates(cx: &mut gpui::TestAppContext) {
+        use gpui::Modifiers;
+        cx.update(ely_gpui_component::init_for_tests);
+        let (view, vcx) = cx.add_window_view(|_, _| CatalogueView::new());
+        let categories = json!([
+            {"Value": "plain", "From": "a", "To": "b",
+                "Units": [{"Value": "a", "Scale": 2}, {"Value": "b", "Scale": 4}]},
+            {"Value": "offset", "From": "c", "To": "k",
+                "Units": [{"Value": "c", "Symbol": "°C", "Scale": 1, "Offset": 273.15},
+                    {"Value": "k", "Symbol": "K", "Scale": 1}]}
+        ]);
+        let mut screen: crate::dashboard::Screen = serde_json::from_value(json!({
+            "version": "1", "id": "custom-converter-test",
+            "root": {"id": "converter", "type": "misc/UnitConverter", "props": {
+                "categories": categories.to_string(), "value": "0",
+                "categoryOptions": [{"value": "plain", "label": "Ratios"},
+                    {"value": "offset", "label": "Caller temperature", "selected": true}]
+            }}
+        }))
+        .unwrap();
+        vcx.update(|window, cx| {
+            view.update(cx, |view, cx| {
+                view.load_screen(screen.clone(), window, cx).unwrap()
+            })
+        });
+        vcx.run_until_parked();
+        let swap = vcx
+            .debug_bounds("unit-converter-converter-swap")
+            .expect("custom category rendered");
+        vcx.simulate_click(swap.center(), Modifiers::none());
+        vcx.run_until_parked();
+        vcx.read_entity(&view, |view, _| {
+            let payload = &view.events().last().expect("custom swap change").value;
+            assert_eq!(payload["category"], "offset");
+            assert_eq!(payload["from"], "k");
+            assert_eq!(payload["to"], "c");
+            assert_eq!(payload["value"], json!(-273.15));
+        });
+        screen.root.props = serde_json::from_value(json!({
+            "category": "Temperature", "from": "Fahrenheit", "to": "Celsius", "value": "32"
+        }))
+        .unwrap();
+        vcx.update(|window, cx| {
+            view.update(cx, |view, cx| view.load_screen(screen, window, cx).unwrap())
+        });
+        vcx.run_until_parked();
+        let swap = vcx.debug_bounds("unit-converter-converter-swap").unwrap();
+        vcx.simulate_click(swap.center(), Modifiers::none());
+        vcx.run_until_parked();
+        vcx.read_entity(&view, |view, _| {
+            let payload = &view
+                .events()
+                .last()
+                .expect("updated props swap change")
+                .value;
+            assert_eq!(payload["input"], "32");
+            assert_eq!(payload["category"], "Temperature");
+            assert_eq!(payload["from"], "Celsius");
+            assert_eq!(payload["to"], "Fahrenheit");
+            assert!((payload["value"].as_f64().unwrap() - 89.6).abs() < 1e-10);
+        });
+    }
+}
 
 fn clamp01(v: f32) -> f32 {
     if v.is_finite() {
@@ -288,6 +1094,301 @@ fn parse_hex_color(s: &str) -> Option<Hsla> {
     None
 }
 
+const THEME_PALETTE_KEYS: [&str; 12] = [
+    "bg",
+    "surface",
+    "border",
+    "fg",
+    "fg_muted",
+    "accent",
+    "on_accent",
+    "focus",
+    "link",
+    "success",
+    "warning",
+    "danger",
+];
+
+#[derive(Clone)]
+struct ThemeCustomColor {
+    label: String,
+    token: String,
+    color: Hsla,
+}
+
+#[derive(Clone)]
+struct ThemeEditorForm {
+    draft: ThemeDraft,
+    tokens: String,
+    custom_colors: Vec<ThemeCustomColor>,
+}
+
+struct HeldThemeTokens {
+    field: gpui::Entity<TextInput>,
+    _subscription: Subscription,
+}
+
+fn valid_theme_token(token: &str) -> bool {
+    let Some(rest) = token.strip_prefix("--") else {
+        return false;
+    };
+    let mut characters = rest.chars();
+    let Some(first) = characters.next() else {
+        return false;
+    };
+    first.is_ascii_alphabetic()
+        && characters.all(|character| {
+            character.is_ascii_alphanumeric() || character == '_' || character == '-'
+        })
+}
+
+fn theme_slider_seed(value: Option<f64>, min: f64, max: f64) -> Option<f32> {
+    value
+        .filter(|value| value.is_finite())
+        .map(|value| value.clamp(min, max) as f32)
+}
+
+fn theme_editor_seed(node: &ScreenNode, mut draft: ThemeDraft) -> ThemeEditorForm {
+    let density = prop_str(node, "density").and_then(|density| match density.as_str() {
+        "compact" => Some(Density::Compact),
+        "standard" => Some(Density::Standard),
+        "comfortable" => Some(Density::Comfortable),
+        _ => None,
+    });
+    let radius = prop_f64(node, "radius");
+    let font_scale = prop_f64(node, "fontScale");
+    let high_contrast = node.props.get("highContrast").and_then(Value::as_bool);
+    let reduced_motion = node.props.get("reducedMotion").and_then(Value::as_bool);
+    let mut custom_colors = Vec::new();
+    if let Some(colors_prop) = node.props.get("colors").and_then(Value::as_array) {
+        for color in colors_prop {
+            let token = color
+                .get("token")
+                .and_then(Value::as_str)
+                .map(ToOwned::to_owned);
+            let value = color
+                .get("color")
+                .and_then(Value::as_str)
+                .and_then(parse_hex_color);
+            if let (Some(token), Some(value)) = (token, value) {
+                let palette_token = token.trim_start_matches("--").replace('-', "_");
+                if THEME_PALETTE_KEYS.contains(&palette_token.as_str()) {
+                    *draft.colors.token_mut(&palette_token) = value;
+                } else if valid_theme_token(&token) {
+                    custom_colors.push(ThemeCustomColor {
+                        label: color
+                            .get("label")
+                            .and_then(Value::as_str)
+                            .unwrap_or(&token)
+                            .to_owned(),
+                        token,
+                        color: value,
+                    });
+                }
+            }
+        }
+    }
+    if let Some(density) = density {
+        draft.density = density;
+    }
+    if let Some(radius) = theme_slider_seed(radius, 0.0, 2.0) {
+        draft.radius_scale = radius;
+    }
+    if let Some(font_scale) = theme_slider_seed(font_scale, 0.85, 1.3) {
+        draft.font_scale = font_scale;
+    }
+    if let Some(high_contrast) = high_contrast {
+        draft.high_contrast = high_contrast;
+    }
+    if let Some(reduced_motion) = reduced_motion {
+        draft.reduced_motion = reduced_motion;
+    }
+    ThemeEditorForm {
+        draft,
+        tokens: prop_str(node, "tokens")
+            .filter(|tokens| !tokens.is_empty())
+            .or_else(|| prop_str(node, "value"))
+            .unwrap_or_default(),
+        custom_colors,
+    }
+}
+
+fn theme_hex(color: Hsla) -> String {
+    let rgb = color.to_rgb();
+    format!(
+        "#{:02X}{:02X}{:02X}",
+        (rgb.r * 255.).round() as u8,
+        (rgb.g * 255.).round() as u8,
+        (rgb.b * 255.).round() as u8
+    )
+}
+
+fn theme_draft_value(draft: &ThemeDraft, tokens: &str) -> Value {
+    let colors = THEME_PALETTE_KEYS
+        .into_iter()
+        .map(|key| {
+            (
+                key.to_owned(),
+                Value::String(theme_hex(draft.colors.token(key))),
+            )
+        })
+        .collect::<serde_json::Map<_, _>>();
+    json!({
+        "density": format!("{:?}", draft.density).to_ascii_lowercase(),
+        "radiusScale": draft.radius_scale,
+        "fontScale": draft.font_scale,
+        "highContrast": draft.high_contrast,
+        "reducedMotion": draft.reduced_motion,
+        "colors": colors,
+        "tokens": tokens,
+    })
+}
+
+fn theme_form_data(form: &ThemeEditorForm) -> serde_json::Map<String, Value> {
+    let draft = &form.draft;
+    let mut data = serde_json::Map::from_iter([
+        (
+            "density".into(),
+            Value::String(format!("{:?}", draft.density).to_ascii_lowercase()),
+        ),
+        (
+            "radius".into(),
+            Value::String(draft.radius_scale.to_string()),
+        ),
+        (
+            "fontScale".into(),
+            Value::String(draft.font_scale.to_string()),
+        ),
+        ("tokens".into(), Value::String(form.tokens.clone())),
+    ]);
+    if draft.high_contrast {
+        data.insert("highContrast".into(), Value::String("on".into()));
+    }
+    if draft.reduced_motion {
+        data.insert("reducedMotion".into(), Value::String("on".into()));
+    }
+    data
+}
+
+fn theme_form_values(data: &serde_json::Map<String, Value>) -> Value {
+    let names = [
+        "density",
+        "radius",
+        "fontScale",
+        "highContrast",
+        "reducedMotion",
+        "tokens",
+    ];
+    Value::Array(
+        names
+            .into_iter()
+            .filter_map(|name| data.get(name).cloned().map(|value| json!([name, value])))
+            .collect(),
+    )
+}
+
+fn replace_theme_token(tokens: &str, token: &str, value: &str) -> String {
+    let mut replaced = false;
+    let mut result = String::with_capacity(tokens.len() + token.len() + value.len() + 4);
+    for segment in tokens.split_inclusive('\n') {
+        let (line, ending) = if let Some(line) = segment.strip_suffix("\r\n") {
+            (line, "\r\n")
+        } else if let Some(line) = segment.strip_suffix('\n') {
+            (line, "\n")
+        } else {
+            (segment, "")
+        };
+        if line
+            .split_once(':')
+            .is_some_and(|(name, _)| name.trim() == token)
+        {
+            replaced = true;
+            result.push_str(&format!("{token}: {value};"));
+            result.push_str(ending);
+        } else {
+            result.push_str(segment);
+        }
+    }
+    if replaced {
+        return result;
+    }
+    if !tokens.is_empty() {
+        if !tokens.trim_end().ends_with(';') {
+            result.push(';');
+        }
+        result.push('\n');
+    }
+    result.push_str(&format!("{token}: {value};"));
+    result
+}
+
+fn theme_tokens_input(
+    eid: &SharedString,
+    state: &gpui::Entity<ThemeEditorForm>,
+    disabled: bool,
+    state_key: &str,
+    node_type: &str,
+    view: &WeakEntity<CatalogueView>,
+    window: &mut Window,
+    cx: &mut App,
+) -> gpui::Entity<TextInput> {
+    let (state, key, node_type, view) = (
+        state.clone(),
+        state_key.to_owned(),
+        node_type.to_owned(),
+        view.clone(),
+    );
+    let initial = state.read(cx).tokens.clone();
+    let held = window.use_keyed_state(
+        (gpui::ElementId::from(eid.clone()), "theme-tokens"),
+        cx,
+        move |window, cx| {
+            let field = cx.new(|cx| {
+                let mut field = TextInput::new(window, cx)
+                    .placeholder("Theme tokens")
+                    .multi_line(4, 12);
+                if !initial.is_empty() {
+                    field.set_text(initial, cx);
+                }
+                field
+            });
+            let subscription = cx.subscribe_in(
+                &field,
+                window,
+                move |_, input, event: &InputEvent, _, cx| {
+                    if *event != InputEvent::Changed {
+                        return;
+                    }
+                    let tokens = input.read(cx).text().to_owned();
+                    state.update(cx, |form, cx| {
+                        if form.tokens != tokens {
+                            form.tokens = tokens.clone();
+                            cx.notify();
+                        }
+                    });
+                    emit_event(
+                        &view,
+                        &key,
+                        &node_type,
+                        "ely:change",
+                        json!({"name": "tokens", "value": tokens}),
+                        cx,
+                    );
+                },
+            );
+            HeldThemeTokens {
+                field,
+                _subscription: subscription,
+            }
+        },
+    );
+    let field = held.read(cx).field.clone();
+    if field.read(cx).is_disabled() != disabled {
+        field.update(cx, |field, cx| field.set_disabled(disabled, cx));
+    }
+    field
+}
+
 fn emit_event(
     view: &WeakEntity<CatalogueView>,
     key: &str,
@@ -332,7 +1433,7 @@ fn render_generative(
     cx: &mut App,
     view: &WeakEntity<CatalogueView>,
 ) -> Option<AnyElement> {
-    let disabled = prop_bool(node, "disabled");
+    let disabled = prop_disabled(node);
     let nid = node.id.clone();
     let ntype = node.node_type.clone();
     let sk = state_key.to_owned();
@@ -718,11 +1819,13 @@ fn render_generative(
             let ratio = parse_ratio(node, 1.5);
             let initial_strokes: Vec<MaskStroke> = parse_json_array(node, "strokes")
                 .into_iter()
+                .take(MAX_INPAINT_STROKES)
                 .filter_map(|s| {
                     let pts: Vec<(f32, f32)> = s
                         .get("points")
                         .and_then(Value::as_array)?
                         .iter()
+                        .take(MAX_INPAINT_POINTS_PER_STROKE)
                         .filter_map(|pt| {
                             let pair = pt.as_array()?;
                             let x = value_to_f64(pair.first()?)? as f32;
@@ -730,6 +1833,9 @@ fn render_generative(
                             Some((clamp01(x), clamp01(y)))
                         })
                         .collect();
+                    if pts.is_empty() {
+                        return None;
+                    }
                     let radius = s.get("radius").and_then(value_to_f64).unwrap_or(0.05) as f32;
                     let radius = if radius.is_finite() {
                         radius.clamp(0.01, 0.2)
@@ -759,17 +1865,29 @@ fn render_generative(
                 |_, _| (initial_strokes, initial_radius, initial_erase),
             );
             let (strokes, radius, erase) = state.read(cx).clone();
+            let stroke_limit_reached = strokes.len() >= MAX_INPAINT_STROKES;
             let mut canvas =
                 InpaintCanvas::new(gpui::ElementId::from(eid.clone()), url, ratio, strokes)
                     .brush(radius.clamp(0.01, 0.2), erase);
-            if !disabled {
+            if !disabled && !stroke_limit_reached {
                 let st1 = state.clone();
                 let v1 = view.clone();
                 let sk1 = sk.clone();
                 let nt1 = ntype.clone();
                 canvas = canvas.on_stroke(move |stroke, _, cx| {
+                    let stroke = MaskStroke {
+                        points: stroke
+                            .points
+                            .into_iter()
+                            .take(MAX_INPAINT_POINTS_PER_STROKE)
+                            .collect(),
+                        radius: stroke.radius,
+                        erase: stroke.erase,
+                    };
                     let count = st1.update(cx, |s, cx| {
-                        s.0.push(stroke);
+                        if !stroke.points.is_empty() && s.0.len() < MAX_INPAINT_STROKES {
+                            s.0.push(stroke);
+                        }
                         cx.notify();
                         s.0.len()
                     });
@@ -795,7 +1913,17 @@ fn render_generative(
                     );
                 });
             }
-            canvas.into_any_element()
+            if stroke_limit_reached {
+                v_stack()
+                    .gap_1()
+                    .child(canvas)
+                    .child(Label::new(format!(
+                        "Stroke limit reached ({MAX_INPAINT_STROKES})"
+                    )))
+                    .into_any_element()
+            } else {
+                canvas.into_any_element()
+            }
         }
         "generative/ModelCard" => {
             let name = non_empty_or(&best_label(node), "Model");
@@ -1149,110 +2277,119 @@ fn render_generative(
             picker.into_any_element()
         }
         "generative/VariationPicker" => {
-            if let Some(sides_arr) = node.props.get("sides").and_then(Value::as_array) {
-                let verdict_state = window.use_keyed_state(
-                    (gpui::ElementId::from(eid.clone()), "verdict"),
-                    cx,
-                    |_, _| None::<Verdict>,
-                );
-                let mut ab = ABCompareView::new(eid.clone());
-                if prop_bool(node, "blind") {
-                    ab = ab.blind();
-                }
-                let mut count = 0usize;
-                for (ix, s) in sides_arr.iter().take(4).enumerate() {
-                    let lbl = s.get("label").and_then(Value::as_str).unwrap_or("Model");
-                    let body = s.get("content").and_then(Value::as_str).unwrap_or("");
-                    ab = ab.side(lbl.to_owned(), Paragraph::new(body.to_owned()));
-                    count = ix + 1;
-                }
-                while count < 2 {
-                    ab = ab.side(format!("Side {}", count + 1), Paragraph::new(""));
-                    count += 1;
-                }
-                if let Some(v) = *verdict_state.read(cx) {
-                    ab = ab.verdict(v);
-                }
-                if !disabled {
-                    let st = verdict_state.clone();
-                    let v = view.clone();
-                    let sk1 = sk.clone();
-                    let nt1 = ntype.clone();
-                    ab = ab.on_verdict(move |verdict, _, cx| {
-                        st.update(cx, |cur, cx| {
-                            *cur = Some(verdict);
-                            cx.notify();
-                        });
-                        let val = match verdict {
-                            Verdict::Side(i) => json!(i),
-                            Verdict::Tie => json!("tie"),
-                        };
-                        emit_event(&v, &sk1, &nt1, "change", val, cx);
-                    });
-                }
-                ab.into_any_element()
-            } else {
-                let mut pics: Vec<String> = Vec::new();
-                let mut initial_ix = 0usize;
-                if let Some(opts) = node.props.get("options").and_then(Value::as_array) {
-                    for (ix, opt) in opts.iter().enumerate() {
-                        if let Some(u) = opt.get("url").and_then(Value::as_str) {
-                            if opt.get("selected").and_then(Value::as_bool) == Some(true) {
-                                initial_ix = ix;
-                            }
-                            pics.push(u.to_owned());
-                        }
-                    }
-                }
-                if pics.is_empty() {
-                    pics.push(prop_str(node, "url").unwrap_or_default());
-                }
-                let chosen_state = window.use_keyed_state(
-                    (gpui::ElementId::from(eid.clone()), "chosen"),
-                    cx,
-                    |_, _| initial_ix,
-                );
-                let chosen = (*chosen_state.read(cx)).min(pics.len().saturating_sub(1));
-                let mut vp = VariationPicker::new(
+            let options: Vec<(String, String, String)> = node
+                .props
+                .get("options")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .map(|option| {
+                    (
+                        option
+                            .get("value")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default()
+                            .to_owned(),
+                        option
+                            .get("label")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default()
+                            .to_owned(),
+                        option
+                            .get("url")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default()
+                            .to_owned(),
+                    )
+                })
+                .collect();
+            let initial = node
+                .props
+                .get("options")
+                .and_then(Value::as_array)
+                .and_then(|options| {
+                    options.iter().rposition(|option| {
+                        option.get("selected").and_then(Value::as_bool) == Some(true)
+                    })
+                });
+            let chosen_state = window.use_keyed_state(
+                (gpui::ElementId::from(eid.clone()), "chosen"),
+                cx,
+                |_, _| initial,
+            );
+            let chosen = (*chosen_state.read(cx)).filter(|index| *index < options.len());
+            let pictures = options
+                .iter()
+                .map(|(_, _, url)| url.clone())
+                .collect::<Vec<_>>();
+            let labels = options
+                .iter()
+                .map(|(_, label, _)| label.clone())
+                .collect::<Vec<_>>();
+            let mut vp = match chosen {
+                Some(chosen) => VariationPicker::new(
                     gpui::ElementId::from(eid.clone()),
-                    pics,
+                    pictures,
                     parse_ratio(node, 1.5),
                     chosen,
-                );
-                if !disabled {
-                    let st = chosen_state.clone();
-                    let v1 = view.clone();
-                    let sk1 = sk.clone();
-                    let nt1 = ntype.clone();
-                    vp = vp.on_choose(move |ix, _, cx| {
-                        st.update(cx, |c, cx| {
-                            *c = ix;
-                            cx.notify();
-                        });
-                        emit_event(&v1, &sk1, &nt1, "change", json!(ix), cx);
-                    });
-                    let v2 = view.clone();
-                    let id2 = nid.clone();
-                    let nt2 = ntype.clone();
-                    vp = vp.on_vary(move |strong, _, cx| {
-                        emit_event(
-                            &v2,
-                            &id2,
-                            &nt2,
-                            "ely:action",
-                            json!(if strong { "vary-strong" } else { "vary-subtle" }),
-                            cx,
-                        );
-                    });
-                    let v3 = view.clone();
-                    let id3 = nid.clone();
-                    let nt3 = ntype.clone();
-                    vp = vp.on_upscale(move |_, cx| {
-                        emit_event(&v3, &id3, &nt3, "ely:action", json!("upscale"), cx);
-                    });
-                }
-                vp.into_any_element()
+                ),
+                None => VariationPicker::unselected(
+                    gpui::ElementId::from(eid.clone()),
+                    pictures,
+                    parse_ratio(node, 1.5),
+                )
+                .hero(prop_str(node, "url").unwrap_or_default()),
             }
+            .labels(labels);
+            if !disabled {
+                let st = chosen_state.clone();
+                let values = options
+                    .iter()
+                    .map(|(value, _, _)| value.clone())
+                    .collect::<Vec<_>>();
+                let v1 = view.clone();
+                let sk1 = sk.clone();
+                let nt1 = ntype.clone();
+                vp = vp.on_choose(move |ix, _, cx| {
+                    st.update(cx, |c, cx| {
+                        *c = Some(ix);
+                        cx.notify();
+                    });
+                    let value = json!(values[ix]);
+                    emit_event(&v1, &sk1, &nt1, "click", value.clone(), cx);
+                    emit_event(&v1, &sk1, &nt1, "change", value, cx);
+                });
+                let subtle_action =
+                    prop_str(node, "subtleAction").unwrap_or_else(|| "vary-subtle".to_owned());
+                let strong_action =
+                    prop_str(node, "strongAction").unwrap_or_else(|| "vary-strong".to_owned());
+                let upscale_action =
+                    prop_str(node, "upscaleAction").unwrap_or_else(|| "upscale".to_owned());
+                let v2 = view.clone();
+                let id2 = nid.clone();
+                let nt2 = ntype.clone();
+                vp = vp.on_vary(move |strong, _, cx| {
+                    emit_event(
+                        &v2,
+                        &id2,
+                        &nt2,
+                        "ely:action",
+                        json!(if strong {
+                            &strong_action
+                        } else {
+                            &subtle_action
+                        }),
+                        cx,
+                    );
+                });
+                let v3 = view.clone();
+                let id3 = nid.clone();
+                let nt3 = ntype.clone();
+                vp = vp.on_upscale(move |_, cx| {
+                    emit_event(&v3, &id3, &nt3, "ely:action", json!(upscale_action), cx);
+                });
+            }
+            vp.into_any_element()
         }
         "generative/VideoGenerationTimeline" => {
             let mut default_sel = prop_str(node, "selected");
@@ -1363,7 +2500,7 @@ fn render_media(
     cx: &mut App,
     view: &WeakEntity<CatalogueView>,
 ) -> Option<AnyElement> {
-    let disabled = prop_bool(node, "disabled");
+    let disabled = prop_disabled(node);
     let nid = node.id.clone();
     let ntype = node.node_type.clone();
     let sk = state_key.to_owned();
@@ -1898,41 +3035,40 @@ fn render_media(
                 |_, _| (init_path, None::<Crop>),
             );
             let (picked, crop) = state.read(cx).clone();
-            let mut up =
-                ImageUpload::new(gpui::ElementId::from(eid.clone()), picked, crop).aspect(aspect);
-            if !disabled {
-                let st1 = state.clone();
-                let v1 = view.clone();
-                let sk1 = sk.clone();
-                let nt1 = ntype.clone();
-                up = up.on_pick(move |path, _, cx| {
-                    let s = path.to_string_lossy().into_owned();
-                    st1.update(cx, |st, cx| {
-                        st.0 = Some(path);
-                        st.1 = None;
-                        cx.notify();
-                    });
-                    emit_event(&v1, &sk1, &nt1, "change", json!({"path": s}), cx);
+            let mut up = ImageUpload::new(gpui::ElementId::from(eid.clone()), picked, crop)
+                .aspect(aspect)
+                .disabled(disabled);
+            let st1 = state.clone();
+            let v1 = view.clone();
+            let sk1 = sk.clone();
+            let nt1 = ntype.clone();
+            up = up.on_pick(move |path, _, cx| {
+                let s = path.to_string_lossy().into_owned();
+                st1.update(cx, |st, cx| {
+                    st.0 = Some(path);
+                    st.1 = None;
+                    cx.notify();
                 });
-                let st2 = state.clone();
-                up = up.on_crop(move |c, _, cx| {
-                    st2.update(cx, |st, cx| {
-                        st.1 = Some(c);
-                        cx.notify();
-                    });
+                emit_event(&v1, &sk1, &nt1, "change", json!({"path": s}), cx);
+            });
+            let st2 = state.clone();
+            up = up.on_crop(move |c, _, cx| {
+                st2.update(cx, |st, cx| {
+                    st.1 = Some(c);
+                    cx.notify();
                 });
-                let st3 = state.clone();
-                let v3 = view.clone();
-                let id3 = nid.clone();
-                let nt3 = ntype.clone();
-                up = up.on_remove(move |_, cx| {
-                    st3.update(cx, |st, cx| {
-                        *st = (None, None);
-                        cx.notify();
-                    });
-                    emit_event(&v3, &id3, &nt3, "ely:action", json!("remove"), cx);
+            });
+            let st3 = state.clone();
+            let v3 = view.clone();
+            let id3 = nid.clone();
+            let nt3 = ntype.clone();
+            up = up.on_remove(move |_, cx| {
+                st3.update(cx, |st, cx| {
+                    *st = (None, None);
+                    cx.notify();
                 });
-            }
+                emit_event(&v3, &id3, &nt3, "ely:action", json!("remove"), cx);
+            });
             up.into_any_element()
         }
         "media/ImageViewer" => {
@@ -2034,7 +3170,8 @@ fn render_media(
                 |_, _| init_speed,
             );
             let speed = snap_speed(f64::from(*speed_state.read(cx)));
-            let mut ctrl = PlaybackSpeedControl::new(gpui::ElementId::from(eid.clone()), speed);
+            let mut ctrl = PlaybackSpeedControl::new(gpui::ElementId::from(eid.clone()), speed)
+                .disabled(disabled);
             if !disabled {
                 let st = speed_state.clone();
                 let v = view.clone();
@@ -2098,24 +3235,23 @@ fn render_media(
                 |_, _| (def_cur, prop_bool(node, "playing")),
             );
             let (cur, playing) = state.read(cx).clone();
-            let mut pl = Playlist::new(gpui::ElementId::from(eid.clone()), tracks);
+            let mut pl =
+                Playlist::new(gpui::ElementId::from(eid.clone()), tracks).disabled(disabled);
             if let Some(c) = cur {
                 pl = pl.current(c, playing);
             }
-            if !disabled {
-                let st = state.clone();
-                let v = view.clone();
-                let sk1 = sk.clone();
-                let nt1 = ntype.clone();
-                pl = pl.on_play(move |k, _, cx| {
-                    st.update(cx, |s, cx| {
-                        s.0 = Some(k.to_string());
-                        s.1 = true;
-                        cx.notify();
-                    });
-                    emit_event(&v, &sk1, &nt1, "change", json!(k.as_ref()), cx);
+            let st = state.clone();
+            let v = view.clone();
+            let sk1 = sk.clone();
+            let nt1 = ntype.clone();
+            pl = pl.on_play(move |k, _, cx| {
+                st.update(cx, |s, cx| {
+                    s.0 = Some(k.to_string());
+                    s.1 = true;
+                    cx.notify();
                 });
-            }
+                emit_event(&v, &sk1, &nt1, "change", json!(k.as_ref()), cx);
+            });
             pl.into_any_element()
         }
         "media/ScreenRecorderControls" => {
@@ -2520,7 +3656,7 @@ fn render_misc(
     cx: &mut App,
     view: &WeakEntity<CatalogueView>,
 ) -> Option<AnyElement> {
-    let disabled = prop_bool(node, "disabled");
+    let disabled = prop_disabled(node);
     let nid = node.id.clone();
     let ntype = node.node_type.clone();
     let sk = state_key.to_owned();
@@ -2556,20 +3692,19 @@ fn render_misc(
                     emit_event(&v, &sk1, &nt1, "change", json!(ans.as_ref()), cx);
                 },
             )
-            .state(*cap_state.read(cx));
-            if !disabled {
-                let v2 = view.clone();
-                let id2 = nid.clone();
-                let nt2 = ntype.clone();
-                let st2 = cap_state.clone();
-                cap = cap.on_refresh(move |_, cx| {
-                    st2.update(cx, |s, cx| {
-                        *s = CaptchaState::Asking;
-                        cx.notify();
-                    });
-                    emit_event(&v2, &id2, &nt2, "ely:action", json!("refresh"), cx);
+            .state(*cap_state.read(cx))
+            .disabled(disabled);
+            let v2 = view.clone();
+            let id2 = nid.clone();
+            let nt2 = ntype.clone();
+            let st2 = cap_state.clone();
+            cap = cap.on_refresh(move |_, cx| {
+                st2.update(cx, |s, cx| {
+                    *s = CaptchaState::Asking;
+                    cx.notify();
                 });
-            }
+                emit_event(&v2, &id2, &nt2, "ely:action", json!("refresh"), cx);
+            });
             cap.into_any_element()
         }
         "misc/ExportDialog" => {
@@ -2752,6 +3887,7 @@ fn render_misc(
                 url,
                 parse_ratio(node, 16.0 / 9.0),
             )
+            .disabled(disabled)
             .into_any_element()
         }
         "misc/LicenseViewer" => {
@@ -2787,7 +3923,9 @@ fn render_misc(
                     "MIT License",
                 ));
             }
-            LicenseViewer::new(gpui::ElementId::from(eid.clone()), packages).into_any_element()
+            LicenseViewer::new(gpui::ElementId::from(eid.clone()), packages)
+                .disabled(disabled)
+                .into_any_element()
         }
         "misc/QRCodeScanner" => {
             let ratio = parse_ratio(node, 4.0 / 3.0);
@@ -2833,7 +3971,9 @@ fn render_misc(
                 if cards.is_empty() {
                     cards.push(("Question".into(), "Answer".into()));
                 }
-                Flashcards::new(gpui::ElementId::from(eid.clone()), cards).into_any_element()
+                Flashcards::new(gpui::ElementId::from(eid.clone()), cards)
+                    .disabled(disabled)
+                    .into_any_element()
             } else {
                 let mut questions: Vec<QuizQuestion> = parse_json_array(node, "questions")
                     .into_iter()
@@ -2896,6 +4036,7 @@ fn render_misc(
                 let id = nid.clone();
                 let nt = ntype.clone();
                 Quiz::new(gpui::ElementId::from(eid.clone()), questions)
+                    .disabled(disabled)
                     .on_score(move |right, total, _, cx| {
                         emit_event(
                             &v,
@@ -2909,7 +4050,159 @@ fn render_misc(
                     .into_any_element()
             }
         }
-        "misc/UnitConverter" => UnitConverter::new(eid.clone()).into_any_element(),
+        "misc/UnitConverter" => {
+            let Some(config) = ConversionState::new(node) else {
+                return Some(
+                    Label::new("Invalid conversion categories, units, or rates.")
+                        .into_any_element(),
+                );
+            };
+            let state = window.use_keyed_state(
+                (gpui::ElementId::from(eid.clone()), "conversion"),
+                cx,
+                |_, _| config.clone(),
+            );
+            state.update(cx, |state, _| {
+                state.sync(config);
+            });
+            let initial = prop_str(node, "value").unwrap_or_else(|| "1".into());
+            let event_state = state.clone();
+            let (v, key, nt) = (view.clone(), sk.clone(), ntype.clone());
+            let held = window.use_keyed_state(
+                (gpui::ElementId::from(eid.clone()), "conversion-input"),
+                cx,
+                |window, cx| {
+                    let input = cx.new(|cx| {
+                        let mut input = TextInput::new(window, cx).label("Value");
+                        input.set_text(initial.clone(), cx);
+                        input
+                    });
+                    let subscription =
+                        cx.subscribe(&input, move |_, input, event: &InputEvent, cx| {
+                            if *event == InputEvent::Changed {
+                                let state = event_state.read(cx);
+                                let payload = state.payload(input.read(cx).text());
+                                emit_event(&v, &key, &nt, "change", payload, cx);
+                            }
+                        });
+                    ConversionInput {
+                        input,
+                        initial: initial.clone(),
+                        _subscription: subscription,
+                    }
+                },
+            );
+            let input = held.read(cx).input.clone();
+            let reset = held.read(cx).initial != initial;
+            if reset {
+                held.update(cx, |held, _| held.initial = initial.clone());
+            }
+            input.update(cx, |input, cx| {
+                if input.is_disabled() != disabled {
+                    input.set_disabled(disabled, cx);
+                }
+                if reset {
+                    input.set_text(initial, cx);
+                }
+            });
+            let selected = state.read(cx).selected.clone();
+            let units = state.read(cx).units().to_vec();
+            let result =
+                conversion_value(input.read(cx).text(), &selected.from, &selected.to, &units);
+            let (category_state, category_input) = (state.clone(), input.clone());
+            let (v, key, nt) = (view.clone(), sk.clone(), ntype.clone());
+            let category_select = Select::new(
+                SharedString::from(format!("{eid}-category")),
+                state.read(cx).categories.iter().map(|category| {
+                    conversion_choice(node, "category", &category.key, &category.label)
+                }),
+            )
+            .label("Category")
+            .selected(selected.category.clone())
+            .disabled(disabled)
+            .on_change(move |next: &SharedString, _, cx| {
+                let payload = category_state.update(cx, |state, cx| {
+                    state.select_category(next);
+                    cx.notify();
+                    state.payload(category_input.read(cx).text())
+                });
+                emit_event(&v, &key, &nt, "change", payload, cx);
+            });
+            let mut selectors = h_stack().gap_2();
+            for (side, selected) in [("from", selected.from.clone()), ("to", selected.to.clone())] {
+                let (state, input) = (state.clone(), input.clone());
+                let (v, key, nt) = (view.clone(), sk.clone(), ntype.clone());
+                selectors = selectors.child(
+                    Select::new(
+                        SharedString::from(format!("{eid}-{side}")),
+                        units
+                            .iter()
+                            .map(|unit| conversion_choice(node, side, &unit.key, &unit.label)),
+                    )
+                    .label(if side == "from" { "From" } else { "To" })
+                    .selected(selected)
+                    .disabled(disabled || units.is_empty())
+                    .on_change(move |next: &SharedString, _, cx| {
+                        let payload = state.update(cx, |state, cx| {
+                            if side == "from" {
+                                state.selected.from = next.to_string();
+                            } else {
+                                state.selected.to = next.to_string();
+                            }
+                            cx.notify();
+                            state.payload(input.read(cx).text())
+                        });
+                        emit_event(&v, &key, &nt, "change", payload, cx);
+                    }),
+                );
+            }
+            let (v, key, nt) = (view.clone(), sk.clone(), ntype.clone());
+            let swap_input = input.clone();
+            v_stack()
+                .gap_2()
+                .child(
+                    div()
+                        .debug_selector({
+                            let id = node.id.clone();
+                            move || format!("unit-converter-{id}-category")
+                        })
+                        .child(category_select),
+                )
+                .child(
+                    div()
+                        .debug_selector({
+                            let id = node.id.clone();
+                            move || format!("unit-converter-{id}-input")
+                        })
+                        .child(Input::new(&input)),
+                )
+                .child(selectors)
+                .child(
+                    Button::new(SharedString::from(format!("{eid}-swap")), "Swap units")
+                        .debug_selector({
+                            let id = node.id.clone();
+                            move || format!("unit-converter-{id}-swap")
+                        })
+                        .disabled(disabled || units.is_empty())
+                        .on_click(move |_, _, cx| {
+                            let payload = state.update(cx, |state, cx| {
+                                state.swap();
+                                cx.notify();
+                                state.payload(swap_input.read(cx).text())
+                            });
+                            emit_event(&v, &key, &nt, "change", payload, cx);
+                        }),
+                )
+                .child(Label::new(conversion_output(
+                    result,
+                    units
+                        .iter()
+                        .find(|unit| unit.key == selected.to)
+                        .map(|unit| unit.symbol.as_str())
+                        .unwrap_or(""),
+                )))
+                .into_any_element()
+        }
         "misc/WebView" => {
             let src = if let Some(url) = prop_str(node, "url").filter(|u| !u.is_empty()) {
                 WebSource::Url(url.into())
@@ -2930,6 +4223,26 @@ fn render_misc(
     Some(el)
 }
 
+fn fresh_presence_key(rows: &[(String, String, bool)], base: &str) -> String {
+    (0..=MAX_ANIMATE_PRESENCE_ROWS)
+        .map(|index| format!("{base}-{index}"))
+        .find(|candidate| rows.iter().all(|(key, _, _)| key != candidate))
+        .expect("a bounded presence list has a free key")
+}
+
+#[cfg(test)]
+mod presence_tests {
+    use super::*;
+    #[test]
+    fn adding_after_middle_removal_keeps_distinct_keys() {
+        let rows = vec![
+            ("item-0".into(), "First".into(), true),
+            ("item-2".into(), "Third".into(), true),
+        ];
+        assert_eq!(fresh_presence_key(&rows, "item"), "item-1");
+    }
+}
+
 fn render_motion(
     kind: &str,
     node: &ScreenNode,
@@ -2940,7 +4253,7 @@ fn render_motion(
     cx: &mut App,
     view: &WeakEntity<CatalogueView>,
 ) -> Option<AnyElement> {
-    let disabled = prop_bool(node, "disabled");
+    let disabled = prop_disabled(node);
     let nid = node.id.clone();
     let ntype = node.node_type.clone();
     let sk = state_key.to_owned();
@@ -2949,6 +4262,7 @@ fn render_motion(
         "motion/AnimatePresence" => {
             let init_rows: Vec<(String, String, bool)> = extract_item_objects(node)
                 .into_iter()
+                .take(MAX_ANIMATE_PRESENCE_ROWS)
                 .enumerate()
                 .map(|(ix, item)| {
                     let key = item
@@ -2977,6 +4291,7 @@ fn render_motion(
             );
             let add_pool: Vec<(String, String)> = parse_json_array(node, "addItems")
                 .into_iter()
+                .take(MAX_ANIMATE_PRESENCE_ROWS)
                 .enumerate()
                 .map(|(ix, item)| {
                     let key = item
@@ -2993,6 +4308,7 @@ fn render_motion(
                 })
                 .collect();
             let list = state.read(cx).clone();
+            let row_limit_reached = list.len() >= MAX_ANIMATE_PRESENCE_ROWS;
             let st_gone = state.clone();
             let mut ap = AnimatePresence::new(eid.clone()).on_gone(move |gone_key, _, cx| {
                 st_gone.update(cx, |rows, cx| {
@@ -3055,15 +4371,19 @@ fn render_motion(
                     Button::new(SharedString::from(format!("{eid}-add")), add_lbl)
                         .variant(ButtonVariant::Secondary)
                         .size(ControlSize::Sm)
-                        .disabled(disabled)
+                        .disabled(disabled || row_limit_reached)
                         .on_click(move |_, _, cx| {
                             st_add.update(cx, |rows, cx| {
+                                if rows.len() >= MAX_ANIMATE_PRESENCE_ROWS {
+                                    return;
+                                }
                                 let ix = rows.len();
                                 let (k, lbl) = add_pool
                                     .get(ix % add_pool.len().max(1))
                                     .cloned()
                                     .unwrap_or_else(|| (format!("tag-{ix}"), format!("Item {ix}")));
-                                rows.push((format!("{k}-{ix}"), lbl, true));
+                                let key = fresh_presence_key(rows, &k);
+                                rows.push((key, lbl, true));
                                 cx.notify();
                             });
                             emit_event(&v_add, &id_add, &nt_add, "click", json!("add"), cx);
@@ -3756,71 +5076,43 @@ fn render_rendering_settings(
     node: &ScreenNode,
     eid: &SharedString,
     state_key: &str,
-    view_state: &CatalogueView,
+    _view_state: &CatalogueView,
     window: &mut Window,
     cx: &mut App,
     view: &WeakEntity<CatalogueView>,
 ) -> Option<AnyElement> {
-    let disabled = prop_bool(node, "disabled");
+    let disabled = prop_disabled(node);
+    let nid = node.id.clone();
     let ntype = node.node_type.clone();
     let sk = state_key.to_owned();
 
     match kind {
-        "rendering/RenderSurface" => {
-            let ratio = parse_ratio(node, 2.0);
-            let pos = clamp01(prop_f64(node, "position").unwrap_or(0.2) as f32);
-            let rev_prop = prop_f64(node, "revision").unwrap_or(0.0).max(0.0) as u64;
-            let colors = &cx.theme().colors;
-            let (ground, ink) = (colors.sunken, colors.accent);
-            let mut hasher = DefaultHasher::new();
-            for val in [pos, ground.h, ground.s, ground.l, ink.h, ink.s, ink.l] {
-                val.to_bits().hash(&mut hasher);
-            }
-            rev_prop.hash(&mut hasher);
-            let rev = hasher.finish();
-            let bg_rgba = Rgba::from(ground);
-            let fg_rgba = Rgba::from(ink);
-            let to_bgra = |c: Rgba| -> [u8; 4] {
-                [
-                    (c.b.clamp(0.0, 1.0) * 255.0).round() as u8,
-                    (c.g.clamp(0.0, 1.0) * 255.0).round() as u8,
-                    (c.r.clamp(0.0, 1.0) * 255.0).round() as u8,
-                    255,
-                ]
-            };
-            let bg_px = to_bgra(bg_rgba);
-            let fg_px = to_bgra(fg_rgba);
-            let surface = RenderSurface::new(
-                gpui::ElementId::from(eid.clone()),
-                ratio,
-                move |size: Size<DevicePixels>, _| {
-                    let w = size.width.0.max(1) as u32;
-                    let h = size.height.0.max(1) as u32;
-                    let cx_pos = pos * w as f32;
-                    let cy_pos = h as f32 * 0.5;
-                    let r_big = (h as f32 * 0.45).max(2.0);
-                    let r2 = r_big * r_big;
-                    let buf = image::RgbaImage::from_fn(w, h, |x, y| {
-                        let dx = x as f32 - cx_pos;
-                        let dy = y as f32 - cy_pos;
-                        if dx * dx + dy * dy <= r2 {
-                            image::Rgba(fg_px)
-                        } else {
-                            image::Rgba(bg_px)
-                        }
-                    });
-                    RenderImage::new(vec![image::Frame::new(buf)])
-                },
-            )
-            .revision(rev);
-            let el = div()
-                .w_full()
-                .max_w(px(360.))
-                .child(surface)
-                .into_any_element();
-            Some(el)
-        }
-        "settings/SettingsLayout" => {
+        "rendering/RenderSurface" => Some(crate::catalogue::render_surface::render(
+            node,
+            eid,
+            state_key,
+            _view_state,
+            window,
+            cx,
+            view,
+        )),
+        "settings/SettingsLayout"
+        | "settings/AccentColorPicker"
+        | "settings/AdvancedSettings"
+        | "settings/DensitySelector"
+        | "settings/DeveloperMode Toggle"
+        | "settings/FontSizeControl"
+        | "settings/KeyboardShortcutsList"
+        | "settings/NotificationSettings"
+        | "settings/PrivacySettings"
+        | "settings/ProxySettings"
+        | "settings/ResetToDefault"
+        | "settings/SettingsRow"
+        | "settings/SettingsSearch"
+        | "settings/SettingsSection"
+        | "settings/StartupSettings"
+        | "settings/StorageSettings"
+        | "settings/ThemeSelector" => {
             let raw_items = extract_item_objects(node);
             let sections_data: Vec<(
                 String,
@@ -3863,20 +5155,75 @@ fn render_rendering_settings(
                     .collect()
             };
             let default_key = sections_data[0].0.clone();
+            let search_entries: Vec<SettingEntry> = sections_data
+                .iter()
+                .flat_map(|(_, section, _, fields)| {
+                    fields.iter().map(move |field| SettingEntry {
+                        key: field
+                            .get("name")
+                            .and_then(Value::as_str)
+                            .unwrap_or("setting")
+                            .to_owned()
+                            .into(),
+                        section: section.clone().into(),
+                        name: field
+                            .get("label")
+                            .and_then(Value::as_str)
+                            .unwrap_or("Setting")
+                            .to_owned()
+                            .into(),
+                        words: field
+                            .get("keywords")
+                            .and_then(Value::as_array)
+                            .map(|words| {
+                                words
+                                    .iter()
+                                    .filter_map(Value::as_str)
+                                    .map(|word| word.to_owned().into())
+                                    .collect()
+                            })
+                            .unwrap_or_default(),
+                    })
+                })
+                .collect();
+            let search_targets: Vec<(String, String)> = sections_data
+                .iter()
+                .flat_map(|(section_key, _, _, fields)| {
+                    fields.iter().filter_map(move |field| {
+                        field
+                            .get("name")
+                            .and_then(Value::as_str)
+                            .map(|name| (name.to_owned(), section_key.clone()))
+                    })
+                })
+                .collect();
             let sel_state = window.use_keyed_state(
                 (gpui::ElementId::from(eid.clone()), "section"),
                 cx,
                 |_, _| default_key,
             );
-            let active_key = view_state
-                .value(state_key)
-                .and_then(Value::as_str)
-                .map(ToOwned::to_owned)
-                .unwrap_or_else(|| sel_state.read(cx).clone());
+            let active_key = sel_state.read(cx).clone();
             let active_sec = sections_data
                 .iter()
                 .find(|(k, _, _, _)| *k == active_key)
                 .unwrap_or(&sections_data[0]);
+            let ranges = window.use_keyed_state(
+                (gpui::ElementId::from(eid.clone()), "settings-ranges"),
+                cx,
+                |_, _| HashMap::<String, f32>::new(),
+            );
+            let size_seed = sections_data
+                .iter()
+                .flat_map(|(_, _, _, fields)| fields)
+                .find(|field| field.get("name").and_then(Value::as_str) == Some("size"));
+            let size_value = size_seed
+                .and_then(|field| field.get("value"))
+                .and_then(value_to_f64)
+                .unwrap_or(14.0) as f32;
+            let size_default = size_seed
+                .and_then(|field| field.get("default"))
+                .and_then(value_to_f64)
+                .unwrap_or(size_value as f64) as f32;
             let mut section_view = SettingsSection::new(active_sec.1.clone());
             for (fix, field) in active_sec.3.iter().enumerate() {
                 let flabel = field
@@ -3897,11 +5244,18 @@ fn render_rendering_settings(
                         .unwrap_or(false);
                     let v = view.clone();
                     let nt = ntype.clone();
-                    let fk = format!("{sk}:{fname}");
+                    let id = nid.clone();
                     Switch::new(SharedString::from(format!("{eid}-sr-{fix}")), chk)
                         .disabled(disabled)
                         .on_change(move |on, _, cx| {
-                            emit_event(&v, &fk, &nt, "change", json!(on), cx);
+                            emit_event(
+                                &v,
+                                &id,
+                                &nt,
+                                "change-setting",
+                                json!({"key": fname, "value": "on", "checked": on}),
+                                cx,
+                            );
                         })
                         .into_any_element()
                 } else if ftype == "segments"
@@ -3928,24 +5282,498 @@ fn render_rendering_settings(
                             .and_then(Value::as_str)
                             .unwrap_or(choices[0].value.as_ref())
                             .to_owned();
-                        let v = view.clone();
-                        let nt = ntype.clone();
-                        let fk = format!("{sk}:{fname}");
-                        let mut seg = SegmentedControl::new(
-                            SharedString::from(format!("{eid}-seg-{fix}")),
-                            cur,
-                        );
-                        for ch in choices {
-                            seg = seg.segment(ch.value, ch.label, None);
-                        }
-                        seg.on_change(move |val, _, cx| {
-                            if disabled {
-                                return;
+                        if disabled {
+                            Caption::new(cur).into_any_element()
+                        } else {
+                            let v = view.clone();
+                            let nt = ntype.clone();
+                            let id = nid.clone();
+                            let mut seg = SegmentedControl::new(
+                                SharedString::from(format!("{eid}-seg-{fix}")),
+                                cur,
+                            );
+                            for ch in choices {
+                                seg = seg.segment(ch.value, ch.label, None);
                             }
-                            emit_event(&v, &fk, &nt, "change", json!(val.as_ref()), cx);
+                            seg.on_change(move |val, _, cx| {
+                                emit_event(
+                                    &v,
+                                    &id,
+                                    &nt,
+                                    "change-setting",
+                                    json!({"key": fname, "value": val.as_ref()}),
+                                    cx,
+                                );
+                            })
+                            .into_any_element()
+                        }
+                    }
+                } else if ftype == "select"
+                    && let Some(opts) = field.get("options").and_then(Value::as_array)
+                {
+                    let choices: Vec<Choice> = opts
+                        .iter()
+                        .enumerate()
+                        .map(|(oix, option)| {
+                            Choice::new(
+                                option
+                                    .get("value")
+                                    .and_then(Value::as_str)
+                                    .map(ToOwned::to_owned)
+                                    .unwrap_or_else(|| format!("opt-{oix}")),
+                                option
+                                    .get("label")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or("Option")
+                                    .to_owned(),
+                            )
+                        })
+                        .collect();
+                    let selected = field
+                        .get("value")
+                        .and_then(Value::as_str)
+                        .unwrap_or_else(|| {
+                            choices
+                                .first()
+                                .map(|choice| choice.value.as_ref())
+                                .unwrap_or_default()
+                        })
+                        .to_owned();
+                    let v = view.clone();
+                    let nt = ntype.clone();
+                    let id = nid.clone();
+                    Select::new(SharedString::from(format!("{eid}-select-{fix}")), choices)
+                        .label(flabel.to_owned())
+                        .selected(selected)
+                        .disabled(disabled)
+                        .on_change(move |value, _, cx| {
+                            emit_event(
+                                &v,
+                                &id,
+                                &nt,
+                                "change-setting",
+                                json!({"key": fname, "value": value.as_ref(), "checked": false}),
+                                cx,
+                            );
                         })
                         .into_any_element()
+                } else if ftype == "swatches"
+                    && let Some(opts) = field.get("options").and_then(Value::as_array)
+                {
+                    let choices: Vec<(String, Hsla)> = opts
+                        .iter()
+                        .filter_map(|option| {
+                            let value = option.get("value").and_then(Value::as_str)?;
+                            Some((value.to_owned(), parse_hex_color(value)?))
+                        })
+                        .collect();
+                    let selected = field
+                        .get("value")
+                        .and_then(Value::as_str)
+                        .and_then(parse_hex_color)
+                        .or_else(|| choices.first().map(|(_, color)| *color))
+                        .unwrap_or(cx.theme().colors.accent);
+                    let presets = choices.clone();
+                    let v = view.clone();
+                    let nt = ntype.clone();
+                    let id = nid.clone();
+                    AccentColorPicker::new(
+                        SharedString::from(format!("{eid}-swatches-{fix}")),
+                        selected,
+                        choices.iter().map(|(value, color)| (value.clone(), *color)),
+                        move |next, _, cx| {
+                            if let Some((value, _)) =
+                                presets.iter().find(|(_, color)| *color == next)
+                            {
+                                emit_event(
+                                    &v,
+                                    &id,
+                                    &nt,
+                                    "change-setting",
+                                    json!({"key": fname, "value": value}),
+                                    cx,
+                                );
+                            }
+                        },
+                    )
+                    .disabled(disabled)
+                    .into_any_element()
+                } else if ftype == "range" {
+                    let min = field.get("min").and_then(value_to_f64).unwrap_or(0.0) as f32;
+                    let max = field.get("max").and_then(value_to_f64).unwrap_or(100.0) as f32;
+                    let value = ranges.read(cx).get(&fname).copied().unwrap_or_else(|| {
+                        field
+                            .get("value")
+                            .and_then(value_to_f64)
+                            .unwrap_or(min as f64) as f32
+                    });
+                    let default = field
+                        .get("default")
+                        .and_then(value_to_f64)
+                        .unwrap_or(value as f64) as f32;
+                    let v = view.clone();
+                    let nt = ntype.clone();
+                    let id = nid.clone();
+                    let range_state = ranges.clone();
+                    let range_key = fname.clone();
+                    FontSizeControl::new(
+                        SharedString::from(format!("{eid}-range-{fix}")),
+                        value,
+                        default,
+                        (min, max.max(min + 1.0)),
+                        move |next, _, cx| {
+                            range_state.update(cx, |ranges, cx| {
+                                ranges.insert(range_key.clone(), next);
+                                cx.notify();
+                            });
+                            emit_event(
+                                &v,
+                                &id,
+                                &nt,
+                                "change-setting",
+                                json!({"key": fname, "value": next, "checked": false}),
+                                cx,
+                            );
+                        },
+                    )
+                    .disabled(disabled)
+                    .into_any_element()
+                } else if ftype == "proxy" {
+                    let mode = field
+                        .get("value")
+                        .and_then(Value::as_str)
+                        .unwrap_or("system");
+                    if disabled {
+                        Caption::new(mode).into_any_element()
+                    } else {
+                        let proxy = match mode {
+                            "off" => Proxy::Off,
+                            "manual" => Proxy::Manual {
+                                host: field
+                                    .get("host")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or_default()
+                                    .into(),
+                                port: field.get("port").and_then(value_to_f64).unwrap_or(0.0)
+                                    as u16,
+                                bypass: field
+                                    .get("bypass")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or_default()
+                                    .split(',')
+                                    .map(str::trim)
+                                    .filter(|value| !value.is_empty())
+                                    .map(|value| value.to_owned().into())
+                                    .collect(),
+                            },
+                            _ => Proxy::System,
+                        };
+                        let v = view.clone();
+                        let nt = ntype.clone();
+                        let id = nid.clone();
+                        ProxySettings::new(
+                            SharedString::from(format!("{eid}-proxy-{fix}")),
+                            proxy,
+                            move |proxy, _, cx| {
+                                let (value, proxy) = match proxy {
+                                    Proxy::Off => ("off", json!({"mode":"off","host":"","port":0,"bypass":[]})),
+                                    Proxy::System => ("system", json!({"mode":"system","host":"","port":0,"bypass":[]})),
+                                    Proxy::Manual { host, port, bypass } => (
+                                        "manual",
+                                        json!({"mode":"manual","host":host,"port":port,"bypass":bypass}),
+                                    ),
+                                };
+                                emit_event(
+                                    &v,
+                                    &id,
+                                    &nt,
+                                    "ely:action",
+                                    json!({"action":"apply-proxy","value":value,"proxy":proxy}),
+                                    cx,
+                                );
+                            },
+                        )
+                        .into_any_element()
                     }
+                } else if ftype == "matrix" {
+                    let matrix = window.use_keyed_state(
+                        (gpui::ElementId::from(eid.clone()), format!("matrix-{fix}")),
+                        cx,
+                        |_, _| {
+                            field
+                                .get("options")
+                                .and_then(Value::as_array)
+                                .into_iter()
+                                .flatten()
+                                .flat_map(|row| {
+                                    row.get("cells")
+                                        .and_then(Value::as_array)
+                                        .into_iter()
+                                        .flatten()
+                                })
+                                .filter_map(|cell| {
+                                    cell.get("name").and_then(Value::as_str).map(|name| {
+                                        (
+                                            name.to_owned(),
+                                            cell.get("checked")
+                                                .and_then(Value::as_bool)
+                                                .unwrap_or(false),
+                                        )
+                                    })
+                                })
+                                .collect::<HashMap<_, _>>()
+                        },
+                    );
+                    let headers = field
+                        .get("columns")
+                        .and_then(Value::as_array)
+                        .cloned()
+                        .unwrap_or_default();
+                    let rows = field
+                        .get("options")
+                        .and_then(Value::as_array)
+                        .cloned()
+                        .unwrap_or_default();
+                    let checked_cells = matrix.read(cx).clone();
+                    div()
+                        .debug_selector(|| "settings-matrix".into())
+                        .flex()
+                        .flex_col()
+                        .gap_2()
+                        .children(rows.into_iter().map(|row| {
+                            let label = row.get("label").and_then(Value::as_str).unwrap_or("Notification").to_owned();
+                            let cells = row.get("cells").and_then(Value::as_array).cloned().unwrap_or_default();
+                            let headers = headers.clone();
+                            let checked_cells = checked_cells.clone();
+                            let v = view.clone();
+                            let nt = ntype.clone();
+                            let id = nid.clone();
+                            let matrix = matrix.clone();
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .items_center()
+                                .gap_3()
+                                .child(Caption::new(label))
+                                .children(cells.into_iter().enumerate().map(move |(ix, cell)| {
+                                    let key = cell.get("name").and_then(Value::as_str).unwrap_or("notification").to_owned();
+                                    let checked = checked_cells.get(&key).copied().unwrap_or(false);
+                                    let matrix_state = matrix.clone();
+                                    let event_key = key.clone();
+                                    let selector_key = key.clone();
+                                    let header = headers.get(ix).and_then(Value::as_str).unwrap_or("Channel").to_owned();
+                                    let event_view = v.clone();
+                                    let event_type = nt.clone();
+                                    let event_node = id.clone();
+                                    div()
+                                        .debug_selector(move || format!("settings-matrix-cell-{selector_key}"))
+                                        .child(
+                                            Checkbox::new(
+                                                SharedString::from(format!("{eid}-matrix-{fix}-{key}")),
+                                                checked,
+                                            )
+                                            .label(header)
+                                            .disabled(disabled)
+                                            .on_change(move |on, _, cx| {
+                                                matrix_state.update(cx, |matrix, cx| {
+                                                    matrix.insert(event_key.clone(), on);
+                                                    cx.notify();
+                                                });
+                                                emit_event(
+                                                    &event_view,
+                                                    &event_node,
+                                                    &event_type,
+                                                    "change-setting",
+                                                    json!({"key":event_key,"value":"on","checked":on}),
+                                                    cx,
+                                                );
+                                            }),
+                                        )
+                                }))
+                        }))
+                        .into_any_element()
+                } else if ftype == "actions" {
+                    let actions = field
+                        .get("options")
+                        .and_then(Value::as_array)
+                        .cloned()
+                        .unwrap_or_default();
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap_2()
+                        .children(actions.into_iter().enumerate().map(|(ix, action)| {
+                            let label = action
+                                .get("label")
+                                .and_then(Value::as_str)
+                                .unwrap_or("Action")
+                                .to_owned();
+                            let action_name = action
+                                .get("action")
+                                .and_then(Value::as_str)
+                                .unwrap_or_default()
+                                .to_owned();
+                            let value = action
+                                .get("value")
+                                .and_then(Value::as_str)
+                                .unwrap_or_default()
+                                .to_owned();
+                            let selector_action = action_name.clone();
+                            let v = view.clone();
+                            let nt = ntype.clone();
+                            let id = nid.clone();
+                            Button::new(
+                                SharedString::from(format!("{eid}-action-{fix}-{ix}")),
+                                label,
+                            )
+                            .debug_selector(move || format!("settings-action-{selector_action}"))
+                            .variant(ButtonVariant::Secondary)
+                            .disabled(disabled)
+                            .on_click(move |_, _, cx| {
+                                emit_event(
+                                    &v,
+                                    &id,
+                                    &nt,
+                                    "ely:action",
+                                    json!({"action":action_name,"value":value}),
+                                    cx,
+                                );
+                            })
+                        }))
+                        .into_any_element()
+                } else if ftype == "defaults" {
+                    let current = ranges.read(cx).get("size").copied().unwrap_or(size_value);
+                    let changed = current != size_default;
+                    let v = view.clone();
+                    let nt = ntype.clone();
+                    let id = nid.clone();
+                    let ranges = ranges.clone();
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .child(Caption::new(if changed {
+                            format!("Font size: {current} px → {size_default} px")
+                        } else {
+                            "No changed settings.".into()
+                        }))
+                        .child(
+                            Button::new(
+                                SharedString::from(format!("{eid}-defaults-{fix}")),
+                                "Reset to defaults",
+                            )
+                            .debug_selector(|| "settings-reset-defaults".into())
+                            .disabled(disabled || !changed)
+                            .on_click(move |_, _, cx| {
+                                ranges.update(cx, |ranges, cx| {
+                                    ranges.insert("size".into(), size_default);
+                                    cx.notify();
+                                });
+                                emit_event(
+                                    &v,
+                                    &id,
+                                    &nt,
+                                    "change-setting",
+                                    json!({"key":"size","value":size_default,"checked":false}),
+                                    cx,
+                                );
+                            }),
+                        )
+                        .into_any_element()
+                } else if ftype == "storage" {
+                    let value = field
+                        .get("value")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_owned();
+                    let clearable = field
+                        .get("clearable")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false);
+                    let key = fname.clone();
+                    let v = view.clone();
+                    let nt = ntype.clone();
+                    let id = nid.clone();
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .child(
+                            div()
+                                .id((
+                                    gpui::ElementId::from(eid.clone()),
+                                    format!("storage-value-{fix}"),
+                                ))
+                                .role(Role::Label)
+                                .aria_label(value.clone())
+                                .child(Caption::new(value)),
+                        )
+                        .children(clearable.then(|| {
+                            if disabled {
+                                Button::new(
+                                    SharedString::from(format!("{eid}-clear-{fix}")),
+                                    "Clear",
+                                )
+                                .debug_selector(move || format!("settings-clear-{key}"))
+                                .disabled(true)
+                                .into_any_element()
+                            } else {
+                                ConfirmButton::new(
+                                    SharedString::from(format!("{eid}-clear-{fix}")),
+                                    "Clear",
+                                    ConfirmMode::Twice,
+                                )
+                                .on_confirm(move |_, cx| {
+                                    emit_event(
+                                        &v,
+                                        &id,
+                                        &nt,
+                                        "ely:action",
+                                        json!({"action":"clear-storage","value":key}),
+                                        cx,
+                                    );
+                                })
+                                .into_any_element()
+                            }
+                        }))
+                        .into_any_element()
+                } else if ftype == "shortcuts" {
+                    let shortcuts: Vec<Shortcut> = field
+                        .get("options")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .map(|option| Shortcut {
+                            group: option
+                                .get("group")
+                                .and_then(Value::as_str)
+                                .unwrap_or("General")
+                                .to_owned()
+                                .into(),
+                            name: option
+                                .get("label")
+                                .and_then(Value::as_str)
+                                .unwrap_or("Shortcut")
+                                .to_owned()
+                                .into(),
+                            keys: option
+                                .get("value")
+                                .and_then(Value::as_str)
+                                .unwrap_or_default()
+                                .to_owned()
+                                .into(),
+                        })
+                        .collect();
+                    let shortcut_search = window.use_keyed_state(
+                        (
+                            gpui::ElementId::from(eid.clone()),
+                            format!("shortcuts-{fix}"),
+                        ),
+                        cx,
+                        |window, cx| TextInput::new(window, cx).label("Search keyboard shortcuts"),
+                    );
+                    shortcut_search.update(cx, |input, cx| input.set_disabled(disabled, cx));
+                    KeyboardShortcutsList::new(shortcuts, &shortcut_search).into_any_element()
                 } else {
                     let val_txt = field
                         .get("value")
@@ -3968,9 +5796,17 @@ fn render_rendering_settings(
                 .map(|(k, n, ic, _)| (k.clone(), n.clone(), *ic))
                 .collect::<Vec<_>>();
             let st = sel_state.clone();
-            let v = view.clone();
-            let sk1 = sk.clone();
-            let nt1 = ntype.clone();
+            let section_owner = view.clone();
+            let search = window.use_keyed_state(
+                (gpui::ElementId::from(eid.clone()), "search"),
+                cx,
+                TextInput::new,
+            );
+            let search_state = sel_state.clone();
+            let search_input = search.clone();
+            let search_view = view.clone();
+            let search_node = nid.clone();
+            let search_type = ntype.clone();
             let layout = SettingsLayout::new(
                 gpui::ElementId::from(eid.clone()),
                 sec_tuples,
@@ -3980,11 +5816,48 @@ fn render_rendering_settings(
                         *cur = k.to_string();
                         cx.notify();
                     });
-                    emit_event(&v, &sk1, &nt1, "change", json!(k.as_ref()), cx);
+                    let _ = section_owner.update(cx, |_, cx| cx.notify());
                 },
             )
+            .disabled(disabled)
             .page(section_view);
-            Some(layout.into_any_element())
+            let search = SettingsSearch::new(
+                (gpui::ElementId::from(eid.clone()), "search"),
+                search_entries,
+                &search,
+                move |key, _, cx| {
+                    if let Some((_, section)) = search_targets
+                        .iter()
+                        .find(|(name, _)| name.as_str() == key.as_ref())
+                    {
+                        search_state.update(cx, |current, cx| {
+                            *current = section.clone();
+                            cx.notify();
+                        });
+                    }
+                    search_input.update(cx, |input, cx| input.set_text(String::new(), cx));
+                    emit_event(
+                        &search_view,
+                        &search_node,
+                        &search_type,
+                        "select-setting",
+                        json!({"key": key}),
+                        cx,
+                    );
+                },
+            )
+            .disabled(disabled);
+            Some(
+                div()
+                    .flex()
+                    .flex_col()
+                    .w_full()
+                    .min_w_0()
+                    .gap_3()
+                    .child(search)
+                    .child(layout)
+                    .into_any_element(),
+            )
         }
         _ => None,
     }
@@ -4000,7 +5873,7 @@ fn render_shell(
     cx: &mut App,
     view: &WeakEntity<CatalogueView>,
 ) -> Option<AnyElement> {
-    let disabled = prop_bool(node, "disabled");
+    let disabled = prop_disabled(node);
     let nid = node.id.clone();
     let ntype = node.node_type.clone();
     let sk = state_key.to_owned();
@@ -4016,6 +5889,7 @@ fn render_shell(
             if let Some(copy) = prop_str(node, "copyright").filter(|s| !s.is_empty()) {
                 about = about.copyright(copy);
             }
+            about = about.disabled(disabled);
             for item in extract_item_objects(node) {
                 if let (Some(l), Some(u)) = (
                     item.get("label").and_then(Value::as_str),
@@ -4026,6 +5900,7 @@ fn render_shell(
             }
             let theme = cx.theme();
             div()
+                .id(eid.clone())
                 .w_full()
                 .rounded(theme.radius(Radius::Lg))
                 .border_1()
@@ -4096,6 +5971,81 @@ fn render_shell(
             }
             div().h(px(280.)).flex().child(bar).into_any_element()
         }
+        "shell/TabBar" => {
+            let items = extract_item_objects(node);
+            let selected = view_state
+                .value(&sk)
+                .and_then(Value::as_str)
+                .map(ToOwned::to_owned)
+                .or_else(|| prop_str(node, "selected"))
+                .or_else(|| {
+                    items.iter().find_map(|item| {
+                        (item.get("selected").and_then(Value::as_bool) == Some(true))
+                            .then(|| {
+                                item.get("value")
+                                    .or_else(|| item.get("id"))
+                                    .or_else(|| item.get("label"))
+                                    .and_then(Value::as_str)
+                                    .map(ToOwned::to_owned)
+                            })
+                            .flatten()
+                    })
+                });
+            let mut tabs = TabBar::new(gpui::ElementId::from(eid.clone()));
+            for (ix, item) in items.iter().enumerate() {
+                let label = item
+                    .get("label")
+                    .or_else(|| item.get("title"))
+                    .and_then(Value::as_str)
+                    .map(ToOwned::to_owned)
+                    .unwrap_or_else(|| format!("Tab {}", ix + 1));
+                let value = item
+                    .get("value")
+                    .or_else(|| item.get("id"))
+                    .and_then(Value::as_str)
+                    .map(ToOwned::to_owned)
+                    .unwrap_or_else(|| label.clone());
+                let mut tab = WindowTab::new(value, label);
+                if let Some(icon) = item.get("icon").and_then(Value::as_str) {
+                    tab = tab.icon(parse_icon(Some(icon), IconName::File));
+                }
+                tabs = tabs.tab(tab);
+            }
+            if let Some(selected) = selected {
+                tabs = tabs.selected(selected);
+            }
+            tabs = tabs.disabled(disabled);
+            if !disabled {
+                let v_select = view.clone();
+                let sk_select = sk.clone();
+                let nt_select = ntype.clone();
+                let v_close = view.clone();
+                let id_close = nid.clone();
+                let nt_close = ntype.clone();
+                tabs = tabs
+                    .on_select(move |value, _, cx| {
+                        emit_event(
+                            &v_select,
+                            &sk_select,
+                            &nt_select,
+                            "change",
+                            json!(value.to_string()),
+                            cx,
+                        );
+                    })
+                    .on_close(move |value, _, cx| {
+                        emit_event(
+                            &v_close,
+                            &id_close,
+                            &nt_close,
+                            "ely:action",
+                            json!({"close": value.as_ref()}),
+                            cx,
+                        );
+                    });
+            }
+            tabs.into_any_element()
+        }
         "shell/ColumnShell" => {
             let cols = parse_json_array(node, "columns");
             let mut shell = ColumnShell::new(eid.clone()).platform(cx.theme().platform);
@@ -4139,28 +6089,65 @@ fn render_shell(
                 .into_any_element()
         }
         "shell/CrashReporter" => {
-            let name = non_empty_or(&best_label(node), "Application");
+            let title = non_empty_or(&best_label(node), "Application");
             let summary = best_body(node).unwrap_or_else(|| "An unexpected error occurred.".into());
             let report = prop_str(node, "value").unwrap_or_else(|| "Thread 0 crashed".into());
-            let mut cr =
-                CrashReporter::new(name, summary, report).details(prop_bool(node, "details"));
+            let send_label = prop_str(node, "actionLabel")
+                .filter(|label| !label.is_empty())
+                .unwrap_or_else(|| "Send report".into());
+            let copy_action = prop_str(node, "copyAction")
+                .filter(|action| !action.is_empty())
+                .unwrap_or_else(|| "copy-report".into());
+            let send_action = prop_str(node, "action")
+                .filter(|action| !action.is_empty())
+                .unwrap_or_else(|| "send-report".into());
+            let dismiss_action = prop_str(node, "dismissAction")
+                .filter(|action| !action.is_empty())
+                .unwrap_or_else(|| "dismiss-report".into());
+            let mut cr = CrashReporter::new(title.clone(), summary, report.clone())
+                .title(title)
+                .details(prop_bool(node, "details"))
+                .send_label(send_label)
+                .disabled(disabled);
             if !disabled {
+                let v0 = view.clone();
+                let id0 = nid.clone();
+                let nt0 = ntype.clone();
+                let copy_report = report.clone();
+                cr = cr.on_copy(move |_, cx| {
+                    emit_event(
+                        &v0,
+                        &id0,
+                        &nt0,
+                        "ely:action",
+                        json!({"action": copy_action, "text": copy_report}),
+                        cx,
+                    );
+                });
                 let v1 = view.clone();
                 let id1 = nid.clone();
                 let nt1 = ntype.clone();
+                let send_report = report.clone();
                 cr = cr.on_send(move |_, cx| {
-                    emit_event(&v1, &id1, &nt1, "ely:action", json!("send"), cx);
+                    emit_event(
+                        &v1,
+                        &id1,
+                        &nt1,
+                        "ely:action",
+                        json!({"action": send_action, "text": send_report}),
+                        cx,
+                    );
                 });
                 let v2 = view.clone();
                 let id2 = nid.clone();
                 let nt2 = ntype.clone();
                 cr = cr.on_dismiss(move |_, cx| {
-                    emit_event(&v2, &id2, &nt2, "ely:action", json!("dismiss"), cx);
+                    emit_event(&v2, &id2, &nt2, "ely:action", json!(dismiss_action), cx);
                 });
             }
             div()
+                .id(eid.clone())
                 .w_full()
-                .h(px(300.))
                 .flex()
                 .flex_col()
                 .border_1()
@@ -4239,7 +6226,7 @@ fn render_shell(
                         for ch in choices {
                             seg = seg.segment(ch.value, ch.label, None);
                         }
-                        seg.on_change(move |val, _, cx| {
+                        seg.disabled(disabled).on_change(move |val, _, cx| {
                             if disabled {
                                 return;
                             }
@@ -4556,6 +6543,7 @@ fn render_shell(
                 });
             }
             div()
+                .id(eid.clone())
                 .w_full()
                 .h(px(300.))
                 .flex()
@@ -4568,6 +6556,17 @@ fn render_shell(
                 .into_any_element()
         }
         "shell/WindowControls" => {
+            let disabled = prop_disabled(node);
+            let can_minimize = node
+                .props
+                .get("canMinimize")
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
+            let can_maximize = node
+                .props
+                .get("canMaximize")
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
             let platform = match prop_str(node, "platform").as_deref() {
                 Some("windows") => Platform::Windows,
                 Some("linux") => Platform::Linux,
@@ -4578,6 +6577,9 @@ fn render_shell(
             let nt = ntype.clone();
             WindowControls::new(eid.clone())
                 .platform(platform)
+                .disabled(disabled)
+                .can_minimize(can_minimize)
+                .can_maximize(can_maximize)
                 .on_close(move |_, cx| {
                     emit_event(&v, &id, &nt, "ely:action", json!("close"), cx);
                 })
@@ -4590,8 +6592,14 @@ fn render_shell(
                 });
             let is_open = *open_state.read(cx);
             let st_open = open_state.clone();
+            let action_label =
+                prop_str(node, "actionLabel").unwrap_or_else(|| "Switch windows".into());
             let mut host = v_stack().gap_2().child(
-                Button::new(SharedString::from(format!("{eid}-open")), "Window Switcher")
+                Button::new(SharedString::from(format!("{eid}-open")), action_label)
+                    .debug_selector({
+                        let id = node.id.clone();
+                        move || format!("window-switcher-open-{id}")
+                    })
                     .variant(ButtonVariant::Secondary)
                     .size(ControlSize::Sm)
                     .disabled(disabled)
@@ -4607,16 +6615,63 @@ fn render_shell(
                 let v = view.clone();
                 let id = nid.clone();
                 let nt = ntype.clone();
-                host = host.child(WindowSwitcher::new(
-                    gpui::ElementId::from(eid.clone()),
-                    move |_, cx| {
+                let declared_items =
+                    node.props
+                        .get("items")
+                        .and_then(Value::as_array)
+                        .map(|items| {
+                            items
+                                .iter()
+                                .filter_map(|item| {
+                                    let value = item.get("value").and_then(Value::as_str)?;
+                                    let label =
+                                        item.get("label").and_then(Value::as_str).unwrap_or(value);
+                                    let mut choice = WindowSwitcherItem::new(value, label);
+                                    if let Some(content) =
+                                        item.get("content").and_then(Value::as_str)
+                                    {
+                                        choice = choice.description(content);
+                                    }
+                                    if let Some(action) = item.get("action").and_then(Value::as_str)
+                                    {
+                                        choice = choice.action(action);
+                                    }
+                                    Some(choice)
+                                })
+                                .collect::<Vec<_>>()
+                        });
+                let select_view = view.clone();
+                let select_id = nid.clone();
+                let select_type = ntype.clone();
+                let mut switcher =
+                    WindowSwitcher::new(gpui::ElementId::from(eid.clone()), move |_, cx| {
                         st_close.update(cx, |o, cx| {
                             *o = false;
                             cx.notify();
                         });
                         emit_event(&v, &id, &nt, "ely:action", json!("close"), cx);
-                    },
-                ));
+                    })
+                    .hide_header(prop_bool(node, "hideHeader"))
+                    .rtl(prop_bool(node, "rtl"));
+                if let Some(title) = prop_str(node, "title").or_else(|| prop_str(node, "label")) {
+                    switcher = switcher.title(title);
+                }
+                if let Some(description) = prop_str(node, "description") {
+                    switcher = switcher.description(description);
+                }
+                if let Some(items) = declared_items {
+                    switcher = switcher.items(items).on_select(move |item, _, cx| {
+                        emit_event(
+                            &select_view,
+                            &select_id,
+                            &select_type,
+                            "ely:action",
+                            json!(item.value.as_ref()),
+                            cx,
+                        );
+                    });
+                }
+                host = host.child(switcher);
             }
             host.into_any_element()
         }
@@ -4650,6 +6705,7 @@ fn render_shell(
                     });
                     emit_event(&v, &sk1, &nt1, "change", json!(next), cx);
                 })
+                .disabled(disabled)
                 .into_any_element()
         }
         _ => return None,
@@ -4667,7 +6723,7 @@ fn render_theme_tooling(
     cx: &mut App,
     view: &WeakEntity<CatalogueView>,
 ) -> Option<AnyElement> {
-    let disabled = prop_bool(node, "disabled");
+    let disabled = prop_disabled(node);
     let nid = node.id.clone();
     let ntype = node.node_type.clone();
     let sk = state_key.to_owned();
@@ -4818,38 +6874,193 @@ fn render_theme_tooling(
                 .into_any_element()
         }
         "theme/ThemeEditor" => {
-            let initial = ThemeDraft::of(cx.theme());
-            let draft_state = window.use_keyed_state(
-                (gpui::ElementId::from(eid.clone()), "draft"),
+            let disabled = prop_disabled(node);
+            let rtl = prop_bool(node, "rtl");
+            let seed = theme_editor_seed(node, ThemeDraft::of(cx.theme()));
+            let form_state = window.use_keyed_state(
+                (gpui::ElementId::from(eid.clone()), "theme-form"),
                 cx,
-                |_, _| initial,
+                |_, _| seed.clone(),
             );
-            let draft = draft_state.read(cx).clone();
-            let st = draft_state.clone();
+            let form = form_state.read(cx).clone();
+            let token_input =
+                theme_tokens_input(eid, &form_state, disabled, &sk, &ntype, view, window, cx);
+            let st = form_state.clone();
             let v = view.clone();
             let sk1 = sk.clone();
             let nt1 = ntype.clone();
-            ThemeEditor::new(
+            let editor = ThemeEditor::new(
                 gpui::ElementId::from(eid.clone()),
-                draft,
+                form.draft,
                 move |next, _, cx| {
-                    st.update(cx, |d, cx| {
-                        *d = next.clone();
+                    st.update(cx, |state, cx| {
+                        state.draft = next.clone();
                         cx.notify();
                     });
+                    let tokens = st.read(cx).tokens.clone();
                     emit_event(
                         &v,
                         &sk1,
                         &nt1,
                         "change",
-                        json!({"fontScale": next.font_scale, "radiusScale": next.radius_scale}),
+                        theme_draft_value(next, &tokens),
                         cx,
                     );
                 },
             )
-            .into_any_element()
+            .disabled(disabled)
+            .rtl(rtl);
+            let mut custom_colors = v_stack().gap_2();
+            for (index, color) in form.custom_colors.into_iter().enumerate() {
+                let state = form_state.clone();
+                let field = token_input.clone();
+                let color_token = color.token.clone();
+                let color_view = view.clone();
+                let color_key = sk.clone();
+                let color_type = ntype.clone();
+                custom_colors = custom_colors.child(
+                    div()
+                        .debug_selector({
+                            let token = color_token.clone();
+                            move || format!("theme-custom-color-{token}")
+                        })
+                        .flex()
+                        .when(rtl, |row| row.flex_row_reverse())
+                        .items_center()
+                        .gap_2()
+                        .child(color.label)
+                        .child(
+                            ColorPicker::new(
+                                gpui::ElementId::from(SharedString::from(format!(
+                                    "{eid}-theme-custom-color-{index}"
+                                ))),
+                                color.color,
+                            )
+                            .opaque()
+                            .disabled(disabled)
+                            .on_change(move |next, _, cx| {
+                                let hex = theme_hex(next);
+                                let form = state.update(cx, |form, cx| {
+                                    if let Some(color) = form
+                                        .custom_colors
+                                        .iter_mut()
+                                        .find(|color| color.token == color_token)
+                                    {
+                                        color.color = next;
+                                    }
+                                    form.tokens =
+                                        replace_theme_token(&form.tokens, &color_token, &hex);
+                                    cx.notify();
+                                    form.clone()
+                                });
+                                if field.read(cx).text() != form.tokens {
+                                    field.update(cx, |field, cx| {
+                                        field.set_text(form.tokens.clone(), cx)
+                                    });
+                                }
+                                emit_event(
+                                    &color_view,
+                                    &color_key,
+                                    &color_type,
+                                    "change",
+                                    theme_draft_value(&form.draft, &form.tokens),
+                                    cx,
+                                );
+                            }),
+                        ),
+                );
+            }
+            let action = prop_str(node, "action").unwrap_or_else(|| "apply-theme".into());
+            let restore_action =
+                prop_str(node, "restoreAction").unwrap_or_else(|| "restore-theme".into());
+            let apply_label = prop_str(node, "actionLabel").unwrap_or_else(|| "Apply theme".into());
+            let apply_state = form_state.clone();
+            let apply_view = view.clone();
+            let apply_key = sk.clone();
+            let apply_type = ntype.clone();
+            let compact_form =
+                cx.theme().touch_mode && window.viewport_size().width < window.rem_size() * 37.5;
+            let apply = Button::new(
+                SharedString::from(format!("{eid}-theme-apply")),
+                apply_label,
+            )
+            .debug_selector(|| "theme-editor-apply".into())
+            .primary()
+            .when(compact_form, |button| button.full_width())
+            .disabled(disabled)
+            .on_click(move |_, _, cx| {
+                let form = apply_state.read(cx).clone();
+                let form_data = theme_form_data(&form);
+                let values = theme_form_values(&form_data);
+                emit_event(
+                    &apply_view,
+                    &apply_key,
+                    &apply_type,
+                    "ely:action",
+                    json!({"action": action, "formData": form_data, "values": values, "submitter": ""}),
+                    cx,
+                );
+            });
+            let restore_state = form_state.clone();
+            let restore_view = view.clone();
+            let restore_key = sk.clone();
+            let restore_type = ntype.clone();
+            let restore = Button::new(
+                SharedString::from(format!("{eid}-theme-restore")),
+                "Back to Ely’s theme",
+            )
+            .debug_selector(|| "theme-editor-restore".into())
+            .variant(ButtonVariant::Ghost)
+            .when(compact_form, |button| button.full_width())
+            .disabled(disabled)
+            .on_click(move |_, _, cx| {
+                let form = restore_state.read(cx).clone();
+                let form_data = theme_form_data(&form);
+                let values = theme_form_values(&form_data);
+                emit_event(
+                    &restore_view,
+                    &restore_key,
+                    &restore_type,
+                    "ely:action",
+                    json!({"action": restore_action, "formData": form_data, "values": values, "submitter": ""}),
+                    cx,
+                );
+            });
+            let footer = h_stack()
+                .gap_2()
+                .when(compact_form, |footer| {
+                    footer
+                        .flex_col()
+                        .items_stretch()
+                        .gap(cx.theme().touch_spacing())
+                })
+                .when(rtl && !compact_form, |footer| footer.flex_row_reverse())
+                .child(apply)
+                .child(restore);
+            let layout = v_stack()
+                .gap_4()
+                .when(cx.theme().touch_mode, |layout| {
+                    layout.gap(cx.theme().touch_spacing() * 2.)
+                })
+                .child(editor)
+                .when(!form_state.read(cx).custom_colors.is_empty(), |layout| {
+                    layout.child(custom_colors)
+                })
+                .child(
+                    div()
+                        .debug_selector(|| "theme-editor-tokens".into())
+                        .text_left()
+                        .child(Input::new(&token_input)),
+                )
+                .child(footer);
+            if rtl {
+                div().w_full().text_right().child(layout).into_any_element()
+            } else {
+                layout.into_any_element()
+            }
         }
         "theme/ThemeImporter" => {
+            let disabled = prop_disabled(node);
             if ntype == "theme/SyntaxThemes" {
                 let sel_state = window.use_keyed_state(
                     (gpui::ElementId::from(eid.clone()), "syn"),
@@ -4879,6 +7090,9 @@ fn render_theme_tooling(
                 let id = nid.clone();
                 let nt = ntype.clone();
                 ThemeImporter::new(gpui::ElementId::from(eid.clone()), move |theme, _, cx| {
+                    if disabled {
+                        return;
+                    }
                     emit_event(
                         &v,
                         &id,
@@ -4888,16 +7102,41 @@ fn render_theme_tooling(
                         cx,
                     );
                 })
+                .disabled(disabled)
                 .into_any_element()
             }
         }
         "tooling/A11yChecker" => A11yChecker::new().into_any_element(),
         "tooling/DesignTokenViewer" => DesignTokenViewer::new().into_any_element(),
         "tooling/EventLogger" => {
+            let content =
+                prop_str(node, "content").unwrap_or_else(|| "Move, press, or type here".into());
+            let label = best_label(node);
+            let label = if label.trim().is_empty() {
+                prop_str(node, "placeholder").unwrap_or_default()
+            } else {
+                label
+            };
+            let label = if label.trim().is_empty() {
+                "Event target".to_owned()
+            } else {
+                label
+            };
+            let value = prop_str(node, "value").unwrap_or_default();
+            let placeholder = prop_str(node, "placeholder").unwrap_or_default();
             let input = window.use_keyed_state(
                 (gpui::ElementId::from(eid.clone()), "ev-in"),
                 cx,
-                TextInput::new,
+                |window, cx| {
+                    let mut input = TextInput::new(window, cx)
+                        .label(label.clone())
+                        .placeholder(placeholder.clone());
+                    if !value.is_empty() {
+                        input.set_text(value.clone(), cx);
+                    }
+                    input.set_disabled(disabled, cx);
+                    input
+                },
             );
             let theme = cx.theme();
             EventLogger::new(eid.clone())
@@ -4911,7 +7150,7 @@ fn render_theme_tooling(
                         .flex()
                         .flex_col()
                         .gap_2()
-                        .child(Caption::new("Move, press, or type here"))
+                        .child(Caption::new(content))
                         .child(Input::new(&input)),
                 )
                 .into_any_element()

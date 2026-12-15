@@ -1,30 +1,31 @@
-use std::{collections::HashSet, path::Path, rc::Rc};
+use gpui::prelude::FluentBuilder as _;
+use std::{collections::HashSet, path::Path, rc::Rc, sync::Arc};
 
 use ely_gpui_component::{
     calendar::{
-        AgendaView, Answer, Attendee, AvailabilityPicker, CalendarMonthView, Event, EventCard,
-        EventDraft, EventEditor, EventPopover, Frequency, Recurrence, YearView,
+        AgendaView, Answer, Attendee, AvailabilityPicker, CalendarMonthView, Ends, Event,
+        EventCard, EventDraft, EventEditor, EventPopover, Frequency, Recurrence, When, YearView,
     },
     canvas::{
-        Artboard, Board, ColorPanel, Constraints, ConstraintsEditor, FlowChart, Frame, Guide,
-        InfiniteCanvas, LayerPanel, Link as CanvasLink, MindMap, Pin, Shape, ShapeKind, Step,
-        StepKind, Tool as CanvasTool, ToolPalette, Topic, Viewport, Whiteboard,
+        Artboard, Board, ColorPanel, Constraints, ConstraintsEditor, Corner, FlowChart, Frame,
+        Guide, InfiniteCanvas, LayerPanel, Link as CanvasLink, MindMap, Pin, Shape, ShapeKind,
+        Step, StepKind, Tool as CanvasTool, ToolPalette, Topic, Viewport, Whiteboard,
     },
     charts::{
-        CalendarHeatmap, GanttChart, HeatmapChart, LIMIT as CHART_LIMIT, LineChart, NetworkGraph,
-        RealtimeChart, SankeyChart, Series as ChartSeries, Task as GanttTask, Treemap,
+        GanttChart, LIMIT as CHART_LIMIT, NetworkGraph, RealtimeChart, SankeyChart,
+        Task as GanttTask, Treemap,
     },
     dashboard::{
         DashboardCard, DashboardFilter, DashboardFilterBar, DashboardGrid, RefreshIntervalSelector,
         Tile as DashTile, TimeWindow,
     },
-    data_display::{Change, Changelog, Gallery, Release, Watermark},
+    data_display::{Change, Changelog, Gallery, Release, Tag, Watermark},
     finance::{
-        Arrangement, Candle, CandlestickChart, ChartKind, CurrencyConverter, DepthChart, Dividend,
-        DividendTable, EconomicCalendar, LeverageSlider, MarketHeatmap, MarketOverview,
-        MarketStatus, MultiChartLayout, OptionChain, OptionQuote, Order, OrderBook, OrderEntry,
-        OrderKind, PortfolioSummary, Position, PositionTable, Release as EconRelease, RenkoChart,
-        Screener, Session, Side, Strike, TimeAndSales, Trade, Watch, Watchlist,
+        Candle, CandlestickChart, ChartKind, CurrencyConverter, DepthChart, Dividend,
+        DividendTable, EconomicCalendar, LeverageSlider, MarketOverview, MarketStatus, OptionChain,
+        OptionQuote, Order, OrderBook, OrderEntry, OrderKind, PortfolioSummary, Position,
+        PositionTable, Release as EconRelease, RenkoChart, Screener, Session, Side, Strike,
+        TimeAndSales, Trade, Watch, Watchlist,
     },
     forms::Choice,
     layout::{Card, CardHeader, h_stack, v_stack},
@@ -38,12 +39,13 @@ use ely_gpui_component::{
     typography::Heading,
 };
 use gpui::{
-    AnyElement, App, Hsla, ImageSource, IntoElement, ParentElement, Rgba, SharedString, SharedUri,
-    Styled, WeakEntity, Window, div, px,
+    AnyElement, App, Hsla, Image, ImageFormat, ImageSource, InteractiveElement, IntoElement,
+    ParentElement, Rgba, SharedString, SharedUri, StatefulInteractiveElement, Styled, WeakEntity,
+    Window, div, img, px,
 };
 use jiff::{
     Span, Timestamp,
-    civil::{Date, date},
+    civil::{Date, Weekday, date},
     tz::TimeZone,
 };
 use serde_json::{Value, json};
@@ -51,7 +53,7 @@ use serde_json::{Value, json};
 use crate::{
     catalogue::{
         CatalogueView, best_body, best_title, extract_item_objects, non_empty_or, prop_bool,
-        prop_f64, prop_str, value_to_f64,
+        prop_disabled, prop_f64, prop_str, render_ely_chart, value_to_f64,
     },
     dashboard::ScreenNode,
 };
@@ -88,7 +90,7 @@ pub(crate) fn render(
         "canvas/LayerPanel" => render_layer_panel(node, eid, state_key, view_state, view),
         "canvas/MindMap" => render_mind_map(node, eid, state_key, view),
         "canvas/ToolPalette" => render_tool_palette(node, eid, state_key, view_state, view),
-        "canvas/Whiteboard" => render_whiteboard(node, eid, state_key, view),
+        "canvas/Whiteboard" => render_whiteboard(node, eid, state_key, window, cx, view),
 
         "charts/GanttChart" => render_gantt_chart(node, eid),
         "charts/HeatmapChart" => render_heatmap_chart(node, eid),
@@ -99,7 +101,7 @@ pub(crate) fn render(
 
         "finance/CandlestickChart" => render_candlestick(node, eid),
         "finance/CurrencyConverter" => {
-            render_currency_converter(node, eid, state_key, view_state, view)
+            render_currency_converter(node, eid, state_key, view_state, window, cx, view)
         }
         "finance/DepthChart" => render_depth_chart(node, eid),
         "finance/DividendTable" => render_dividend_table(node, eid),
@@ -107,7 +109,8 @@ pub(crate) fn render(
         "finance/LeverageSlider" => render_leverage_slider(node, eid, state_key, view_state, view),
         "finance/MarketHeatmap" => render_market_heatmap(node, eid),
         "finance/MarketOverview" => render_market_overview(node, eid),
-        "finance/MultiChartLayout" => render_multi_chart(node, eid, state_key, view),
+        "finance/TradingSessionClock" => render_trading_session_clock(node, eid),
+        "finance/MultiChartLayout" => render_multi_chart(node, eid, state_key, view, cx),
         "finance/OptionChain" => render_option_chain(node, eid, view),
         "finance/OrderBook" => render_order_book(node, eid),
         "finance/OrderEntry" => render_order_entry(node, eid, state_key, window, cx, view),
@@ -545,9 +548,11 @@ fn render_agenda(
     let v = view.clone();
     let nid = node.id.clone();
     let ntype = node.node_type.clone();
+    let disabled = prop_disabled(node);
     AgendaView::new(gpui::ElementId::from(eid.clone()), base, 14, events)
         .zone(TimeZone::UTC)
         .today(base)
+        .disabled(disabled)
         .on_event(move |key, _, cx| {
             emit_action(&v, &nid, &ntype, "ely:action", json!(key.to_string()), cx);
         })
@@ -586,7 +591,8 @@ fn render_availability(
         .zone(TimeZone::UTC)
         .now(now)
         .hours(9, 17)
-        .length(30);
+        .length(30)
+        .disabled(prop_disabled(node));
     if let Some(sel) = view_state
         .value(state_key)
         .and_then(Value::as_str)
@@ -632,6 +638,7 @@ fn render_calendar_days<const DAYS: usize>(
     )
     .zone(TimeZone::UTC)
     .now(ts_at(today, 10, 0, 0))
+    .disabled(prop_disabled(node))
     .on_event(move |key, _, cx| {
         emit_action(&v1, &nid, &nt1, "click", json!(key.to_string()), cx);
     })
@@ -665,6 +672,7 @@ fn render_calendar_month(
     CalendarMonthView::new(gpui::ElementId::from(eid.clone()), month, events)
         .today(today)
         .zone(TimeZone::UTC)
+        .disabled(prop_disabled(node))
         .on_day(move |d, _, cx| {
             emit_change(&v1, &sk, &nt1, json!(d.to_string()), cx);
         })
@@ -691,6 +699,249 @@ fn build_single_event(node: &ScreenNode) -> Event {
     safe_timed_event(key, title, start, end, hue, place)
 }
 
+fn event_editor_zone(node: &ScreenNode) -> TimeZone {
+    prop_str(node, "timezone")
+        .and_then(|name| TimeZone::get(&name).ok())
+        .unwrap_or(TimeZone::UTC)
+}
+
+fn event_editor_timestamp(raw: Option<String>, zone: &TimeZone) -> Option<Timestamp> {
+    raw.as_deref().and_then(|raw| {
+        raw.parse::<Timestamp>().ok().or_else(|| {
+            let (day, time) = raw.split_once('T').or_else(|| raw.split_once(' '))?;
+            let day = parse_date(day)?;
+            let (hour, minute) = parse_hhmm(time)?;
+            day.at(hour, minute, 0, 0)
+                .to_zoned(zone.clone())
+                .ok()
+                .map(|zoned| zoned.timestamp())
+        })
+    })
+}
+
+fn event_editor_weekday(value: i64) -> Option<Weekday> {
+    match value {
+        0 => Some(Weekday::Monday),
+        1 => Some(Weekday::Tuesday),
+        2 => Some(Weekday::Wednesday),
+        3 => Some(Weekday::Thursday),
+        4 => Some(Weekday::Friday),
+        5 => Some(Weekday::Saturday),
+        6 => Some(Weekday::Sunday),
+        _ => None,
+    }
+}
+
+fn event_editor_draft(node: &ScreenNode, zone: &TimeZone) -> (EventDraft, bool, bool) {
+    let base = date(2026, 10, 12);
+    let start_raw = prop_str(node, "start");
+    let end_raw = prop_str(node, "end");
+    let start = event_editor_timestamp(start_raw.clone(), zone);
+    let end = event_editor_timestamp(end_raw.clone(), zone);
+    let (when, invalid_start, invalid_end) = if prop_bool(node, "allDay") {
+        let day = |raw: Option<String>| {
+            raw.as_deref()
+                .and_then(|value| value.split('T').next())
+                .and_then(parse_date)
+        };
+        let first = day(start_raw);
+        let last = day(end_raw);
+        (
+            When::AllDay {
+                first: first.unwrap_or(base),
+                last: last.unwrap_or(base),
+            },
+            first.is_none(),
+            last.is_none(),
+        )
+    } else {
+        (
+            When::Timed {
+                start: start.unwrap_or_else(|| ts_at(base, 9, 0, 0)),
+                end: end.unwrap_or_else(|| ts_at(base, 10, 0, 0)),
+            },
+            start.is_none(),
+            end.is_none(),
+        )
+    };
+    let mut draft = EventDraft {
+        title: prop_str(node, "title").unwrap_or_default().into(),
+        when,
+        place: prop_str(node, "location").unwrap_or_default().into(),
+        hue: prop_f64(node, "hue").unwrap_or(0.0).max(0.0) as usize % 8,
+        repeat: None,
+        reminders: node
+            .props
+            .get("reminders")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_i64)
+            .collect(),
+        notes: prop_str(node, "notes").unwrap_or_default().into(),
+    };
+    let frequency = prop_str(node, "frequency").map(|value| value.to_ascii_lowercase());
+    let frequency = match frequency.as_deref() {
+        Some("daily") => Some(Frequency::Daily),
+        Some("weekly") => Some(Frequency::Weekly),
+        Some("monthly") => Some(Frequency::Monthly),
+        Some("yearly") => Some(Frequency::Yearly),
+        Some("never") | None => None,
+        _ => None,
+    };
+    if let Some(frequency) = frequency {
+        let mut recurrence = Recurrence::new(frequency);
+        recurrence.interval = prop_f64(node, "interval").unwrap_or(1.0).clamp(1.0, 999.0) as u16;
+        recurrence.weekdays = node
+            .props
+            .get("weekdays")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter(|weekday| weekday.get("selected").and_then(Value::as_bool) == Some(true))
+            .filter_map(|weekday| {
+                weekday
+                    .get("value")
+                    .and_then(Value::as_i64)
+                    .and_then(event_editor_weekday)
+            })
+            .collect();
+        recurrence.ends = if let Some(until) =
+            prop_str(node, "repeatUntil").and_then(|value| parse_date(&value))
+        {
+            Ends::On(until)
+        } else if let Some(count) = prop_f64(node, "repeatCount").filter(|count| *count >= 1.0) {
+            Ends::After(count.min(999.0) as u16)
+        } else {
+            Ends::Never
+        };
+        draft.repeat = Some(recurrence);
+    }
+    (draft, invalid_start, invalid_end)
+}
+
+fn event_editor_form_values(draft: &EventDraft, zone: &TimeZone) -> Vec<(String, String)> {
+    let mut values = vec![
+        ("title".into(), draft.title.to_string()),
+        ("location".into(), draft.place.to_string()),
+        ("hue".into(), draft.hue.to_string()),
+        ("notes".into(), draft.notes.to_string()),
+    ];
+    match draft.when {
+        When::AllDay { first, last } => values.extend([
+            ("all_day".into(), "on".into()),
+            ("start".into(), first.to_string()),
+            ("end".into(), last.to_string()),
+        ]),
+        When::Timed { start, end } => values.extend([
+            (
+                "start".into(),
+                start.to_zoned(zone.clone()).datetime().to_string(),
+            ),
+            (
+                "end".into(),
+                end.to_zoned(zone.clone()).datetime().to_string(),
+            ),
+        ]),
+    }
+    if let Some(recurrence) = &draft.repeat {
+        let frequency = match recurrence.frequency {
+            Frequency::Daily => "Daily",
+            Frequency::Weekly => "Weekly",
+            Frequency::Monthly => "Monthly",
+            Frequency::Yearly => "Yearly",
+        };
+        values.extend([
+            ("frequency".into(), frequency.into()),
+            ("interval".into(), recurrence.interval.to_string()),
+        ]);
+        values.extend(
+            recurrence
+                .weekdays
+                .iter()
+                .map(|day| ("weekday".into(), day.to_monday_zero_offset().to_string())),
+        );
+        match recurrence.ends {
+            Ends::Never => values.push(("repeat_end".into(), "never".into())),
+            Ends::On(day) => values.extend([
+                ("repeat_end".into(), "on".into()),
+                ("repeat_until".into(), day.to_string()),
+            ]),
+            Ends::After(count) => values.extend([
+                ("repeat_end".into(), "after".into()),
+                ("repeat_count".into(), count.to_string()),
+            ]),
+        };
+    } else {
+        values.push(("frequency".into(), "Never".into()));
+    }
+    values.extend(
+        draft
+            .reminders
+            .iter()
+            .map(|minutes| ("reminders".into(), minutes.to_string())),
+    );
+    values
+}
+
+fn event_editor_form_data(values: &[(String, String)]) -> Value {
+    let mut form_data = serde_json::Map::new();
+    for (name, value) in values {
+        match form_data.get_mut(name) {
+            Some(Value::Array(values)) => values.push(Value::String(value.clone())),
+            Some(existing) => {
+                let prior = existing.take();
+                *existing = Value::Array(vec![prior, Value::String(value.clone())]);
+            }
+            None => {
+                form_data.insert(name.clone(), Value::String(value.clone()));
+            }
+        }
+    }
+    Value::Object(form_data)
+}
+
+fn event_editor_field_change(name: &str, draft: &EventDraft, zone: &TimeZone) -> Value {
+    let values = event_editor_form_values(draft, zone);
+    let value_for = |key: &str| {
+        values
+            .iter()
+            .find(|(name, _)| name == key)
+            .map(|(_, value)| value.clone())
+            .unwrap_or_default()
+    };
+    let values_for = |key: &str| {
+        Value::Array(
+            values
+                .iter()
+                .filter(|(name, _)| name == key)
+                .map(|(_, value)| Value::String(value.clone()))
+                .collect(),
+        )
+    };
+    let (value, checked, kind) = match name {
+        "title" => (Value::String(draft.title.to_string()), false, "text"),
+        "location" => (Value::String(draft.place.to_string()), false, "text"),
+        "notes" => (Value::String(draft.notes.to_string()), false, "textarea"),
+        "all_day" => (
+            Value::String("on".into()),
+            matches!(draft.when, When::AllDay { .. }),
+            "checkbox",
+        ),
+        "hue" => (json!(draft.hue.to_string()), true, "radio"),
+        "start" => (json!(value_for("start")), false, "datetime-local"),
+        "end" => (json!(value_for("end")), false, "datetime-local"),
+        "reminders" => (values_for("reminders"), false, "select"),
+        "interval" => (json!(value_for("interval")), false, "number"),
+        "weekday" => (values_for("weekday"), true, "checkbox"),
+        "repeat_end" => (json!(value_for("repeat_end")), true, "radio"),
+        "repeat_until" => (json!(value_for("repeat_until")), false, "date"),
+        "repeat_count" => (json!(value_for("repeat_count")), false, "number"),
+        _ => (json!(value_for("frequency")), false, "select"),
+    };
+    json!({"name": name, "value": value, "checked": checked, "type": kind})
+}
+
 fn render_event_card(
     node: &ScreenNode,
     eid: &SharedString,
@@ -703,6 +954,7 @@ fn render_event_card(
     let ntype = node.node_type.clone();
     let card = EventCard::new(gpui::ElementId::from(eid.clone()), ev)
         .zone(TimeZone::UTC)
+        .disabled(prop_disabled(node))
         .on_click(move |_, cx| {
             emit_action(&v, &nid, &ntype, "click", json!(key), cx);
         });
@@ -715,53 +967,60 @@ fn render_event_editor(
     state_key: &str,
     view: &WeakEntity<CatalogueView>,
 ) -> AnyElement {
-    let ev = build_single_event(node);
-    let mut draft = EventDraft::of(&ev);
-    if let Some(notes) = prop_str(node, "notes").or_else(|| best_body(node)) {
-        draft.notes = notes.into();
-    }
-    draft.hue %= 8;
-    if let Some(freq_str) = prop_str(node, "frequency") {
-        let freq = match freq_str.to_ascii_lowercase().as_str() {
-            "daily" => Frequency::Daily,
-            "monthly" => Frequency::Monthly,
-            "yearly" => Frequency::Yearly,
-            _ => Frequency::Weekly,
-        };
-        let interval = prop_f64(node, "interval").unwrap_or(1.0).clamp(1.0, 365.0) as u16;
-        let mut rec = Recurrence::new(freq);
-        rec.interval = interval;
-        draft.repeat = Some(rec);
-    }
-    if let Some(rems) = node.props.get("reminders").and_then(Value::as_array) {
-        draft.reminders = rems
-            .iter()
-            .filter_map(value_to_f64)
-            .map(|n| n.clamp(0.0, 43_200.0) as u32)
-            .collect();
-    }
-    let mut editor =
-        EventEditor::new(gpui::ElementId::from(eid.clone()), draft).zone(TimeZone::UTC);
+    let zone = event_editor_zone(node);
+    let disabled = prop_disabled(node);
+    let (draft, invalid_start, invalid_end) = event_editor_draft(node, &zone);
+    let mut editor = EventEditor::new(gpui::ElementId::from(eid.clone()), draft)
+        .zone(zone.clone())
+        .disabled(disabled)
+        .invalid_dates(invalid_start, invalid_end);
+    let change_view = view.clone();
+    let change_key = state_key.to_owned();
+    let change_type = node.node_type.clone();
+    let change_zone = zone.clone();
+    editor = editor.on_change(move |name, changed, cx| {
+        emit_change(
+            &change_view,
+            &change_key,
+            &change_type,
+            event_editor_field_change(name, changed, &change_zone),
+            cx,
+        );
+    });
     let v1 = view.clone();
-    let sk = state_key.to_owned();
+    let nid = node.id.clone();
     let nt1 = node.node_type.clone();
-    editor = editor.on_save(move |saved, _, cx| {
-        emit_change(&v1, &sk, &nt1, json!(saved.title.to_string()), cx);
+    let save_zone = zone.clone();
+    editor = editor.on_save_raw(move |saved, _, cx| {
+        let values = event_editor_form_values(saved, &save_zone);
+        let form_data = event_editor_form_data(&values);
+        emit_action(
+            &v1,
+            &nid,
+            &nt1,
+            "ely:action",
+            json!({"action": "save-event", "formData": form_data, "values": values}),
+            cx,
+        );
     });
     if prop_bool(node, "showCancel") {
         let v = view.clone();
         let nid = node.id.clone();
         let nt = node.node_type.clone();
-        editor = editor.on_cancel(move |_, cx| {
-            emit_action(&v, &nid, &nt, "ely:action", json!("cancel"), cx);
+        let cancel_zone = zone.clone();
+        editor = editor.on_cancel(move |draft, _, cx| {
+            let values = event_editor_form_values(draft, &cancel_zone);
+            emit_action(&v, &nid, &nt, "ely:action", json!({"action": "cancel-event", "formData": event_editor_form_data(&values), "values": values}), cx);
         });
     }
     if prop_bool(node, "showDelete") {
         let v = view.clone();
         let nid = node.id.clone();
         let nt = node.node_type.clone();
-        editor = editor.on_delete(move |_, cx| {
-            emit_action(&v, &nid, &nt, "ely:action", json!("delete"), cx);
+        let delete_zone = zone.clone();
+        editor = editor.on_delete(move |draft, _, cx| {
+            let values = event_editor_form_values(draft, &delete_zone);
+            emit_action(&v, &nid, &nt, "ely:action", json!({"action": "delete-event", "formData": event_editor_form_data(&values), "values": values}), cx);
         });
     }
     editor.into_any_element()
@@ -815,7 +1074,8 @@ fn render_event_popover(
     }
     let mut pop = EventPopover::new(gpui::ElementId::from(eid.clone()), ev)
         .zone(TimeZone::UTC)
-        .attendees(attendees);
+        .attendees(attendees)
+        .disabled(prop_disabled(node));
     if prop_bool(node, "showEdit") {
         let v = view.clone();
         let nid = node.id.clone();
@@ -877,6 +1137,7 @@ fn render_year_view(
     YearView::new(gpui::ElementId::from(eid.clone()), year, events)
         .today(today)
         .zone(TimeZone::UTC)
+        .disabled(prop_disabled(node))
         .on_day(move |picked, _, cx| {
             emit_change(&v1, &sk, &nt1, json!(picked.to_string()), cx);
         })
@@ -961,25 +1222,47 @@ fn parse_canvas_shapes(node: &ScreenNode) -> Vec<Shape> {
                 .and_then(value_to_f64)
                 .map(|v| (finite_or(v, 60.0) as f32).max(1.0))
                 .unwrap_or(60.0);
+            let line_points = parse_canvas_points(item);
             let kind = match item.get("type").and_then(Value::as_str).unwrap_or("rect") {
                 "ellipse" => ShapeKind::Ellipse,
                 "diamond" | "polygon" => ShapeKind::Polygon(4),
+                "line" => ShapeKind::Line(Corner::BottomRight),
+                "arrow" => ShapeKind::Arrow(Corner::BottomRight),
                 "text" => ShapeKind::Text(text.clone().into()),
                 "note" => ShapeKind::Note(text.clone().into()),
+                "path" => ShapeKind::Path {
+                    points: line_points.clone().unwrap_or_default(),
+                    width: item
+                        .get("stroke")
+                        .and_then(value_to_f64)
+                        .map(|stroke| finite_or(stroke, 1.0).max(0.0) as f32)
+                        .unwrap_or(1.0),
+                },
                 _ => ShapeKind::Rect,
             };
             let hue = item.get("hue").and_then(Value::as_u64).unwrap_or(0) as usize;
             let mut shape = Shape::new(key, name, kind, Frame::new(x, y, w, h)).hue(hue);
+            if matches!(&shape.kind, ShapeKind::Line(_) | ShapeKind::Arrow(_))
+                && let Some(points) = line_points
+            {
+                shape = shape.points(points);
+            }
             if !text.is_empty() {
                 shape = shape.label(text);
             }
-            if item.get("visible").and_then(Value::as_bool) == Some(false) {
+            if item.get("hidden").and_then(Value::as_bool) == Some(true)
+                || item.get("visible").and_then(Value::as_bool) == Some(false)
+            {
                 shape = shape.hidden(true);
+            }
+            if item.get("locked").and_then(Value::as_bool) == Some(true) {
+                shape = shape.locked(true);
             }
             out.push(shape);
         }
     }
     if out.is_empty()
+        && raw_shapes.is_none()
         && let Some(layers) = node.props.get("layers").and_then(Value::as_array)
     {
         for (idx, l) in layers.iter().enumerate() {
@@ -1005,7 +1288,7 @@ fn parse_canvas_shapes(node: &ScreenNode) -> Vec<Shape> {
             );
         }
     }
-    if out.is_empty() {
+    if out.is_empty() && raw_shapes.is_none() && !node.props.contains_key("layers") {
         out.push(
             Shape::new(
                 "node-1",
@@ -1017,6 +1300,20 @@ fn parse_canvas_shapes(node: &ScreenNode) -> Vec<Shape> {
         );
     }
     out
+}
+
+fn parse_canvas_points(item: &Value) -> Option<Vec<(f32, f32)>> {
+    item.get("points").and_then(Value::as_array).map(|points| {
+        points
+            .iter()
+            .filter_map(|point| {
+                Some((
+                    finite_or(value_to_f64(point.get("x")?)?, 0.0) as f32,
+                    finite_or(value_to_f64(point.get("y")?)?, 0.0) as f32,
+                ))
+            })
+            .collect()
+    })
 }
 
 fn parse_canvas_links(node: &ScreenNode) -> Vec<CanvasLink> {
@@ -1037,13 +1334,23 @@ fn parse_canvas_links(node: &ScreenNode) -> Vec<CanvasLink> {
             if from == to || from.is_empty() || to.is_empty() {
                 continue;
             }
-            let mut link = CanvasLink::new(format!("link-{idx}"), from.to_owned(), to.to_owned());
+            let key = item
+                .get("id")
+                .and_then(Value::as_str)
+                .filter(|id| !id.is_empty())
+                .map(ToOwned::to_owned)
+                .unwrap_or_else(|| format!("link-{idx}"));
+            let mut link = CanvasLink::new(key, from.to_owned(), to.to_owned());
             if let Some(txt) = item
                 .get("text")
+                .or_else(|| item.get("label"))
                 .and_then(Value::as_str)
                 .filter(|s| !s.trim().is_empty())
             {
                 link = link.label(txt.to_owned());
+            }
+            if item.get("elbow").and_then(Value::as_bool) == Some(true) {
+                link = link.elbow();
             }
             links.push(link);
         }
@@ -1095,6 +1402,7 @@ fn render_color_panel(
         },
     )
     .swatches(swatches)
+    .disabled(prop_disabled(node))
     .into_any_element()
 }
 
@@ -1352,6 +1660,7 @@ fn render_layer_panel(
     let nt3 = node.node_type.clone();
     let panel = LayerPanel::new(gpui::ElementId::from(eid.clone()), shapes)
         .selected(selected)
+        .disabled(prop_disabled(node))
         .on_select(move |keys, _, cx| {
             let vals: Vec<Value> = keys.iter().map(|s| json!(s.to_string())).collect();
             emit_change(&v1, &sk, &nt1, Value::Array(vals), cx);
@@ -1522,6 +1831,7 @@ fn render_tool_palette(
     let ntype = node.node_type.clone();
     ToolPalette::new(gpui::ElementId::from(eid.clone()), active)
         .tools(tools)
+        .disabled(prop_disabled(node))
         .on_change(move |picked, _, cx| {
             emit_change(&v, &sk, &ntype, json!(picked.words()), cx);
         })
@@ -1532,25 +1842,202 @@ fn render_whiteboard(
     node: &ScreenNode,
     eid: &SharedString,
     state_key: &str,
+    window: &mut Window,
+    cx: &mut App,
     view: &WeakEntity<CatalogueView>,
 ) -> AnyElement {
+    let initial_scene = whiteboard_scene(node);
+    let scene = window.use_keyed_state(
+        (gpui::ElementId::from(eid.clone()), "scene"),
+        cx,
+        move |_, _| initial_scene.clone(),
+    );
     let board = Board {
         shapes: parse_canvas_shapes(node),
         links: parse_canvas_links(node),
     };
+    let tools = node
+        .props
+        .get("canvasScene")
+        .and_then(|scene| scene.get("tools"))
+        .and_then(Value::as_array)
+        .map(|tools| {
+            tools
+                .iter()
+                .filter_map(Value::as_str)
+                .filter_map(parse_canvas_tool)
+                .collect::<Vec<_>>()
+        });
     let v = view.clone();
     let sk = state_key.to_owned();
     let ntype = node.node_type.clone();
-    let wb = Whiteboard::new(gpui::ElementId::from(eid.clone()), board).on_change(
-        move |updated, _, cx| {
-            emit_change(&v, &sk, &ntype, json!(updated.shapes.len()), cx);
-        },
+    let disabled = prop_disabled(node);
+    let canvas_height = box_height(node, 340.0);
+    let board_scene = scene.clone();
+    let mut wb = Whiteboard::new(gpui::ElementId::from(eid.clone()), board)
+        .disabled(disabled)
+        .canvas_height(canvas_height)
+        .viewport(parse_canvas_viewport(node))
+        .canvas_label(
+            prop_str(node, "canvasLabel")
+                .filter(|label| !label.is_empty())
+                .unwrap_or_else(|| "Whiteboard canvas".into()),
+        )
+        .on_change(move |updated, _, cx| {
+            let scene = whiteboard_scene_with_board(board_scene.read(cx).clone(), &updated);
+            board_scene.update(cx, |scene_state, cx| {
+                *scene_state = scene.clone();
+                cx.notify();
+            });
+            emit_action(
+                &v,
+                &sk,
+                &ntype,
+                "ely:action",
+                json!({"action":"change-canvas","scene":scene.clone()}),
+                cx,
+            );
+            emit_change(&v, &sk, &ntype, scene, cx);
+        });
+    if let Some(tools) = tools {
+        wb = wb.tools(tools);
+    }
+    let (v, sk, ntype, viewport_scene) = (
+        view.clone(),
+        state_key.to_owned(),
+        node.node_type.clone(),
+        scene.clone(),
     );
+    let wb = wb.on_viewport(move |viewport, _, cx| {
+        let view = whiteboard_viewport(viewport);
+        viewport_scene.update(cx, |scene_state, cx| {
+            scene_state["view"] = view.clone();
+            cx.notify();
+        });
+        emit_action(
+            &v,
+            &sk,
+            &ntype,
+            "ely:action",
+            json!({"action":"change-viewport","view":view}),
+            cx,
+        );
+    });
     div()
         .w_full()
-        .h(px(box_height(node, 340.0)))
+        .when(!cx.theme().touch_mode, |wrapper| {
+            wrapper.h(px(canvas_height))
+        })
         .child(wb)
         .into_any_element()
+}
+
+fn whiteboard_scene(node: &ScreenNode) -> Value {
+    let source = node.props.get("canvasScene").and_then(Value::as_object);
+    let mut object = serde_json::Map::new();
+    for key in ["height", "tools", "width"] {
+        if let Some(value) = source.and_then(|scene| scene.get(key)) {
+            object.insert(key.into(), value.clone());
+        }
+    }
+    object.insert(
+        "view".into(),
+        whiteboard_viewport(parse_canvas_viewport(node)),
+    );
+    object.insert("shapes".into(), json!([]));
+    object.insert("links".into(), json!([]));
+    let scene = Value::Object(object);
+    scene
+}
+
+fn whiteboard_viewport(view: Viewport) -> Value {
+    json!({"x":view.x,"y":view.y,"zoom":view.zoom})
+}
+
+fn whiteboard_scene_with_board(mut scene: Value, board: &Board) -> Value {
+    let existing = scene.as_object_mut().expect("a scene object");
+    let mut object = serde_json::Map::new();
+    for key in ["height", "tools", "view", "width"] {
+        if let Some(value) = existing.get(key) {
+            object.insert(key.into(), value.clone());
+        }
+    }
+    let shapes = board
+        .shapes
+        .iter()
+        .map(|shape| {
+            let kind = match &shape.kind {
+                ShapeKind::Rect => "rect",
+                ShapeKind::Ellipse => "ellipse",
+                ShapeKind::Polygon(_) => "polygon",
+                ShapeKind::Line(_) => "line",
+                ShapeKind::Arrow(_) => "arrow",
+                ShapeKind::Text(_) => "text",
+                ShapeKind::Path { .. } => "path",
+                ShapeKind::Note(_) => "note",
+            };
+            let mut value = serde_json::Map::from_iter([
+                ("h".into(), json!(shape.frame.h)),
+                ("hue".into(), json!(shape.hue)),
+                ("id".into(), json!(shape.key.as_ref())),
+                ("name".into(), json!(shape.name.as_ref())),
+                ("type".into(), json!(kind)),
+                ("w".into(), json!(shape.frame.w)),
+                ("x".into(), json!(shape.frame.x)),
+                ("y".into(), json!(shape.frame.y)),
+            ]);
+            if let Some(text) = shape.words().or(shape.label.as_ref()) {
+                value.insert("text".into(), json!(text.as_ref()));
+            }
+            value.insert("hidden".into(), json!(shape.hidden));
+            value.insert("locked".into(), json!(shape.locked));
+            if let ShapeKind::Line(_) | ShapeKind::Arrow(_) = &shape.kind {
+                value.insert(
+                    "points".into(),
+                    Value::Array(
+                        shape
+                            .points
+                            .as_deref()
+                            .filter(|points| points.len() >= 2)
+                            .map(|points| {
+                                points.iter().map(|(x, y)| json!({"x":x,"y":y})).collect()
+                            })
+                            .unwrap_or_else(|| {
+                                vec![
+                                    json!({"x":0.0,"y":0.0}),
+                                    json!({"x":shape.frame.w,"y":shape.frame.h}),
+                                ]
+                            }),
+                    ),
+                );
+            }
+            if let ShapeKind::Path { points, width } = &shape.kind {
+                value.insert(
+                    "points".into(),
+                    Value::Array(points.iter().map(|(x, y)| json!({"x":x,"y":y})).collect()),
+                );
+                value.insert("stroke".into(), json!(width));
+            }
+            Value::Object(value)
+        })
+        .collect();
+    object.insert("shapes".into(), Value::Array(shapes));
+    let links = board
+        .links
+        .iter()
+        .map(|link| {
+            let mut value = serde_json::Map::from_iter([
+                ("from".into(), json!(link.from.as_ref())),
+                ("to".into(), json!(link.to.as_ref())),
+            ]);
+            if let Some(text) = &link.label {
+                value.insert("text".into(), json!(text.as_ref()));
+            }
+            Value::Object(value)
+        })
+        .collect();
+    object.insert("links".into(), Value::Array(links));
+    Value::Object(object)
 }
 
 fn render_gantt_chart(node: &ScreenNode, eid: &SharedString) -> AnyElement {
@@ -1605,46 +2092,139 @@ fn render_gantt_chart(node: &ScreenNode, eid: &SharedString) -> AnyElement {
 }
 
 fn render_heatmap_chart(node: &ScreenNode, eid: &SharedString) -> AnyElement {
-    let vals: Vec<f64> = node
+    let cells = node
         .props
         .get("cells")
         .and_then(Value::as_array)
-        .map(|arr| {
-            arr.iter()
-                .take(400)
-                .map(|c| {
-                    c.get("value")
-                        .and_then(value_to_f64)
-                        .or_else(|| c.get("level").and_then(value_to_f64))
-                        .unwrap_or(0.0)
-                })
-                .map(|v| clamp_chart(v).max(0.0))
-                .collect()
-        })
+        .map(Vec::as_slice)
         .unwrap_or_default();
-    if node.node_type == "charts/CalendarHeatmap" {
-        let counts = if vals.is_empty() {
-            vec![1.0, 3.0, 2.0, 5.0, 0.0, 4.0, 2.0]
-        } else {
-            vals
-        };
-        return CalendarHeatmap::new(gpui::ElementId::from(eid.clone()), date(2026, 1, 1), counts)
-            .into_any_element();
+    let labels = cells
+        .iter()
+        .filter_map(|cell| cell.get("label").and_then(Value::as_str))
+        .filter(|label| !label.is_empty())
+        .collect::<Vec<_>>()
+        .join(", ");
+    render_svg_chart(eid, heatmap_svg(cells), labels)
+}
+
+fn render_svg_chart(eid: &SharedString, svg: String, aria_label: String) -> AnyElement {
+    div()
+        .id(eid.clone())
+        .role(gpui::Role::Image)
+        .aria_label(aria_label)
+        .w_full()
+        .aspect_ratio(320. / 180.)
+        .child(
+            img(ImageSource::Image(Arc::new(Image::from_bytes(
+                ImageFormat::Svg,
+                svg.into_bytes(),
+            ))))
+            .size_full(),
+        )
+        .into_any_element()
+}
+
+fn svg_escape(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('\'', "&apos;")
+}
+
+fn heatmap_color(level: &str) -> &'static str {
+    match level {
+        "2" => "#bfdbfe",
+        "3" => "#93c5fd",
+        "4" => "#60a5fa",
+        "5" => "#2563eb",
+        _ => "#e5e7eb",
     }
-    let safe = if vals.is_empty() {
-        vec![1.0, 2.0, 3.0, 4.0, 2.0, 5.0, 3.0]
-    } else {
-        vals
-    };
-    let cols = safe.len().min(7).max(1);
-    let col_labels: Vec<String> = (1..=cols).map(|i| format!("D{i}")).collect();
-    let mut hm = HeatmapChart::new(gpui::ElementId::from(eid.clone()), col_labels);
-    for (r_idx, chunk) in safe.chunks(cols).enumerate() {
-        let mut row_vals = chunk.to_vec();
-        row_vals.resize(cols, 0.0);
-        hm = hm.row(format!("W{}", r_idx + 1), row_vals);
+}
+
+fn heatmap_svg(cells: &[Value]) -> String {
+    let columns = (cells.len() as f64).sqrt().ceil().max(1.0) as usize;
+    let rows = cells.len().div_ceil(columns).max(1);
+    let cell_w = 320.0 / columns as f64;
+    let cell_h = 180.0 / rows as f64;
+    let body = cells
+        .iter()
+        .enumerate()
+        .map(|(index, cell)| {
+            let label = cell.get("label").and_then(Value::as_str).unwrap_or_default();
+            let level = cell.get("level").and_then(Value::as_str).unwrap_or_default();
+            let value = cell.get("value").map(Value::to_string).unwrap_or_default();
+            let x = index % columns;
+            let y = index / columns;
+            format!(
+                r##"<g data-level="{level}"><rect x="{}" y="{}" width="{}" height="{}" fill="{}"/><text x="{}" y="{}" fill="#111827" font-size="10">{}</text><text x="{}" y="{}" fill="#111827" font-size="9">{}</text></g>"##,
+                x as f64 * cell_w,
+                y as f64 * cell_h,
+                cell_w,
+                cell_h,
+                heatmap_color(level),
+                x as f64 * cell_w + 4.0,
+                y as f64 * cell_h + 14.0,
+                svg_escape(label),
+                x as f64 * cell_w + 4.0,
+                y as f64 * cell_h + 27.0,
+                svg_escape(&value),
+            )
+        })
+        .collect::<String>();
+    format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 320 180">{body}</svg>"#
+    )
+}
+
+fn market_heatmap_color(level: &str) -> &'static str {
+    match level {
+        "4" | "5" => "#86efac",
+        "2" => "#fca5a5",
+        _ => "#e5e7eb",
     }
-    hm.into_any_element()
+}
+
+fn market_heatmap_svg(items: &[Value]) -> String {
+    let mut column = 0usize;
+    let mut row = 0usize;
+    let body = items
+        .iter()
+        .map(|item| {
+            let span = item
+                .get("span")
+                .and_then(Value::as_str)
+                .and_then(|span| span.parse::<usize>().ok())
+                .filter(|span| (2..=5).contains(span))
+                .unwrap_or(2);
+            if column + span > 12 {
+                column = 0;
+                row += 1;
+            }
+            let x = column as f64 * (320.0 / 12.0);
+            let y = row as f64 * 45.0;
+            let width = span as f64 * (320.0 / 12.0);
+            column += span;
+            let label = item.get("label").and_then(Value::as_str).unwrap_or_default();
+            let value = item.get("value").and_then(Value::as_str).unwrap_or_default();
+            let level = item.get("level").and_then(Value::as_str).unwrap_or_default();
+            format!(
+                r##"<g data-level="{level}" data-span="{span}"><rect x="{x}" y="{y}" width="{width}" height="43" fill="{}"/><text x="{}" y="{}" fill="#111827" font-size="11">{}</text><text x="{}" y="{}" fill="#111827" font-size="10">{}</text></g>"##,
+                market_heatmap_color(level),
+                x + 4.0,
+                y + 16.0,
+                svg_escape(label),
+                x + 4.0,
+                y + 31.0,
+                svg_escape(value),
+            )
+        })
+        .collect::<String>();
+    let height = ((row + 1) as f64 * 45.0).max(45.0);
+    format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 320 {height}">{body}</svg>"#
+    )
 }
 
 fn render_network_graph(node: &ScreenNode, eid: &SharedString) -> AnyElement {
@@ -1892,8 +2472,12 @@ fn render_currency_converter(
     eid: &SharedString,
     state_key: &str,
     view_state: &CatalogueView,
+    window: &mut Window,
+    cx: &mut App,
     view: &WeakEntity<CatalogueView>,
 ) -> AnyElement {
+    let compact_transfers = cx.theme().touch_mode
+        && window.viewport_size().width <= window.rem_size() * 24.;
     let saved = view_state.value(state_key);
     let amount = saved
         .and_then(|v| v.get("amount"))
@@ -1931,16 +2515,49 @@ fn render_currency_converter(
         })
         .filter(|r| r.is_finite() && *r > 0.0)
         .unwrap_or(0.92);
+    let currencies = node
+        .props
+        .get("currencies")
+        .and_then(Value::as_array)
+        .map(|currencies| {
+            currencies
+                .iter()
+                .filter_map(Value::as_object)
+                .map(|currency| {
+                    Choice::new(
+                        currency
+                            .get("value")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default(),
+                        currency
+                            .get("label")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        });
+    let converted = node
+        .props
+        .get("converted")
+        .and_then(Value::as_str)
+        .map(ToOwned::to_owned);
     let v = view.clone();
     let sk = state_key.to_owned();
     let ntype = node.node_type.clone();
-    CurrencyConverter::new(
+    let mut converter = CurrencyConverter::new(
         gpui::ElementId::from(eid.clone()),
         amount,
         (&from, &to),
         rate,
-    )
-    .on_change(move |amt, f, t, _, cx| {
+    );
+    if let Some(currencies) = currencies {
+        converter = converter.currencies(currencies);
+    }
+    if let Some(converted) = converted {
+        converter = converter.converted(converted);
+    }
+    let converter = converter.on_change(move |amt, f, t, _, cx| {
         emit_change(
             &v,
             &sk,
@@ -1948,8 +2565,153 @@ fn render_currency_converter(
             json!({"amount": amt, "from": f.to_string(), "to": t.to_string()}),
             cx,
         );
-    })
-    .into_any_element()
+    });
+
+    let wallet = node
+        .props
+        .get("wallet")
+        .and_then(Value::as_object)
+        .filter(|wallet| !wallet.is_empty())
+        .map(|wallet| {
+            let label = wallet
+                .get("label")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            let detail = wallet
+                .get("detail")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            let value = wallet
+                .get("value")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            Card::new()
+                .header(CardHeader::new(label).description(detail))
+                .child(
+                    div()
+                        .debug_selector(|| "currency-composite-wallet".into())
+                        .child(value),
+                )
+                .into_any_element()
+        });
+    let transfers = node
+        .props
+        .get("transfers")
+        .and_then(Value::as_array)
+        .filter(|transfers| !transfers.is_empty())
+        .map(|transfers| {
+            (if compact_transfers {
+                Card::new().content_padding(px(12.))
+            } else {
+                Card::new()
+            })
+                .child(
+                    div()
+                        .debug_selector(|| "currency-composite-transfers".into())
+                        .flex()
+                        .flex_col()
+                        .children(
+                            transfers
+                                .iter()
+                                .filter_map(Value::as_object)
+                                .enumerate()
+                                .map(|(ix, transfer)| {
+                                    let text = |name| {
+                                        transfer
+                                            .get(name)
+                                            .and_then(Value::as_str)
+                                            .unwrap_or_default()
+                                            .to_owned()
+                                    };
+                                    if compact_transfers {
+                                        div()
+                                            .flex()
+                                            .flex_col()
+                                            .items_start()
+                                            .gap_2()
+                                            .child(
+                                                div()
+                                                    .debug_selector(move || {
+                                                        format!("currency-transfer-label-{ix}")
+                                                    })
+                                                    .w_full()
+                                                    .min_w_0()
+                                                    .whitespace_normal()
+                                                    .child(text("label")),
+                                            )
+                                            .child(
+                                                div()
+                                                    .debug_selector(move || {
+                                                        format!("currency-transfer-value-{ix}")
+                                                    })
+                                                    .w_full()
+                                                    .min_w_0()
+                                                    .whitespace_normal()
+                                                    .child(text("value")),
+                                            )
+                                            .child(
+                                                div()
+                                                    .debug_selector(move || {
+                                                        format!("currency-transfer-state-{ix}")
+                                                    })
+                                                    .w_full()
+                                                    .min_w_0()
+                                                    .whitespace_normal()
+                                                    .child(text("state")),
+                                            )
+                                    } else {
+                                        div()
+                                            .flex()
+                                            .flex_wrap()
+                                            .items_start()
+                                            .justify_between()
+                                            .gap_3()
+                                            .child(
+                                                div()
+                                                    .debug_selector(move || {
+                                                        format!("currency-transfer-label-{ix}")
+                                                    })
+                                                    .min_w_0()
+                                                    .flex_1()
+                                                    .child(text("label")),
+                                            )
+                                            .child(
+                                                div()
+                                                    .debug_selector(move || {
+                                                        format!("currency-transfer-value-{ix}")
+                                                    })
+                                                    .min_w_0()
+                                                    .max_w_full()
+                                                    .whitespace_normal()
+                                                    .child(text("value")),
+                                            )
+                                            .child(
+                                                div()
+                                                    .debug_selector(move || {
+                                                        format!("currency-transfer-state-{ix}")
+                                                    })
+                                                    .min_w_0()
+                                                    .max_w_full()
+                                                    .whitespace_normal()
+                                                    .child(text("state")),
+                                            )
+                                    }
+                                }),
+                        ),
+                )
+                .into_any_element()
+        });
+
+    v_stack()
+        .w_full()
+        .gap_3()
+        .child(converter)
+        .children(wallet)
+        .children(transfers)
+        .into_any_element()
 }
 
 fn parse_book_sides(node: &ScreenNode) -> (Vec<(f64, f64)>, Vec<(f64, f64)>) {
@@ -2129,33 +2891,19 @@ fn render_leverage_slider(
 }
 
 fn render_market_heatmap(node: &ScreenNode, eid: &SharedString) -> AnyElement {
-    let mut hm = MarketHeatmap::new(eid.clone());
-    let mut count = 0usize;
-    for item in extract_item_objects(node) {
-        let symbol = item
-            .get("label")
-            .and_then(Value::as_str)
-            .unwrap_or("SYM")
-            .to_owned();
-        let weight = item
-            .get("weight")
-            .and_then(value_to_f64)
-            .or_else(|| item.get("span").and_then(value_to_f64))
-            .map(|v| finite_or(v, 1.0).max(0.0))
-            .unwrap_or(1.0);
-        let change = item
-            .get("value")
-            .or_else(|| item.get("change"))
-            .and_then(value_to_f64)
-            .map(|v| finite_or(v / 100.0, 0.0))
-            .unwrap_or(0.0);
-        hm = hm.tile(symbol, weight, change);
-        count += 1;
-    }
-    if count == 0 {
-        hm = hm.tile("ELY", 5.0, 0.018).tile("NOVA", 3.0, -0.007);
-    }
-    hm.into_any_element()
+    let items = node
+        .props
+        .get("items")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    let label = items
+        .iter()
+        .filter_map(|item| item.get("label").and_then(Value::as_str))
+        .filter(|label| !label.is_empty())
+        .collect::<Vec<_>>()
+        .join(", ");
+    render_svg_chart(eid, market_heatmap_svg(items), label)
 }
 
 fn render_market_overview(node: &ScreenNode, eid: &SharedString) -> AnyElement {
@@ -2225,11 +2973,80 @@ fn render_market_overview(node: &ScreenNode, eid: &SharedString) -> AnyElement {
     ov.into_any_element()
 }
 
+fn render_trading_session_clock(node: &ScreenNode, eid: &SharedString) -> AnyElement {
+    let rows = node
+        .props
+        .get("sessions")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .filter_map(|(ix, session)| {
+            let session = session.as_object()?;
+            let label = session
+                .get("label")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            let hours = session
+                .get("hours")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            let state = session
+                .get("state")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            let row_label = format!("{label} {hours} {state}");
+            let row_id = gpui::ElementId::from(eid.clone());
+            Some(
+                div()
+                    .id((row_id.clone(), format!("trading-session-row-{ix}")))
+                    .debug_selector(move || format!("trading-session-row-{ix}"))
+                    .role(gpui::Role::Group)
+                    .aria_label(row_label)
+                    .w_full()
+                    .min_w_0()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap_2()
+                    .child(div().flex_1().min_w_0().child(label))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .max_w_full()
+                            .whitespace_normal()
+                            .child(hours),
+                    )
+                    .child(Tag::new(
+                        (row_id, format!("trading-session-state-{ix}")),
+                        state,
+                    )),
+            )
+        })
+        .collect::<Vec<_>>();
+    div()
+        .id((gpui::ElementId::from(eid.clone()), "trading-session-clock"))
+        .debug_selector(|| "trading-session-clock".into())
+        .role(gpui::Role::Group)
+        .aria_label("Trading sessions")
+        .w_full()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .children(rows)
+        .into_any_element()
+}
+
 fn render_multi_chart(
     node: &ScreenNode,
     eid: &SharedString,
-    state_key: &str,
-    view: &WeakEntity<CatalogueView>,
+    _state_key: &str,
+    _view: &WeakEntity<CatalogueView>,
+    cx: &App,
 ) -> AnyElement {
     let charts = node
         .props
@@ -2237,43 +3054,46 @@ fn render_multi_chart(
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
-    let arrangement = match charts.len() {
-        0 | 1 => Arrangement::One,
-        2 => Arrangement::Across,
-        _ => Arrangement::Four,
-    };
-    let mut layout = MultiChartLayout::new(gpui::ElementId::from(eid.clone()), arrangement);
-    if charts.is_empty() {
-        layout = layout.cell(
-            LineChart::new(SharedString::from(format!("{eid}-c0")), ["1", "2", "3"])
-                .series(ChartSeries::new("Series", [10.0, 20.0, 15.0])),
-        );
-    } else {
-        for (idx, c) in charts.iter().take(4).enumerate() {
-            let title = c.get("label").and_then(Value::as_str).unwrap_or("Series");
-            let mut vals = c
-                .get("points")
-                .and_then(Value::as_str)
-                .map(parse_points_y)
-                .unwrap_or_default();
-            if vals.len() < 2 {
-                vals = vec![10.0, 20.0, 15.0];
-            }
-            let labels: Vec<String> = (1..=vals.len()).map(|i| format!("{i}")).collect();
-            layout = layout.cell(
-                LineChart::new(SharedString::from(format!("{eid}-c{idx}")), labels)
-                    .series(ChartSeries::new(title.to_owned(), vals)),
-            );
-        }
-    }
-    let v = view.clone();
-    let sk = state_key.to_owned();
-    let ntype = node.node_type.clone();
-    layout
-        .on_arrange(move |arr, _, cx| {
-            emit_change(&v, &sk, &ntype, json!(format!("{arr:?}")), cx);
+    charts
+        .iter()
+        .enumerate()
+        .fold(v_stack().w_full().gap_3(), |stack, (index, chart)| {
+            let chart_node = multi_chart_node(node, chart, index);
+            stack.child(render_ely_chart(
+                "charts/LineChart",
+                &chart_node,
+                &SharedString::from(format!("{eid}-chart-{index}")),
+                cx,
+            ))
         })
         .into_any_element()
+}
+
+fn multi_chart_node(node: &ScreenNode, chart: &Value, index: usize) -> ScreenNode {
+    let label = chart
+        .get("label")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    let mut chart_node = node.clone();
+    chart_node.id = format!("{}-chart-{index}", node.id);
+    chart_node.node_type = "charts/LineChart".into();
+    chart_node.props.clear();
+    chart_node.props.insert(
+        "points".into(),
+        chart.get("points").cloned().unwrap_or_default(),
+    );
+    chart_node.props.insert(
+        "viewBox".into(),
+        chart.get("viewBox").cloned().unwrap_or_default(),
+    );
+    chart_node
+        .props
+        .insert("caption".into(), Value::String(label.clone()));
+    chart_node
+        .props
+        .insert("ariaLabel".into(), Value::String(label));
+    chart_node
 }
 
 fn render_option_chain(
@@ -2775,7 +3595,7 @@ fn is_iso_alpha2(code: &str) -> bool {
 }
 
 fn render_choropleth(node: &ScreenNode, eid: &SharedString) -> AnyElement {
-    let map = base_map_view(node, eid);
+    let map = base_map_view(node, eid).disabled(prop_disabled(node));
     let hue = prop_f64(node, "hue").unwrap_or(0.0).max(0.0) as usize;
     let mut seen = HashSet::new();
     let mut pairs: Vec<(String, f64)> = node
@@ -2842,7 +3662,9 @@ fn render_geo_heatmap(node: &ScreenNode, eid: &SharedString) -> AnyElement {
                 .collect()
         })
         .unwrap_or_default();
-    let map = base_map_view(node, eid).layer(GeoHeatmap::new(points).hue(hue));
+    let map = base_map_view(node, eid)
+        .disabled(prop_disabled(node))
+        .layer(GeoHeatmap::new(points).hue(hue));
     div()
         .w_full()
         .h(px(box_height(node, 320.0)))
@@ -2856,7 +3678,8 @@ fn render_location_picker(
     state_key: &str,
     view: &WeakEntity<CatalogueView>,
 ) -> AnyElement {
-    let map = base_map_view(node, eid);
+    let disabled = prop_disabled(node);
+    let map = base_map_view(node, eid).disabled(disabled);
     let fmt = match prop_str(node, "format").as_deref() {
         Some("dms") => CoordFormat::Dms,
         _ => CoordFormat::Decimal,
@@ -2866,7 +3689,11 @@ fn render_location_picker(
     let ntype = node.node_type.clone();
     let picker = LocationPicker::new(gpui::ElementId::from(eid.clone()), map)
         .format(fmt)
+        .disabled(disabled)
         .on_pick(move |loc, _, cx| {
+            if disabled {
+                return;
+            }
             emit_change(
                 &v,
                 &sk,
@@ -2884,7 +3711,7 @@ fn render_location_picker(
 
 fn render_route_line(node: &ScreenNode, eid: &SharedString) -> AnyElement {
     let hue = prop_f64(node, "hue").unwrap_or(0.0).max(0.0) as usize;
-    let mut map = base_map_view(node, eid);
+    let mut map = base_map_view(node, eid).disabled(prop_disabled(node));
     if let Some(features) = prop_str(node, "geoJSON")
         .filter(|s| !s.trim().is_empty())
         .and_then(|raw| read_geojson(&raw).ok())
@@ -3222,4 +4049,68 @@ fn render_dashboard_grid(
         )
         .child(grid)
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use gpui::{Image, ImageFormat, SvgRenderer};
+    use serde_json::json;
+
+    use crate::dashboard::ScreenNode;
+
+    use super::{heatmap_svg, market_heatmap_svg, multi_chart_node};
+
+    #[test]
+    fn heatmap_svg_keeps_labels_levels_and_entries_past_the_former_400_item_cap() {
+        let cells: Vec<_> = (0..401)
+            .map(|value| json!({"label": format!("cell-{value}"), "level": "5", "value": value}))
+            .collect();
+        let svg = heatmap_svg(&cells);
+
+        assert_eq!(svg.matches("data-level=\"5\"").count(), 401);
+        assert!(svg.contains("cell-400"));
+        assert!(svg.contains(">400</text>"));
+    }
+
+    #[test]
+    fn multi_chart_node_preserves_declared_points_viewbox_and_label() {
+        let parent: ScreenNode =
+            serde_json::from_value(json!({"id": "multi", "type": "finance/MultiChartLayout"}))
+                .unwrap();
+        let chart = json!({"label": "ACME", "points": "0,90 320,40", "viewBox": "0 0 320 120"});
+        let node = multi_chart_node(&parent, &chart, 4);
+
+        assert_eq!(node.id, "multi-chart-4");
+        assert_eq!(node.props["points"], "0,90 320,40");
+        assert_eq!(node.props["viewBox"], "0 0 320 120");
+        assert_eq!(node.props["caption"], "ACME");
+    }
+
+    #[test]
+    fn market_heatmap_svg_uses_caller_level_span_label_and_value() {
+        let svg = market_heatmap_svg(&[
+            json!({"label": "ACME", "value": "+1.84%", "level": "5", "span": "5"}),
+        ]);
+
+        assert!(svg.contains("data-level=\"5\" data-span=\"5\""));
+        assert!(svg.contains("fill=\"#86efac\""));
+        assert!(svg.contains("ACME"));
+        assert!(svg.contains("+1.84%"));
+    }
+
+    #[test]
+    fn declared_heatmap_svg_documents_decode_with_the_native_renderer() {
+        for svg in [
+            heatmap_svg(&[json!({"label": "A", "level": "5", "value": 42})]),
+            market_heatmap_svg(&[
+                json!({"label": "ACME", "value": "+1.84%", "level": "5", "span": "5"}),
+            ]),
+        ] {
+            Image::from_bytes(ImageFormat::Svg, svg.into_bytes())
+                .to_image_data(SvgRenderer::new(Arc::new(())))
+                .expect("declared heatmap SVG must decode with the native renderer");
+        }
+    }
 }

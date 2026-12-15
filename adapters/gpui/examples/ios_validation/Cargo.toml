@@ -1,0 +1,33 @@
+[workspace]
+
+[package]
+name = "elysdui-gpui-ios-validation"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "lib.rs"
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+elysdui-gpui = { path = "../..", default-features = false, features = ["diagnostics"] }
+gpui-mobile = { git = "https://github.com/mrchypark/gpui-mobile", rev = "3bc2fbcc2d4f6c1e00be983feb48bc78073b44a3" }
+gpui = { package = "gpui-fast", version = "=0.1.20", default-features = false }
+ely-gpui-component = { git = "https://github.com/mrchypark/Ely-GPUI-Components", rev = "5430e6eb0d8633d31ceb847847666fd36abeebad", default-features = false }
+gpui-kit = { version = "=0.12.0", default-features = false, features = ["component", "gpui-fast"] }
+rust-embed = { version = "8.12", features = ["debug-embed"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["arbitrary_precision"] }
+flate2 = "1"
+log = "0.4"
+
+[patch.crates-io]
+accesskit_ios = { path = "../../vendor/accesskit_ios" }
+gpui-base = { path = "../../vendor/gpui-base" }
+gpui-fast = { git = "https://github.com/mrchypark/gpui-fast", rev = "b2358b4b117a8dc11eab0af7126ea42de9b8e949" }
+gpui-fast-macos = { git = "https://github.com/mrchypark/gpui-fast", rev = "b2358b4b117a8dc11eab0af7126ea42de9b8e949" }
+
+[profile.dev]
+debug = 0
+incremental = false

@@ -7,9 +7,10 @@ use ely_gpui_component::{
         Role as AccountRole, Session, SessionList, SignupForm, TeamMemberTable, TwoFactorInput,
     },
     agent::{
-        AgentStep, AgentStepList, ArtifactPanel, BrowserPreview, ChangeState, FileChange,
-        FileChangeCard, McpServer, McpServerList, Memory, MemoryPanel, SandboxState, SandboxStatus,
-        ServerState, ToolApprovalDialog, ToolCallCard,
+        AgentStep, AgentStepList, ArtifactPanel, BrowserPreview, ChangeState, Checkpoint,
+        CheckpointList, FileChange, FileChangeCard, McpServer, McpServerList, Memory, MemoryPanel,
+        RegisteredTool, SandboxState, SandboxStatus, ServerState, ToolAccess, ToolApprovalDialog,
+        ToolCallCard, ToolRegistry,
     },
     buttons::{Button, ButtonVariant},
     chat::{
@@ -25,7 +26,7 @@ use ely_gpui_component::{
         Role as CollabRole, ShareDialog, SuggestionMode, Thread,
     },
     data_display::{Avatar, Presence},
-    forms::{Choice, TextInput},
+    forms::{Choice, FormField, Input, InputEvent, TextInput},
     layout::v_stack,
     mail::{
         Contact, Label as MailLabel, LabelPicker, Mail, MailComposer, MailList, MailReader,
@@ -37,15 +38,16 @@ use ely_gpui_component::{
         Delivery, DirectMessageItem, Gif, GifPicker, Gifs, IncomingCallDialog, Member as MsgMember,
         MemberList, MessageThread, OnlineStatus, ParticipantTile, PinnedMessage, PinnedMessages,
         ReadReceipt, ScreenShareView, Status as MsgStatus, StatusSetter, Sticker, StickerPack,
-        StickerPicker,
+        StickerPicker, ThreadPanel,
     },
     primitives::IconName,
     theme::ControlSize,
     typography::Paragraph,
 };
 use gpui::{
-    AnyElement, App, Entity, ImageSource, IntoElement, ParentElement, SharedString, SharedUri,
-    Styled, WeakEntity, Window,
+    AnyElement, App, AppContext, ClipboardItem, Entity, ImageSource, InteractiveElement,
+    IntoElement, ParentElement, SharedString, SharedUri, Styled, Subscription, WeakEntity, Window,
+    div, px,
 };
 use jiff::Timestamp;
 use serde_json::{Map, Value, json};
@@ -53,7 +55,7 @@ use serde_json::{Map, Value, json};
 use crate::{
     catalogue::{
         CatalogueView, best_body, best_label, best_title, extract_choices, extract_item_objects,
-        non_empty_or, prop_bool, prop_f64, prop_str, value_to_f64,
+        non_empty_or, prop_bool, prop_disabled, prop_f64, prop_str, value_to_f64,
     },
     dashboard::ScreenNode,
 };
@@ -83,6 +85,37 @@ fn obj_str(obj: &Map<String, Value>, keys: &[&str]) -> Option<String> {
 
 fn obj_bool(obj: &Map<String, Value>, key: &str) -> bool {
     obj.get(key).and_then(Value::as_bool).unwrap_or(false)
+}
+
+fn attachment_bytes(file: &Map<String, Value>) -> u64 {
+    if let Some(bytes) = file.get("bytes").and_then(Value::as_u64) {
+        return bytes;
+    }
+    let Some(raw) = file
+        .get("size")
+        .or_else(|| file.get("content"))
+        .and_then(Value::as_str)
+    else {
+        return 0;
+    };
+    let lower = raw.trim().to_ascii_lowercase();
+    let number: String = lower
+        .chars()
+        .take_while(|character| character.is_ascii_digit() || *character == '.')
+        .collect();
+    let Some(number) = number.parse::<f64>().ok().filter(|value| value.is_finite()) else {
+        return 0;
+    };
+    let multiplier = if lower.contains("gb") {
+        1_000_000_000.
+    } else if lower.contains("mb") {
+        1_000_000.
+    } else if lower.contains("kb") {
+        1_000.
+    } else {
+        1.
+    };
+    (number.max(0.) * multiplier) as u64
 }
 
 fn arr_objs(node: &ScreenNode, key: &str) -> Vec<Map<String, Value>> {
@@ -147,31 +180,112 @@ fn safe_ratio(val: Option<f64>, fallback: f32) -> f32 {
         .unwrap_or(fallback)
 }
 
+fn thread_message(eid: &SharedString, suffix: &str, item: &Map<String, Value>) -> AnyElement {
+    let author =
+        obj_str(item, &["author", "name", "label", "from"]).unwrap_or_else(|| "User".into());
+    let content = obj_str(item, &["content", "text", "body"]).unwrap_or_default();
+    let id: SharedString = format!("{eid}-{suffix}").into();
+    let mut message = ChatMessage::new(gpui::ElementId::from(id), author, Timestamp::UNIX_EPOCH)
+        .child(Paragraph::new(content));
+    if let Some(time) = obj_str(item, &["time", "at", "timestamp"]) {
+        message = message.time_label(time);
+    }
+    message.into_any_element()
+}
+
 fn keyed_text_input(
     eid: &SharedString,
-    suffix: &'static str,
+    suffix: impl Into<SharedString>,
+    label: &str,
     placeholder: &str,
     initial: &str,
     multiline: bool,
+    disabled: bool,
     window: &mut Window,
     cx: &mut App,
 ) -> Entity<TextInput> {
+    let suffix = suffix.into();
+    let label = label.to_owned();
     let ph = placeholder.to_owned();
     let init = initial.to_owned();
     window.use_keyed_state(
         (gpui::ElementId::from(eid.clone()), suffix),
         cx,
         move |window, cx| {
-            let mut ti = TextInput::new(window, cx).placeholder(ph);
+            let mut ti = TextInput::new(window, cx).placeholder(ph).label(label);
             if multiline {
                 ti = ti.multi_line(2, 6);
             }
             if !init.is_empty() {
                 ti.set_text(init, cx);
             }
+            ti.set_disabled(disabled, cx);
             ti
         },
     )
+}
+
+struct ToolRegistryQuery {
+    input: Entity<TextInput>,
+    query: String,
+    subscription: Option<Subscription>,
+}
+
+fn tool_registry_query(
+    eid: &SharedString,
+    placeholder: &str,
+    disabled: bool,
+    state_key: &str,
+    node_type: &str,
+    view: &WeakEntity<CatalogueView>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Entity<ToolRegistryQuery> {
+    let placeholder = placeholder.to_owned();
+    let state = window.use_keyed_state(
+        (gpui::ElementId::from(eid.clone()), "tool-registry-query"),
+        cx,
+        move |window, cx| ToolRegistryQuery {
+            input: cx.new(|cx| {
+                TextInput::new(window, cx)
+                    .label("Search tools")
+                    .placeholder(placeholder)
+            }),
+            query: String::new(),
+            subscription: None,
+        },
+    );
+    let input = state.read(cx).input.clone();
+    input.update(cx, |input, cx| input.set_disabled(disabled, cx));
+    if state.read(cx).subscription.is_none() {
+        let query_state = state.clone();
+        let event_view = view.clone();
+        let event_key = state_key.to_owned();
+        let event_type = node_type.to_owned();
+        let subscription = cx.subscribe(&input, move |input, event: &InputEvent, cx| {
+            if *event != InputEvent::Changed {
+                return;
+            }
+            let query = input.read(cx).text().to_owned();
+            query_state.update(cx, |state, cx| {
+                state.query = query.clone();
+                cx.notify();
+            });
+            emit_event(
+                &event_view,
+                &event_key,
+                &event_type,
+                "ely:change",
+                json!({"name":"tool-filter","value":query,"type":"search"}),
+                cx,
+            );
+        });
+        state.update(cx, |state, cx| {
+            state.subscription = Some(subscription);
+            cx.notify();
+        });
+    }
+    state
 }
 
 fn emit_event(
@@ -365,7 +479,77 @@ pub(crate) fn render(
             }
             sw.into_any_element()
         }
+        "account/Paywall" | "account/UpgradePrompt" => {
+            let disabled = prop_disabled(node);
+            let dismissed = window.use_keyed_state(
+                (gpui::ElementId::from(eid.clone()), "upgrade-dismissed"),
+                cx,
+                |_, _| false,
+            );
+            if *dismissed.read(cx) {
+                return Some(div().into_any_element());
+            }
+            let (v, nid, nt) = (view.clone(), nid.clone(), ntype.clone());
+            let mut body = div()
+                .id((gpui::ElementId::from(eid.clone()), "upgrade-prompt"))
+                .debug_selector(|| "account-upgrade-prompt".into())
+                .flex()
+                .flex_col()
+                .gap_3()
+                .child(prop_str(node, "label").unwrap_or_else(|| "Upgrade".into()))
+                .children(prop_str(node, "text").map(|text| div().child(text)));
+            for benefit in node
+                .props
+                .get("benefits")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+            {
+                body = body.child(format!("✓ {benefit}"));
+            }
+            body = body.child(
+                div()
+                    .debug_selector(|| "account-upgrade-action".into())
+                    .child(
+                        Button::new(
+                            (gpui::ElementId::from(eid.clone()), "upgrade"),
+                            prop_str(node, "actionLabel").unwrap_or_else(|| "Upgrade".into()),
+                        )
+                        .disabled(disabled)
+                        .on_click(move |_, _, cx| {
+                            if !disabled {
+                                emit_event(
+                                    &v,
+                                    &nid,
+                                    &nt,
+                                    "ely:action",
+                                    json!({"action":"upgrade"}),
+                                    cx,
+                                );
+                            }
+                        }),
+                    ),
+            );
+            if let Some(label) = prop_str(node, "dismissLabel") {
+                let dismissed = dismissed.clone();
+                body = body.child(
+                    Button::new((gpui::ElementId::from(eid.clone()), "dismiss"), label)
+                        .disabled(disabled)
+                        .on_click(move |_, _, cx| {
+                            if !disabled {
+                                dismissed.update(cx, |dismissed, cx| {
+                                    *dismissed = true;
+                                    cx.notify();
+                                });
+                            }
+                        }),
+                );
+            }
+            body.into_any_element()
+        }
         "account/BillingHistory" => {
+            let disabled = prop_disabled(node);
             let currency = prop_str(node, "currency").unwrap_or_else(|| "USD".into());
             let invoices: Vec<Invoice> = extract_item_objects(node)
                 .into_iter()
@@ -391,19 +575,22 @@ pub(crate) fn render(
                         amount: parse_money(obj_str(&item, &["amount"]).as_deref()),
                         currency: currency.clone().into(),
                         state,
+                        disabled: obj_bool(&item, "disabled"),
                     }
                 })
                 .collect();
             let (v, nid, nt) = (view.clone(), nid.clone(), ntype.clone());
             BillingHistory::new(eid, invoices)
+                .disabled(disabled)
                 .on_download(move |key, _, cx| {
                     emit_event(&v, &nid, &nt, "ely:action", json!(key.to_string()), cx);
                 })
                 .into_any_element()
         }
         "account/LoginForm" => {
+            let disabled = prop_disabled(node);
             let (v, nid_s, nt) = (view.clone(), nid.clone(), ntype.clone());
-            let mut form = LoginForm::new(eid, move |login, _, cx| {
+            let mut form = LoginForm::new(eid.clone(), move |login, _, cx| {
                 emit_event(
                     &v,
                     &nid_s,
@@ -413,23 +600,60 @@ pub(crate) fn render(
                     cx,
                 );
             })
+            .disabled(disabled)
             .busy(prop_bool(node, "busy") || prop_bool(node, "loading"));
             if let Some(err) = prop_str(node, "error").filter(|s| !s.trim().is_empty()) {
                 form = form.error(err);
             }
-            if prop_str(node, "forgotAction").is_some() {
+            if let Some(action) = prop_str(node, "forgotAction") {
                 let (v, nid, nt) = (view.clone(), nid.clone(), ntype.clone());
                 form = form.on_forgot(move |_, cx| {
-                    emit_event(&v, &nid, &nt, "ely:action", json!("forgot-password"), cx);
+                    emit_event(&v, &nid, &nt, "ely:action", json!(action), cx);
                 });
             }
-            if prop_str(node, "otherAction").is_some() {
+            if let Some(action) = prop_str(node, "otherAction") {
                 let (v, nid, nt) = (view.clone(), nid.clone(), ntype.clone());
                 form = form.on_sign_up(move |_, cx| {
-                    emit_event(&v, &nid, &nt, "ely:action", json!("sign-up"), cx);
+                    emit_event(&v, &nid, &nt, "ely:action", json!(action), cx);
                 });
             }
-            form.into_any_element()
+            let mut body = div().flex().flex_col().gap_2().child(form);
+            for (ix, provider) in arr_objs(node, "providers").into_iter().enumerate() {
+                let value =
+                    obj_str(&provider, &["value"]).unwrap_or_else(|| format!("provider-{ix}"));
+                let label = obj_str(&provider, &["label"]).unwrap_or_else(|| value.clone());
+                let is_disabled = disabled || obj_bool(&provider, "disabled");
+                let (v, nid, nt) = (view.clone(), nid.clone(), ntype.clone());
+                body = body.child(
+                    div()
+                        .debug_selector({
+                            let selector = format!("account-login-provider-{ix}");
+                            move || selector
+                        })
+                        .child(
+                            Button::new(
+                                (gpui::ElementId::from(eid.clone()), format!("oauth-{ix}")),
+                                label,
+                            )
+                            .variant(ButtonVariant::Outline)
+                            .full_width()
+                            .disabled(is_disabled)
+                            .on_click(move |_, _, cx| {
+                                if !is_disabled {
+                                    emit_event(
+                                        &v,
+                                        &nid,
+                                        &nt,
+                                        "ely:action",
+                                        json!({"action":"oauth", "value":value}),
+                                        cx,
+                                    );
+                                }
+                            }),
+                        ),
+                );
+            }
+            body.into_any_element()
         }
         "account/MagicLinkForm" => {
             let (v, nid_s, nt) = (view.clone(), nid.clone(), ntype.clone());
@@ -451,7 +675,327 @@ pub(crate) fn render(
             })
             .into_any_element()
         }
+        "account/ProfileEditor" => {
+            let disabled = prop_disabled(node);
+            let fields = arr_objs(node, "fields");
+            let mut body = div()
+                .id((gpui::ElementId::from(eid.clone()), "profile-editor"))
+                .debug_selector(|| "account-profile-editor".into())
+                .flex()
+                .flex_col()
+                .gap_4();
+            if let Some(label) = prop_str(node, "editorLabel").filter(|label| !label.is_empty()) {
+                body = body.child(div().child(label));
+            }
+            let (inputs, controls) = super::account_fields::render(
+                &eid,
+                &fields,
+                disabled,
+                "account-profile-editor-field",
+                &nid,
+                &ntype,
+                view,
+                window,
+                cx,
+            );
+            body = body.children(controls);
+            let save_inputs = inputs.clone();
+            let (v_save, nid_save, nt_save) = (view.clone(), nid.clone(), ntype.clone());
+            let save_action = prop_str(node, "action").unwrap_or_else(|| "save-profile".into());
+            let discard_inputs = inputs.clone();
+            body.child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap_2()
+                    .child(
+                        div()
+                            .debug_selector(|| "account-profile-editor-discard".into())
+                            .child(
+                                Button::new(
+                                    (gpui::ElementId::from(eid.clone()), "profile-discard"),
+                                    prop_str(node, "discardLabel")
+                                        .unwrap_or_else(|| "Discard".into()),
+                                )
+                                .variant(ButtonVariant::Ghost)
+                                .disabled(disabled)
+                                .on_click(move |_, window, cx| {
+                                    if disabled {
+                                        return;
+                                    }
+                                    discard_inputs.reset(window, cx);
+                                }),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .debug_selector(|| "account-profile-editor-save".into())
+                            .child(
+                                Button::new(
+                                    (gpui::ElementId::from(eid.clone()), "profile-save"),
+                                    prop_str(node, "actionLabel")
+                                        .unwrap_or_else(|| "Save profile".into()),
+                                )
+                                .variant(ButtonVariant::Primary)
+                                .disabled(disabled)
+                                .on_click(move |_, window, cx| {
+                                    if disabled {
+                                        return;
+                                    }
+                                    let Some(mut payload) = save_inputs.submission(window, cx)
+                                    else {
+                                        return;
+                                    };
+                                    payload
+                                        .as_object_mut()
+                                        .unwrap()
+                                        .insert("action".into(), json!(save_action));
+                                    emit_event(
+                                        &v_save,
+                                        &nid_save,
+                                        &nt_save,
+                                        "ely:action",
+                                        payload,
+                                        cx,
+                                    );
+                                }),
+                            ),
+                    ),
+            )
+            .into_any_element()
+        }
+        "account/ApiKeyManager" => {
+            let disabled = prop_disabled(node);
+            let fields = {
+                let api_fields = arr_objs(node, "apiKeyFields");
+                if api_fields.is_empty() {
+                    arr_objs(node, "fields")
+                } else {
+                    api_fields
+                }
+            };
+            let mut body = div()
+                .id((gpui::ElementId::from(eid.clone()), "api-key-manager"))
+                .debug_selector(|| "account-api-key-manager".into())
+                .flex()
+                .flex_col()
+                .gap_4();
+            if let Some(label) = prop_str(node, "createLabel").filter(|label| !label.is_empty()) {
+                body = body.child(div().child(label));
+            }
+            let (inputs, controls) = super::account_fields::render(
+                &eid,
+                &fields,
+                disabled,
+                "account-api-key-field",
+                &nid,
+                &ntype,
+                view,
+                window,
+                cx,
+            );
+            body = body.children(controls);
+            let create_inputs = inputs.clone();
+            let (v_create, nid_create, nt_create) = (view.clone(), nid.clone(), ntype.clone());
+            let create_action = prop_str(node, "createAction")
+                .or_else(|| prop_str(node, "action"))
+                .unwrap_or_else(|| "create-api-key".into());
+            body = body.child(
+                div()
+                    .debug_selector(|| "account-api-key-create".into())
+                    .child(
+                        Button::new(
+                            (gpui::ElementId::from(eid.clone()), "api-key-create"),
+                            prop_str(node, "createActionLabel")
+                                .or_else(|| prop_str(node, "actionLabel"))
+                                .unwrap_or_else(|| "Create key".into()),
+                        )
+                        .variant(ButtonVariant::Primary)
+                        .disabled(disabled)
+                        .on_click(move |_, window, cx| {
+                            if disabled {
+                                return;
+                            }
+                            let Some(mut payload) = create_inputs.submission(window, cx) else {
+                                return;
+                            };
+                            payload
+                                .as_object_mut()
+                                .unwrap()
+                                .insert("action".into(), json!(create_action));
+                            emit_event(
+                                &v_create,
+                                &nid_create,
+                                &nt_create,
+                                "ely:action",
+                                payload,
+                                cx,
+                            );
+                        }),
+                    ),
+            );
+            let secret_dismissed = window.use_keyed_state(
+                (
+                    gpui::ElementId::from(eid.clone()),
+                    "api-key-secret-dismissed",
+                ),
+                cx,
+                |_, _| false,
+            );
+            if let Some(secret) = prop_str(node, "secret").filter(|secret| !secret.is_empty())
+                && !*secret_dismissed.read(cx)
+            {
+                let secret_copy = secret.clone();
+                let dismiss_secret = secret_dismissed.clone();
+                body =
+                    body.child(
+                        div()
+                            .debug_selector(|| "account-api-key-secret".into())
+                            .flex()
+                            .flex_col()
+                            .gap_2()
+                            .child(secret)
+                            .child(
+                                div()
+                                    .flex()
+                                    .gap_2()
+                                    .child(
+                                        div()
+                                            .debug_selector(|| "account-api-key-copy".into())
+                                            .child(
+                                                Button::new(
+                                                    (
+                                                        gpui::ElementId::from(eid.clone()),
+                                                        "api-key-copy",
+                                                    ),
+                                                    "Copy",
+                                                )
+                                                .disabled(disabled)
+                                                .on_click(move |_, _, cx| {
+                                                    if !disabled {
+                                                        cx.write_to_clipboard(
+                                                            ClipboardItem::new_string(
+                                                                secret_copy.clone(),
+                                                            ),
+                                                        );
+                                                    }
+                                                }),
+                                            ),
+                                    )
+                                    .child(
+                                        div()
+                                            .debug_selector(|| "account-api-key-done".into())
+                                            .child(
+                                                Button::new(
+                                                    (
+                                                        gpui::ElementId::from(eid.clone()),
+                                                        "api-key-done",
+                                                    ),
+                                                    "Done",
+                                                )
+                                                .disabled(disabled)
+                                                .on_click(move |_, _, cx| {
+                                                    if !disabled {
+                                                        dismiss_secret.update(
+                                                            cx,
+                                                            |dismissed, cx| {
+                                                                *dismissed = true;
+                                                                cx.notify();
+                                                            },
+                                                        );
+                                                    }
+                                                }),
+                                            ),
+                                    ),
+                            ),
+                    );
+            }
+            let keys = {
+                let api_keys = arr_objs(node, "apiKeys");
+                if api_keys.is_empty() {
+                    extract_item_objects(node)
+                } else {
+                    api_keys
+                }
+            };
+            if keys.is_empty() {
+                body = body.child(
+                    div()
+                        .debug_selector(|| "account-api-key-empty".into())
+                        .child(prop_str(node, "empty").unwrap_or_else(|| "No API keys.".into())),
+                );
+            }
+            for (ix, key) in keys.into_iter().enumerate() {
+                let value =
+                    obj_str(&key, &["value", "id", "key"]).unwrap_or_else(|| format!("key-{ix}"));
+                let action = "revoke-api-key";
+                let (v_revoke, nid_revoke, nt_revoke) = (view.clone(), nid.clone(), ntype.clone());
+                body = body.child(
+                    div()
+                        .debug_selector({
+                            let selector = format!("account-api-key-row-{ix}");
+                            move || selector
+                        })
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .child(
+                                    obj_str(&key, &["label", "name"])
+                                        .unwrap_or_else(|| value.clone()),
+                                )
+                                .child(obj_str(&key, &["hint"]).unwrap_or_default())
+                                .child(format!(
+                                    "{} · {}",
+                                    obj_str(&key, &["time", "created"]).unwrap_or_default(),
+                                    obj_str(&key, &["text", "used"]).unwrap_or_default()
+                                )),
+                        )
+                        .child(
+                            div()
+                                .debug_selector({
+                                    let selector = format!("account-api-key-revoke-{ix}");
+                                    move || selector
+                                })
+                                .child(
+                                    Button::new(
+                                        (
+                                            gpui::ElementId::from(eid.clone()),
+                                            format!("api-key-revoke-{ix}"),
+                                        ),
+                                        prop_str(node, "revokeLabel")
+                                            .unwrap_or_else(|| "Revoke".into()),
+                                    )
+                                    .disabled(
+                                        disabled
+                                            || obj_bool(&key, "current")
+                                            || obj_bool(&key, "disabled"),
+                                    )
+                                    .on_click(
+                                        move |_, _, cx| {
+                                            if !disabled {
+                                                emit_event(
+                                                    &v_revoke,
+                                                    &nid_revoke,
+                                                    &nt_revoke,
+                                                    "ely:action",
+                                                    json!({"action":action, "value":value}),
+                                                    cx,
+                                                );
+                                            }
+                                        },
+                                    ),
+                                ),
+                        ),
+                );
+            }
+            body.into_any_element()
+        }
         "account/ProfileCard" => {
+            let disabled = prop_disabled(node);
             let name = prop_str(node, "displayName")
                 .filter(|s| !s.trim().is_empty())
                 .unwrap_or_else(|| non_empty_or(&best_title(node), "User"));
@@ -472,6 +1016,7 @@ pub(crate) fn render(
                 card = card.detail(IconName::MapPin, loc);
             }
             for (ix, ch) in extract_choices(node).into_iter().enumerate() {
+                let action_disabled = disabled || ch.disabled;
                 let (v, nid, nt, val) = (
                     view.clone(),
                     nid.clone(),
@@ -485,6 +1030,8 @@ pub(crate) fn render(
                     )
                     .variant(ButtonVariant::Secondary)
                     .size(ControlSize::Sm)
+                    .debug_selector(move || format!("account-profile-card-action-{ix}"))
+                    .disabled(action_disabled)
                     .on_click(move |_, _, cx| {
                         emit_event(&v, &nid, &nt, "click", json!(val), cx);
                     }),
@@ -493,6 +1040,7 @@ pub(crate) fn render(
             card.into_any_element()
         }
         "account/SessionList" => {
+            let disabled = prop_disabled(node);
             let mut seen_current = false;
             let sessions: Vec<Session> = extract_item_objects(node)
                 .into_iter()
@@ -535,7 +1083,8 @@ pub(crate) fn render(
             let (v, nid1, nt1) = (view.clone(), nid.clone(), ntype.clone());
             let mut list = SessionList::new(eid, sessions, move |key, _, cx| {
                 emit_event(&v, &nid1, &nt1, "ely:action", json!(key.to_string()), cx);
-            });
+            })
+            .disabled(disabled);
             if prop_str(node, "othersAction").is_some() {
                 let (v, nid, nt) = (view.clone(), nid.clone(), ntype.clone());
                 list = list.on_sign_out_others(move |_, cx| {
@@ -545,6 +1094,7 @@ pub(crate) fn render(
             list.into_any_element()
         }
         "account/SignupForm" => {
+            let disabled = prop_disabled(node);
             let (v, nid_s, nt) = (view.clone(), nid.clone(), ntype.clone());
             let mut form = SignupForm::new(eid, move |signup, _, cx| {
                 emit_event(
@@ -556,6 +1106,7 @@ pub(crate) fn render(
                     cx,
                 );
             })
+            .disabled(disabled)
             .busy(prop_bool(node, "busy") || prop_bool(node, "loading"));
             if let Some(terms) = prop_str(node, "termsLabel").filter(|s| !s.trim().is_empty()) {
                 form = form.terms(terms);
@@ -572,6 +1123,7 @@ pub(crate) fn render(
             form.into_any_element()
         }
         "account/TeamMemberTable" => {
+            let disabled = prop_disabled(node);
             let roles = extract_account_roles(node);
             let default_role = roles[0].key.clone();
             let members: Vec<AccountMember> = extract_item_objects(node)
@@ -622,9 +1174,11 @@ pub(crate) fn render(
                     );
                 },
             )
+            .disabled(disabled)
             .into_any_element()
         }
         "account/InvitationList" => {
+            let disabled = prop_disabled(node);
             let roles = extract_account_roles(node);
             let default_role = roles[0].key.clone();
             let invitations: Vec<Invitation> = extract_item_objects(node)
@@ -682,9 +1236,11 @@ pub(crate) fn render(
                     );
                 },
             )
+            .disabled(disabled)
             .into_any_element()
         }
         "account/TwoFactorInput" => {
+            let disabled = prop_disabled(node);
             let (v1, sk, nt1) = (view.clone(), state_key.clone(), ntype.clone());
             let (v2, nid2, nt2) = (view.clone(), nid.clone(), ntype.clone());
             let failed = prop_f64(node, "failed")
@@ -696,6 +1252,7 @@ pub(crate) fn render(
             })
             .failed(failed)
             .busy(prop_bool(node, "busy") || prop_bool(node, "loading"))
+            .disabled(disabled)
             .on_recovery(move |_, cx| {
                 emit_event(&v2, &nid2, &nt2, "ely:action", json!("recovery-code"), cx);
             })
@@ -734,14 +1291,15 @@ pub(crate) fn render(
                 panel = panel.preview(Paragraph::new(p.clone()));
             }
             if let Some(s) = &source {
-                panel = panel.source(CodeBlock::new(
-                    (gpui::ElementId::from(eid.clone()), "src"),
-                    s.clone(),
-                ));
+                panel = panel.source(
+                    CodeBlock::new((gpui::ElementId::from(eid.clone()), "src"), s.clone())
+                        .disabled(prop_disabled(node)),
+                );
             }
             if preview.is_none() && source.is_none() {
                 panel = panel.preview(Paragraph::new("Artifact"));
             }
+            panel = panel.disabled(prop_disabled(node));
             let opts = arr_objs(node, "options");
             if opts.len() > 1 {
                 let current = opts
@@ -780,19 +1338,28 @@ pub(crate) fn render(
                 })
                 .collect();
             if frames.is_empty() {
-                if let Some(src) = prop_str(node, "src") {
-                    frames.push(src);
-                } else {
-                    frames.push("/assets/sample.svg".into());
-                }
+                frames.extend(prop_str(node, "src"));
             }
+            let fallback = best_body(node)
+                .or_else(|| prop_str(node, "alt"))
+                .or_else(|| prop_str(node, "title"));
+            let shown = view_state
+                .value(&state_key)
+                .and_then(Value::as_u64)
+                .and_then(|value| usize::try_from(value).ok())
+                .unwrap_or(shown);
             let shown = shown.min(frames.len().saturating_sub(1));
-            let (v, sk, nt) = (view.clone(), state_key.clone(), ntype.clone());
-            let mut bp = BrowserPreview::new(eid, url, frames, shown)
-                .loading(prop_bool(node, "loading"))
-                .on_show(move |ix, _, cx| {
+            let mut bp =
+                BrowserPreview::new(eid, url, frames, shown).loading(prop_bool(node, "loading"));
+            if let Some(fallback) = fallback {
+                bp = bp.fallback(Paragraph::new(fallback));
+            }
+            if !prop_disabled(node) && !prop_bool(node, "readonly") {
+                let (v, sk, nt) = (view.clone(), state_key.clone(), ntype.clone());
+                bp = bp.on_show(move |ix, _, cx| {
                     emit_event(&v, &sk, &nt, "change", json!(ix), cx);
                 });
+            }
             if let Some(r) = prop_f64(node, "ratio").filter(|v| v.is_finite() && *v > 0.0) {
                 bp = bp.ratio(r as f32);
             }
@@ -838,66 +1405,230 @@ pub(crate) fn render(
                     state,
                 },
             )
+            .disabled(prop_disabled(node))
             .on_decide(move |accepted, _, cx| {
                 emit_event(&v, &sk, &nt, "change", json!(accepted), cx);
             })
             .into_any_element()
         }
         "agent/MCPServerList" => {
-            let raw = {
-                let s = arr_objs(node, "servers");
-                if s.is_empty() {
+            if node.node_type == "agent/ToolRegistry Panel" {
+                let disabled = prop_disabled(node);
+                let tool_items = arr_objs(node, "tools");
+                let tool_ids: Vec<String> = tool_items
+                    .iter()
+                    .enumerate()
+                    .map(|(ix, tool)| {
+                        obj_str(tool, &["value"]).unwrap_or_else(|| format!("tool-{ix}"))
+                    })
+                    .collect();
+                let tools: Vec<RegisteredTool> = tool_items
+                    .iter()
+                    .map(|tool| RegisteredTool {
+                        name: obj_str(tool, &["label", "title"])
+                            .unwrap_or_else(|| "Tool".into())
+                            .into(),
+                        source: SharedString::default(),
+                        description: obj_str(tool, &["content"]).unwrap_or_default().into(),
+                        access: match obj_str(tool, &["access"])
+                            .unwrap_or_else(|| "allow".into())
+                            .to_ascii_lowercase()
+                            .as_str()
+                        {
+                            "ask" => ToolAccess::Ask,
+                            "deny" => ToolAccess::Deny,
+                            _ => ToolAccess::Allow,
+                        },
+                    })
+                    .collect();
+                let placeholder =
+                    prop_str(node, "placeholder").unwrap_or_else(|| "Find a tool".into());
+                let query = tool_registry_query(
+                    &eid,
+                    &placeholder,
+                    disabled,
+                    &state_key,
+                    &ntype,
+                    view,
+                    window,
+                    cx,
+                );
+                let query_text = query.read(cx).query.clone();
+                let search = query.read(cx).input.clone();
+                let (v, sk, nt) = (view.clone(), state_key.clone(), ntype.clone());
+                let registry = ToolRegistry::new(eid.clone(), tools)
+                    .query(query_text)
+                    .flat()
+                    .disabled(disabled)
+                    .empty_label(prop_str(node, "empty").unwrap_or_else(|| "No tools.".into()))
+                    .empty_when_filtered(false)
+                    .on_access(move |index, access, _, cx| {
+                        let Some(tool_id) = tool_ids.get(index).cloned() else {
+                            return;
+                        };
+                        let access = match access {
+                            ToolAccess::Allow => "allow",
+                            ToolAccess::Ask => "ask",
+                            ToolAccess::Deny => "deny",
+                        };
+                        emit_event(
+                            &v,
+                            &sk,
+                            &nt,
+                            "ely:change",
+                            json!({"name":"tool-access","value":tool_id,"access":access}),
+                            cx,
+                        );
+                        emit_event(
+                            &v,
+                            &sk,
+                            &nt,
+                            "ely:action",
+                            json!({"action":"set-tool-access","toolId":tool_id,"access":access}),
+                            cx,
+                        );
+                    });
+                div()
+                    .id((gpui::ElementId::from(eid.clone()), "tool-registry"))
+                    .debug_selector(|| "tool-registry-panel".into())
+                    .flex()
+                    .flex_col()
+                    .gap_3()
+                    .child(
+                        div()
+                            .debug_selector(|| "tool-registry-search".into())
+                            .child(Input::new(&search)),
+                    )
+                    .child(registry)
+                    .into_any_element()
+            } else {
+                let raw = {
+                    let s = arr_objs(node, "servers");
+                    if s.is_empty() {
+                        extract_item_objects(node)
+                    } else {
+                        s
+                    }
+                };
+                let servers: Vec<McpServer> = raw
+                    .into_iter()
+                    .enumerate()
+                    .map(|(ix, item)| {
+                        let state = match obj_str(&item, &["state", "status"])
+                            .map(|s| s.to_ascii_lowercase())
+                            .as_deref()
+                        {
+                            Some("connected") => ServerState::Connected,
+                            Some("connecting") => ServerState::Connecting,
+                            Some("failed" | "error") => ServerState::Failed,
+                            _ => ServerState::Off,
+                        };
+                        McpServer {
+                            key: obj_str(&item, &["value", "id", "key"])
+                                .unwrap_or_else(|| format!("srv-{ix}"))
+                                .into(),
+                            name: obj_str(&item, &["label", "name"])
+                                .unwrap_or_else(|| "Server".into())
+                                .into(),
+                            detail: obj_str(&item, &["content", "detail", "url"])
+                                .unwrap_or_default()
+                                .into(),
+                            state,
+                            tools: item.get("tools").and_then(Value::as_u64).unwrap_or(0) as usize,
+                        }
+                    })
+                    .collect();
+                let (v, sk, nt) = (view.clone(), state_key.clone(), ntype.clone());
+                McpServerList::new(eid, servers)
+                    .disabled(prop_disabled(node))
+                    .on_toggle(move |key, on, _, cx| {
+                        emit_event(
+                            &v,
+                            &sk,
+                            &nt,
+                            "change",
+                            json!({ "server": key.as_ref(), "enabled": on }),
+                            cx,
+                        );
+                    })
+                    .into_any_element()
+            }
+        }
+        "CheckpointList" | "agent/CheckpointList" | "agent/MemoryPanel"
+            if matches!(
+                node.node_type.as_str(),
+                "CheckpointList" | "agent/CheckpointList"
+            ) =>
+        {
+            let disabled = prop_disabled(node);
+            let points = {
+                let checkpoints = arr_objs(node, "checkpoints");
+                if checkpoints.is_empty() {
                     extract_item_objects(node)
                 } else {
-                    s
+                    checkpoints
                 }
             };
-            let servers: Vec<McpServer> = raw
-                .into_iter()
+            let checkpoint_keys: Vec<String> = points
+                .iter()
                 .enumerate()
-                .map(|(ix, item)| {
-                    let state = match obj_str(&item, &["state", "status"])
-                        .map(|s| s.to_ascii_lowercase())
-                        .as_deref()
-                    {
-                        Some("connected") => ServerState::Connected,
-                        Some("connecting") => ServerState::Connecting,
-                        Some("failed" | "error") => ServerState::Failed,
-                        _ => ServerState::Off,
-                    };
-                    McpServer {
-                        key: obj_str(&item, &["value", "id", "key"])
-                            .unwrap_or_else(|| format!("srv-{ix}"))
-                            .into(),
-                        name: obj_str(&item, &["label", "name"])
-                            .unwrap_or_else(|| "Server".into())
-                            .into(),
-                        detail: obj_str(&item, &["content", "detail", "url"])
-                            .unwrap_or_default()
-                            .into(),
-                        state,
-                        tools: item.get("tools").and_then(Value::as_u64).unwrap_or(0) as usize,
-                    }
+                .map(|(ix, point)| {
+                    obj_str(point, &["value", "id", "key"])
+                        .unwrap_or_else(|| format!("checkpoint-{ix}"))
                 })
                 .collect();
-            let (v, sk, nt) = (view.clone(), state_key.clone(), ntype.clone());
-            McpServerList::new(eid, servers)
-                .on_toggle(move |key, on, _, cx| {
-                    emit_event(
-                        &v,
-                        &sk,
-                        &nt,
-                        "change",
-                        json!({ "server": key.as_ref(), "enabled": on }),
-                        cx,
-                    );
-                })
+            let current = points.iter().position(|point| obj_bool(point, "current"));
+            let times = points
+                .iter()
+                .map(|point| obj_str(point, &["time"]).map(Into::into))
+                .collect::<Vec<_>>();
+            let checkpoints = points
+                .into_iter()
+                .enumerate()
+                .map(|(ix, point)| Checkpoint {
+                    key: checkpoint_keys[ix].clone().into(),
+                    label: obj_str(&point, &["label", "content", "value"])
+                        .unwrap_or_default()
+                        .into(),
+                    at: parse_timestamp(obj_str(&point, &["at"]).as_deref()),
+                    files: point
+                        .get("files")
+                        .and_then(Value::as_u64)
+                        .and_then(|files| usize::try_from(files).ok())
+                        .unwrap_or(0),
+                });
+            let (v, nid, nt) = (view.clone(), nid.clone(), ntype.clone());
+            div().w_full()
+                .min_w_0()
+                .max_w_full()
+                .child(
+                    CheckpointList::with_current(eid, checkpoints, current)
+                        .time_labels(times)
+                        .disabled(disabled)
+                        .on_rewind(move |ix, _, cx| {
+                            emit_event(
+                                &v,
+                                &nid,
+                                &nt,
+                                "ely:action",
+                                json!({ "rewind": checkpoint_keys[ix] }),
+                                cx,
+                            );
+                        }),
+                )
                 .into_any_element()
         }
         "agent/MemoryPanel" => {
             let ph = prop_str(node, "placeholder").unwrap_or_else(|| "Remember something".into());
-            let field = keyed_text_input(&eid, "mem-input", &ph, "", false, window, cx);
-            let memories: Vec<Memory> = extract_item_objects(node)
+            let disabled = prop_disabled(node);
+            let field =
+                keyed_text_input(&eid, "mem-input", &ph, &ph, "", false, disabled, window, cx);
+            let items = extract_item_objects(node);
+            let times = items
+                .iter()
+                .map(|item| obj_str(item, &["time"]).map(Into::into))
+                .collect::<Vec<_>>();
+            let memories: Vec<Memory> = items
                 .into_iter()
                 .enumerate()
                 .map(|(ix, item)| Memory {
@@ -913,20 +1644,27 @@ pub(crate) fn render(
                 .collect();
             let (v1, nid1, nt1) = (view.clone(), nid.clone(), ntype.clone());
             let (v2, nid2, nt2) = (view.clone(), nid.clone(), ntype.clone());
-            MemoryPanel::new(eid, &field, memories)
-                .on_add(move |text, _, cx| {
-                    emit_event(&v1, &nid1, &nt1, "ely:action", json!({ "add": text }), cx);
-                })
-                .on_forget(move |key, _, cx| {
-                    emit_event(
-                        &v2,
-                        &nid2,
-                        &nt2,
-                        "ely:action",
-                        json!({ "forget": key.as_ref() }),
-                        cx,
-                    );
-                })
+            div()
+                .w_full()
+                .min_w_0()
+                .child(
+                    MemoryPanel::new(eid, &field, memories)
+                        .time_labels(times)
+                        .disabled(disabled)
+                        .on_add(move |text, _, cx| {
+                            emit_event(&v1, &nid1, &nt1, "ely:action", json!({ "add": text }), cx);
+                        })
+                        .on_forget(move |key, _, cx| {
+                            emit_event(
+                                &v2,
+                                &nid2,
+                                &nt2,
+                                "ely:action",
+                                json!({ "forget": key.as_ref() }),
+                                cx,
+                            );
+                        }),
+                )
                 .into_any_element()
         }
         "agent/SandboxStatus" => {
@@ -974,7 +1712,7 @@ pub(crate) fn render(
                         move || format!("cat-dlg-open-{id}")
                     })
                     .variant(ButtonVariant::Secondary)
-                    .disabled(prop_bool(node, "disabled"))
+                    .disabled(prop_disabled(node))
                     .on_click(move |_, _, cx| {
                         emit_event(&v_open, &sk_open, &nt_open, "change", json!(true), cx);
                     }),
@@ -1028,7 +1766,8 @@ pub(crate) fn render(
         "chat/ChatContainer" => {
             let messages = render_message_bubbles(node, &eid);
             let ph = prop_str(node, "placeholder").unwrap_or_else(|| "Ask anything".into());
-            let field = keyed_text_input(&eid, "chat-composer", &ph, "", true, window, cx);
+            let field =
+                keyed_text_input(&eid, "chat-composer", &ph, &ph, "", true, false, window, cx);
             let (v, nid, nt) = (view.clone(), nid.clone(), ntype.clone());
             let f2 = field.clone();
             let composer = PromptInput::new(
@@ -1081,7 +1820,7 @@ pub(crate) fn render(
                     best_body(node).unwrap_or_default()
                 }
             });
-            let mut block = CodeBlock::new(eid, code);
+            let mut block = CodeBlock::new(eid, code).disabled(prop_disabled(node));
             if let Some(lang) = prop_str(node, "language").filter(|s| !s.trim().is_empty()) {
                 block = block.language(lang);
             }
@@ -1093,12 +1832,25 @@ pub(crate) fn render(
                 .into_any_element()
         }
         "chat/ConversationList" => {
+            let disabled = prop_disabled(node);
             let mut convs = Vec::new();
             let mut active = view_state
                 .value(&state_key)
                 .and_then(Value::as_str)
                 .map(SharedString::from);
             let sections = arr_objs(node, "sections");
+            let section_layout: Vec<(String, usize)> = sections
+                .iter()
+                .map(|section| {
+                    (
+                        obj_str(section, &["label", "title"]).unwrap_or_default(),
+                        section
+                            .get("items")
+                            .and_then(Value::as_array)
+                            .map_or(0, Vec::len),
+                    )
+                })
+                .collect();
             let raw_items: Vec<Map<String, Value>> = if !sections.is_empty() {
                 sections
                     .into_iter()
@@ -1113,6 +1865,7 @@ pub(crate) fn render(
             } else {
                 extract_item_objects(node)
             };
+            let mut missing_dates = Vec::new();
             for (ix, item) in raw_items.into_iter().enumerate() {
                 let key: SharedString = obj_str(&item, &["value", "id", "key"])
                     .unwrap_or_else(|| format!("conv-{ix}"))
@@ -1120,12 +1873,16 @@ pub(crate) fn render(
                 if active.is_none() && obj_bool(&item, "active") {
                     active = Some(key.clone());
                 }
+                let at = obj_str(&item, &["at"]).and_then(|raw| raw.parse::<Timestamp>().ok());
+                if at.is_none() {
+                    missing_dates.push(key.clone());
+                }
                 convs.push(Conversation {
                     key,
                     title: obj_str(&item, &["label", "title"])
                         .unwrap_or_else(|| "Conversation".into())
                         .into(),
-                    at: parse_timestamp(obj_str(&item, &["at"]).as_deref()),
+                    at: at.unwrap_or(Timestamp::UNIX_EPOCH),
                     pinned: obj_bool(&item, "pinned"),
                 });
             }
@@ -1134,7 +1891,30 @@ pub(crate) fn render(
             let (v1, nid1, nt1) = (view.clone(), nid.clone(), ntype.clone());
             let (v2, nid2, nt2) = (view.clone(), nid.clone(), ntype.clone());
             let (v3, nid3, nt3) = (view.clone(), nid.clone(), ntype.clone());
-            ConversationList::new(eid, convs, today)
+            let caller_groups = if section_layout.is_empty() {
+                Vec::new()
+            } else {
+                let mut offset: usize = 0;
+                section_layout
+                    .into_iter()
+                    .map(|(label, count)| {
+                        let end = offset.saturating_add(count).min(convs.len());
+                        let keys = convs[offset..end]
+                            .iter()
+                            .map(|conversation| conversation.key.clone())
+                            .collect();
+                        offset = end;
+                        (label.into(), keys)
+                    })
+                    .collect::<Vec<(SharedString, Vec<SharedString>)>>()
+            };
+            let mut list = ConversationList::new(eid, convs, today);
+            if caller_groups.is_empty() {
+                list = list.hide_date_groups(missing_dates);
+            } else {
+                list = list.caller_groups(caller_groups);
+            }
+            list.disabled(disabled)
                 .active(active, move |key, _, cx| {
                     emit_event(&v, &sk, &nt, "change", json!(key.to_string()), cx);
                 })
@@ -1173,11 +1953,15 @@ pub(crate) fn render(
                 .into_any_element()
         }
         "chat/ErrorMessage" => {
+            let disabled = prop_disabled(node);
             let title = non_empty_or(&best_title(node), "Something went wrong");
             let (v, nid, nt) = (view.clone(), nid.clone(), ntype.clone());
-            let mut err = ErrorMessage::new(eid, title).on_retry(move |_, cx| {
-                emit_event(&v, &nid, &nt, "ely:action", json!("retry"), cx);
-            });
+            let mut err =
+                ErrorMessage::new(eid, title)
+                    .disabled(disabled)
+                    .on_retry(move |_, cx| {
+                        emit_event(&v, &nid, &nt, "ely:action", json!("retry"), cx);
+                    });
             if let Some(detail) = best_body(node) {
                 err = err.detail(detail);
             }
@@ -1213,6 +1997,7 @@ pub(crate) fn render(
             im.into_any_element()
         }
         "chat/PromptInput" => {
+            let disabled = prop_disabled(node);
             let ph = prop_str(node, "placeholder").unwrap_or_else(|| "Ask anything".into());
             let init = view_state
                 .value(&state_key)
@@ -1220,7 +2005,8 @@ pub(crate) fn render(
                 .map(ToOwned::to_owned)
                 .or_else(|| prop_str(node, "value"))
                 .unwrap_or_default();
-            let field = keyed_text_input(&eid, "prompt", &ph, &init, true, window, cx);
+            let field =
+                keyed_text_input(&eid, "prompt", &ph, &ph, &init, true, disabled, window, cx);
             let (v, nid_s, nt) = (view.clone(), nid.clone(), ntype.clone());
             let f2 = field.clone();
             let mut pi =
@@ -1228,13 +2014,14 @@ pub(crate) fn render(
                     let text = f2.read(cx).text().to_owned();
                     emit_event(&v, &nid_s, &nt, "ely:action", json!({ "send": text }), cx);
                 });
+            pi = pi.disabled(disabled);
             for (ix, att) in arr_objs(node, "attachments").into_iter().enumerate() {
                 let progress = att
                     .get("progress")
                     .and_then(value_to_f64)
                     .filter(|v| v.is_finite())
                     .map(|v| (v as f32).clamp(0.0, 1.0));
-                pi = pi.above(AttachmentChip::new(
+                let mut chip = AttachmentChip::new(
                     (gpui::ElementId::from(eid.clone()), format!("att-{ix}")),
                     Attachment {
                         key: obj_str(&att, &["value", "id"])
@@ -1243,11 +2030,17 @@ pub(crate) fn render(
                         name: obj_str(&att, &["name", "label"])
                             .unwrap_or_else(|| "file".into())
                             .into(),
-                        bytes: att.get("bytes").and_then(Value::as_u64).unwrap_or(1024),
+                        bytes: att.get("bytes").and_then(Value::as_u64).unwrap_or(0),
                         preview: None,
                         progress,
                     },
-                ));
+                );
+                if let Some(detail) = obj_str(&att, &["content"]) {
+                    chip = chip.detail(detail);
+                } else if att.get("bytes").and_then(Value::as_u64).is_none() {
+                    chip = chip.hide_detail();
+                }
+                pi = pi.above(chip);
             }
             let cmds: Vec<Choice> = arr_objs(node, "commands")
                 .into_iter()
@@ -1298,6 +2091,7 @@ pub(crate) fn render(
             pi.into_any_element()
         }
         "chat/QuoteReply" => {
+            let disabled = prop_disabled(node);
             let author = prop_str(node, "quoteAuthor")
                 .or_else(|| prop_str(node, "author"))
                 .unwrap_or_else(|| "Author".into());
@@ -1306,6 +2100,7 @@ pub(crate) fn render(
                 .unwrap_or_default();
             let (v, nid, nt) = (view.clone(), nid.clone(), ntype.clone());
             QuoteReply::new(eid, author, text)
+                .disabled(disabled)
                 .on_remove(move |_, cx| {
                     emit_event(&v, &nid, &nt, "ely:action", json!("remove-quote"), cx);
                 })
@@ -1324,6 +2119,7 @@ pub(crate) fn render(
             SearchProgress::new(eid, steps).into_any_element()
         }
         "chat/SharedConversationView" => {
+            let disabled = prop_disabled(node);
             let sharer = prop_str(node, "sharedBy")
                 .or_else(|| prop_str(node, "author"))
                 .unwrap_or_else(|| "User".into());
@@ -1331,6 +2127,7 @@ pub(crate) fn render(
             let messages = render_message_bubbles(node, &eid);
             let (v, nid, nt) = (view.clone(), nid.clone(), ntype.clone());
             SharedConversationView::new(eid, sharer, at, messages)
+                .disabled(disabled)
                 .on_continue(move |_, cx| {
                     emit_event(&v, &nid, &nt, "ely:action", json!("continue"), cx);
                 })
@@ -1368,6 +2165,7 @@ pub(crate) fn render(
                 .into_any_element()
         }
         "chat/WelcomeScreen" => {
+            let disabled = prop_disabled(node);
             let hour = prop_f64(node, "hour")
                 .filter(|v| v.is_finite() && *v >= 0.0)
                 .map(|v| (v as u8).min(23))
@@ -1387,13 +2185,18 @@ pub(crate) fn render(
                 .collect();
             if !suggestions.is_empty() {
                 let (v, sk, nt) = (view.clone(), state_key.clone(), ntype.clone());
-                ws = ws.child(SuggestionChips::new(
-                    (gpui::ElementId::from(eid), "chips"),
-                    suggestions,
-                    move |ix, _, cx| {
-                        emit_event(&v, &sk, &nt, "change", json!(ix), cx);
-                    },
-                ));
+                ws = ws.child(
+                    div().w_full().min_w_0().child(
+                        SuggestionChips::new(
+                            (gpui::ElementId::from(eid), "chips"),
+                            suggestions,
+                            move |ix, _, cx| {
+                                emit_event(&v, &sk, &nt, "change", json!(ix), cx);
+                            },
+                        )
+                        .disabled(disabled),
+                    ),
+                );
             }
             ws.into_any_element()
         }
@@ -1436,6 +2239,7 @@ pub(crate) fn render(
                 .into_any_element()
         }
         "collab/CommentSidebar" | "collab/CommentThread" => {
+            let disabled = prop_disabled(node);
             let threads: Vec<Thread> = arr_objs(node, "threads")
                 .into_iter()
                 .enumerate()
@@ -1504,8 +2308,17 @@ pub(crate) fn render(
                     }
                 })
                 .collect();
-            let reply_field =
-                keyed_text_input(&eid, "comment-reply", "Reply", "", false, window, cx);
+            let reply_field = keyed_text_input(
+                &eid,
+                "comment-reply",
+                "Reply",
+                "Reply",
+                "",
+                disabled,
+                false,
+                window,
+                cx,
+            );
             if kind == "collab/CommentThread" {
                 let thread = threads.into_iter().next().unwrap_or_else(|| Thread {
                     key: "thread-0".into(),
@@ -1527,6 +2340,7 @@ pub(crate) fn render(
                 let (v2, nid2, nt2) = (view.clone(), nid.clone(), ntype.clone());
                 let (v3, nid3, nt3) = (view.clone(), nid.clone(), ntype.clone());
                 CommentThread::new(eid, thread)
+                    .disabled(disabled)
                     .reply(&reply_field, move |_, cx| {
                         let text = rf.read(cx).text().to_owned();
                         emit_event(&v1, &nid1, &nt1, "ely:action", json!({ "reply": text }), cx);
@@ -1568,6 +2382,7 @@ pub(crate) fn render(
                 let (v2, nid2, nt2) = (view.clone(), nid.clone(), ntype.clone());
                 let (v3, nid3, nt3) = (view.clone(), nid.clone(), ntype.clone());
                 CommentSidebar::new(eid, threads)
+                    .disabled(disabled)
                     .active(active, move |key, _, cx| {
                         emit_event(&v, &sk, &nt, "change", json!(key.to_string()), cx);
                     })
@@ -1643,7 +2458,7 @@ pub(crate) fn render(
                         move || format!("cat-dlg-open-{id}")
                     })
                     .variant(ButtonVariant::Secondary)
-                    .disabled(prop_bool(node, "disabled"))
+                    .disabled(prop_disabled(node))
                     .on_click(move |_, _, cx| {
                         emit_event(&v_open, &sk_open, &nt_open, "change", json!(true), cx);
                     }),
@@ -1758,6 +2573,7 @@ pub(crate) fn render(
                 };
                 emit_event(&v, &sk, &nt, "change", json!(val), cx);
             })
+            .disabled(prop_disabled(node))
             .into_any_element()
         }
 
@@ -1812,7 +2628,7 @@ pub(crate) fn render(
                 })
                 .into_any_element()
         }
-        "mail/MailComposer" => {
+        "mail/MailComposer" | "mail/RecipientInput" => {
             let contacts: Vec<Contact> = arr_objs(node, "contacts")
                 .into_iter()
                 .filter_map(|c| {
@@ -1821,21 +2637,26 @@ pub(crate) fn render(
                     Some(Contact::new(name, email))
                 })
                 .collect();
-            let files: Vec<Attachment> = arr_objs(node, "files")
-                .into_iter()
-                .enumerate()
-                .map(|(ix, f)| Attachment {
-                    key: obj_str(&f, &["value", "id"])
-                        .unwrap_or_else(|| format!("file-{ix}"))
-                        .into(),
-                    name: obj_str(&f, &["name", "label"])
-                        .unwrap_or_else(|| "attachment".into())
-                        .into(),
-                    bytes: f.get("bytes").and_then(Value::as_u64).unwrap_or(1024),
-                    preview: None,
-                    progress: None,
-                })
-                .collect();
+            let supplied_files = arr_objs(node, "files");
+            let files: Vec<Attachment> = if supplied_files.is_empty() {
+                arr_objs(node, "attachments")
+            } else {
+                supplied_files
+            }
+            .into_iter()
+            .enumerate()
+            .map(|(ix, f)| Attachment {
+                key: obj_str(&f, &["value", "id"])
+                    .unwrap_or_else(|| format!("file-{ix}"))
+                    .into(),
+                name: obj_str(&f, &["name", "label"])
+                    .unwrap_or_else(|| "attachment".into())
+                    .into(),
+                bytes: attachment_bytes(&f),
+                preview: None,
+                progress: None,
+            })
+            .collect();
             let (v1, nid1, nt1) = (view.clone(), nid.clone(), ntype.clone());
             let (v2, nid2, nt2) = (view.clone(), nid.clone(), ntype.clone());
             let (v3, nid3, nt3) = (view.clone(), nid.clone(), ntype.clone());
@@ -1844,6 +2665,7 @@ pub(crate) fn render(
             let mut mc = MailComposer::new(eid)
                 .contacts(contacts)
                 .files(files)
+                .disabled(prop_disabled(node))
                 .on_send(move |draft, _, cx| {
                     emit_event(
                         &v1,
@@ -1889,9 +2711,10 @@ pub(crate) fn render(
             if let Some(sig) = prop_str(node, "signature").filter(|s| !s.trim().is_empty()) {
                 mc = mc.signature(sig);
             }
-            mc.into_any_element()
+            div().w_full().min_w_0().max_w_full().child(mc).into_any_element()
         }
         "mail/MailList" => {
+            let disabled = prop_disabled(node);
             let mut seen_keys = BTreeSet::new();
             let mut mails = Vec::new();
             let mut selected_init = Vec::new();
@@ -1932,6 +2755,7 @@ pub(crate) fn render(
             let (v1, sk, nt1) = (view.clone(), state_key.clone(), ntype.clone());
             let (v2, nid2, nt2) = (view.clone(), nid.clone(), ntype.clone());
             MailList::new(eid, mails)
+                .disabled(disabled)
                 .selected(selected)
                 .on_select(move |keys, _, cx| {
                     let vals: Vec<String> = keys.iter().map(|s| s.to_string()).collect();
@@ -1950,6 +2774,7 @@ pub(crate) fn render(
                 .into_any_element()
         }
         "mail/MailReader" => {
+            let disabled = prop_disabled(node);
             let subject = prop_str(node, "subject")
                 .unwrap_or_else(|| non_empty_or(&best_title(node), "Message"));
             let from = Contact::new(
@@ -1978,6 +2803,7 @@ pub(crate) fn render(
             let (v2, nid2, nt2) = (view.clone(), nid.clone(), ntype.clone());
             let (v3, nid3, nt3) = (view.clone(), nid.clone(), ntype.clone());
             let mut reader = MailReader::new(eid, subject, msg)
+                .disabled(disabled)
                 .on_reply(move |key, _, cx| {
                     emit_event(
                         &v1,
@@ -2029,11 +2855,13 @@ pub(crate) fn render(
             reader.into_any_element()
         }
         "mail/MailThreadView" => {
+            let disabled = prop_disabled(node);
             let subject = prop_str(node, "subject")
                 .unwrap_or_else(|| non_empty_or(&best_title(node), "Thread"));
             let (v1, nid1, nt1) = (view.clone(), nid.clone(), ntype.clone());
             let (v2, nid2, nt2) = (view.clone(), nid.clone(), ntype.clone());
             let mut tv = MailThreadView::new(eid, subject)
+                .disabled(disabled)
                 .on_reply(move |key, _, cx| {
                     emit_event(
                         &v1,
@@ -2085,12 +2913,15 @@ pub(crate) fn render(
             tv.into_any_element()
         }
         "mail/MailboxList" => {
+            let disabled = prop_disabled(node);
             let mut seen_sections = BTreeSet::new();
             let mut seen_keys = BTreeSet::new();
             let (v, sk, nt) = (view.clone(), state_key.clone(), ntype.clone());
-            let mut list = MailboxList::new(eid).on_open(move |key, _, cx| {
-                emit_event(&v, &sk, &nt, "change", json!(key.to_string()), cx);
-            });
+            let mut list = MailboxList::new(eid)
+                .disabled(disabled)
+                .on_open(move |key, _, cx| {
+                    emit_event(&v, &sk, &nt, "change", json!(key.to_string()), cx);
+                });
             let mut added_sections = 0usize;
             for (six, sec) in arr_objs(node, "sections").into_iter().enumerate() {
                 let title =
@@ -2176,7 +3007,7 @@ pub(crate) fn render(
             let (v1, nid1, nt1) = (view.clone(), nid.clone(), ntype.clone());
             let (v2, sk, nt2) = (view.clone(), state_key.clone(), ntype.clone());
             ScheduleSend::new(eid)
-                .disabled(prop_bool(node, "disabled"))
+                .disabled(prop_disabled(node))
                 .on_send(move |_, cx| {
                     emit_event(&v1, &nid1, &nt1, "ely:action", json!("send"), cx);
                 })
@@ -2200,8 +3031,10 @@ pub(crate) fn render(
                 .into_any_element()
         }
         "mail/SnoozePicker" => {
+            let disabled = prop_disabled(node);
             let (v, sk, nt) = (view.clone(), state_key.clone(), ntype.clone());
             SnoozePicker::new(eid)
+                .disabled(disabled)
                 .on_snooze(move |at, _, cx| {
                     emit_event(&v, &sk, &nt, "change", json!(at.to_string()), cx);
                 })
@@ -2210,11 +3043,13 @@ pub(crate) fn render(
 
         // ---- messaging ----
         "messaging/CallControls" => {
+            let disabled = prop_disabled(node);
             let (v1, nid1, nt1) = (view.clone(), nid.clone(), ntype.clone());
             let (v2, nid2, nt2) = (view.clone(), nid.clone(), ntype.clone());
             let (v3, nid3, nt3) = (view.clone(), nid.clone(), ntype.clone());
             let (v4, nid4, nt4) = (view.clone(), nid.clone(), ntype.clone());
             CallControls::new(eid)
+                .disabled(disabled)
                 .mic(prop_bool(node, "mic"), move |on, _, cx| {
                     emit_event(&v1, &nid1, &nt1, "change", json!({ "mic": on }), cx);
                 })
@@ -2230,8 +3065,9 @@ pub(crate) fn render(
                 .into_any_element()
         }
         "messaging/ChannelHeader" => {
+            let disabled = prop_disabled(node);
             let name = non_empty_or(&best_title(node), "# general");
-            let mut hdr = ChannelHeader::new(eid, name);
+            let mut hdr = ChannelHeader::new(eid, name).disabled(disabled);
             if prop_bool(node, "private") {
                 hdr = hdr.private();
             }
@@ -2293,12 +3129,16 @@ pub(crate) fn render(
             }
         }
         "messaging/ChannelList" => {
+            let disabled = prop_disabled(node);
             let mut seen_sections = BTreeSet::new();
             let mut seen_keys = BTreeSet::new();
             let (v, sk, nt) = (view.clone(), state_key.clone(), ntype.clone());
-            let mut list = ChannelList::new(eid.clone()).on_open(move |key, _, cx| {
-                emit_event(&v, &sk, &nt, "change", json!(key.to_string()), cx);
-            });
+            let mut list =
+                ChannelList::new(eid.clone())
+                    .disabled(disabled)
+                    .on_open(move |key, _, cx| {
+                        emit_event(&v, &sk, &nt, "change", json!(key.to_string()), cx);
+                    });
             let mut added_sections = 0usize;
             for (six, sec) in arr_objs(node, "sections").into_iter().enumerate() {
                 let title =
@@ -2443,6 +3283,7 @@ pub(crate) fn render(
             let (v2, sk, nt2) = (view.clone(), state_key.clone(), ntype.clone());
             GifPicker::new(eid, gifs)
                 .categories(cats)
+                .disabled(prop_disabled(node))
                 .on_query(move |q, _, cx| {
                     emit_event(
                         &v1,
@@ -2472,7 +3313,7 @@ pub(crate) fn render(
                         move || format!("cat-dlg-open-{id}")
                     })
                     .variant(ButtonVariant::Secondary)
-                    .disabled(prop_bool(node, "disabled"))
+                    .disabled(prop_disabled(node))
                     .on_click(move |_, _, cx| {
                         emit_event(&v_open, &sk_open, &nt_open, "change", json!(true), cx);
                     }),
@@ -2502,6 +3343,7 @@ pub(crate) fn render(
             stack.into_any_element()
         }
         "messaging/MemberList" => {
+            let disabled = prop_disabled(node);
             let mut seen = BTreeSet::new();
             let members: Vec<MsgMember> = extract_item_objects(node)
                 .into_iter()
@@ -2527,6 +3369,7 @@ pub(crate) fn render(
             let (v1, sk, nt1) = (view.clone(), state_key.clone(), ntype.clone());
             let (v2, nid2, nt2) = (view.clone(), nid.clone(), ntype.clone());
             let mut ml = MemberList::new(eid, members)
+                .disabled(disabled)
                 .on_select(move |key, _, cx| {
                     emit_event(&v1, &sk, &nt1, "change", json!(key.to_string()), cx);
                 })
@@ -2560,11 +3403,123 @@ pub(crate) fn render(
                 })
                 .collect();
             let (v, nid, nt) = (view.clone(), nid.clone(), ntype.clone());
-            MessageThread::new(eid, count, Timestamp::UNIX_EPOCH)
+            let timestamp = ["lastAt", "lastTimestamp", "at"]
+                .into_iter()
+                .find_map(|key| prop_str(node, key))
+                .and_then(|raw| raw.parse::<Timestamp>().ok());
+            let mut thread = match timestamp {
+                Some(timestamp) => MessageThread::new(eid.clone(), count, timestamp),
+                None => MessageThread::without_last(eid.clone(), count),
+            };
+            if let Some(last_reply) = prop_str(node, "lastReply") {
+                thread = thread.last_label(last_reply);
+            }
+            let open = window.use_keyed_state(
+                (gpui::ElementId::from(eid.clone()), "thread-open"),
+                cx,
+                |_, _| {
+                    node.props
+                        .get("open")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(true)
+                },
+            );
+            let toggled = open.clone();
+            let (v_open, sk_open, nt_open) = (view.clone(), state_key.clone(), ntype.clone());
+            thread = thread
                 .repliers(repliers)
+                .disabled(prop_disabled(node))
                 .on_open(move |_, cx| {
-                    emit_event(&v, &nid, &nt, "click", json!("open-thread"), cx);
+                    let next = toggled.update(cx, |value, cx| {
+                        *value = !*value;
+                        cx.notify();
+                        *value
+                    });
+                    emit_event(
+                        &v_open,
+                        &sk_open,
+                        &nt_open,
+                        "click",
+                        json!("open-thread"),
+                        cx,
+                    );
+                    emit_event(&v_open, &sk_open, &nt_open, "change", json!(next), cx);
+                });
+            if !*open.read(cx) {
+                return Some(thread.into_any_element());
+            }
+            let root = match node.props.get("root") {
+                Some(Value::Object(item)) => thread_message(&eid, "root", item),
+                _ => div().into_any_element(),
+            };
+            let replies: Vec<AnyElement> = arr_objs(node, "items")
+                .into_iter()
+                .enumerate()
+                .map(|(ix, item)| thread_message(&eid, &format!("reply-{ix}"), &item))
+                .collect();
+            let composer_label = prop_str(node, "label")
+                .filter(|label| !label.trim().is_empty())
+                .unwrap_or_else(|| "Message".to_owned());
+            let placeholder = prop_str(node, "placeholder").unwrap_or_default();
+            let initial = prop_str(node, "value").unwrap_or_default();
+            let disabled = prop_disabled(node);
+            let field = keyed_text_input(
+                &eid,
+                "thread-message",
+                &composer_label,
+                &placeholder,
+                &initial,
+                true,
+                disabled,
+                window,
+                cx,
+            );
+            let (v_send, nid_send, nt_send) = (view.clone(), nid.clone(), ntype.clone());
+            let sending = field.clone();
+            let composer =
+                PromptInput::new(gpui::ElementId::from(eid.clone()), &field, move |_, cx| {
+                    let text = sending.read(cx).text().to_owned();
+                    emit_event(
+                        &v_send,
+                        &nid_send,
+                        &nt_send,
+                        "ely:action",
+                        json!({ "send": text }),
+                        cx,
+                    );
                 })
+                .disabled(disabled);
+            let composer = FormField::new(
+                SharedString::from(format!("{eid}-thread-field")),
+                composer_label,
+            )
+            .child(composer)
+            .into_any_element();
+            let closing = open.clone();
+            let (v_close, sk_close, nt_close) = (view.clone(), state_key.clone(), ntype.clone());
+            let mut panel = ThreadPanel::new(gpui::ElementId::from(eid.clone()), root)
+                .composer(composer)
+                .disabled(disabled)
+                .on_close(move |_, cx| {
+                    closing.update(cx, |value, cx| {
+                        *value = false;
+                        cx.notify();
+                    });
+                    emit_event(&v_close, &sk_close, &nt_close, "change", json!(false), cx);
+                });
+            if let Some(chat) = prop_str(node, "chat").filter(|chat| !chat.trim().is_empty()) {
+                panel = panel.chat(chat);
+            }
+            panel = panel.children(replies);
+            div()
+                .flex()
+                .flex_col()
+                .w_full()
+                .min_w_0()
+                .min_h(px(240.))
+                .gap_2()
+                .child(thread)
+                .child(panel)
                 .into_any_element()
         }
         "messaging/OnlineStatus" => {
@@ -2585,6 +3540,7 @@ pub(crate) fn render(
             tile.into_any_element()
         }
         "messaging/PinnedMessages" => {
+            let disabled = prop_disabled(node);
             let mut seen = BTreeSet::new();
             let pins: Vec<PinnedMessage> = extract_item_objects(node)
                 .into_iter()
@@ -2610,6 +3566,7 @@ pub(crate) fn render(
             let (v1, nid1, nt1) = (view.clone(), nid.clone(), ntype.clone());
             let (v2, nid2, nt2) = (view.clone(), nid.clone(), ntype.clone());
             PinnedMessages::new(eid, pins)
+                .disabled(disabled)
                 .on_open(move |key, _, cx| {
                     emit_event(
                         &v1,
@@ -2665,6 +3622,26 @@ pub(crate) fn render(
             if let Some(url) = prop_str(node, "url").filter(|s| !s.trim().is_empty()) {
                 sv = sv.frame(image_source(&url));
             }
+            let tiles = arr_objs(node, "items")
+                .into_iter()
+                .enumerate()
+                .map(|(ix, item)| {
+                    let tile_id = SharedString::from(format!("screen-share-{}-tile-{ix}", node.id));
+                    let name = obj_str(&item, &["label", "title", "name", "value"])
+                        .unwrap_or_else(|| format!("Participant {}", ix + 1));
+                    let ratio = safe_ratio(item.get("ratio").and_then(value_to_f64), 16.0 / 9.0);
+                    let mut tile = ParticipantTile::new(tile_id.clone(), name, ratio)
+                        .muted(obj_bool(&item, "muted"))
+                        .speaking(obj_bool(&item, "speaking"));
+                    if let Some(url) = obj_str(&item, &["url", "src"]) {
+                        tile = tile.picture(image_source(&url));
+                    }
+                    div()
+                        .debug_selector(move || format!("catalogue-screen-share-{tile_id}"))
+                        .child(tile)
+                        .into_any_element()
+                });
+            sv = sv.children(tiles);
             if prop_bool(node, "selfShare") || prop_bool(node, "presenting") {
                 let (v, nid, nt) = (view.clone(), nid.clone(), ntype.clone());
                 sv = sv.on_stop(move |_, cx| {
@@ -2696,6 +3673,7 @@ pub(crate) fn render(
             let (v2, nid2, nt2) = (view.clone(), nid.clone(), ntype.clone());
             let mut setter = StatusSetter::new(eid)
                 .suggestions(suggestions)
+                .disabled(prop_disabled(node))
                 .on_save(move |st, _, cx| {
                     emit_event(
                         &v1,
@@ -2773,6 +3751,7 @@ pub(crate) fn render(
             }
             let (v, sk, nt) = (view.clone(), state_key.clone(), ntype.clone());
             StickerPicker::new(eid, packs)
+                .disabled(prop_disabled(node))
                 .on_pick(move |key, _, cx| {
                     emit_event(&v, &sk, &nt, "change", json!(key.to_string()), cx);
                 })

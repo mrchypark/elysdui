@@ -1,0 +1,8 @@
+/target/
+/.build/
+/ios/*.xcodeproj/
+/ios/*.xcworkspace/
+/evidence/
+
+__pycache__/
+validation2115-host-full.json

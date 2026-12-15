@@ -1,0 +1,714 @@
+{
+  "scope": "GPUI iOS property coverage ledger, 2026-12-03. Source behavior, Rust coverage, native render smoke, and detailed native interactions are separate evidence levels.",
+  "manifest": {
+    "source": "adapters/gohtmx/catalogue_manifest.json.gz",
+    "contracts": [
+      "forms/Input",
+      "basic/input"
+    ],
+    "rule": "Each declared top-level property is listed once. forms/Input examples contain the same property set and are not listed again."
+  },
+  "execution": {
+    "currentCandidate": {
+      "build": "19",
+      "rust": {
+        "passed": 82,
+        "failed": 0
+      },
+      "simulator": "iPhone 17 Pro and iPad Air 11 M2, iOS 26.2",
+      "detailedNative": {
+        "perDevice": {
+          "passed": 24,
+          "failed": 0,
+          "skipped": 1
+        },
+        "qualification": "Functional baseline: latest result per test across full v6 plus focused v7/v8 on build13. Carried forward, not rerun as one clean suite. Separate build19 DescriptionList test passes on each device.",
+        "evidence": "adapters/gpui/examples/ios_validation/evidence/native-latest-results.json"
+      },
+      "catalogue": {
+        "perDevice": {
+          "fixtures": 2181,
+          "rendered": 2181,
+          "semanticChecks": 10,
+          "failures": 0
+        },
+        "qualification": "Actual UIKit/Metal render smoke on final build19; it does not prove every interaction, property variation, or visual layout.",
+        "evidence": [
+          "adapters/gpui/examples/ios_validation/evidence/iphone-build19-catalogue.json",
+          "adapters/gpui/examples/ios_validation/evidence/ipad-build19-catalogue.json"
+        ]
+      },
+      "realHardware": "not verified",
+      "accessibility": "Select labels and disabled options verified. Full VoiceOver and virtual text editing classification are not verified.",
+      "visualReview": {
+        "sourceBuild": 18,
+        "qualification": "26 paused post-fix screenshots across both devices; samples only. Candlestick and Callout checked at normal and largest system text sizes. Chart/Callout/typography source unchanged in build19.",
+        "captureTestsPerDevice": 2,
+        "pausedNavigationTestsPerDevice": 1,
+        "standardCapturesPerDevice": 6,
+        "largestTypeCapturesPerDevice": 7,
+        "descriptionColumnsBuild19PerDevice": {
+          "passed": 1,
+          "failed": 0
+        },
+        "textSizeRestored": "large"
+      }
+    },
+    "priorCandidateOnly": {
+      "catalogueFixtures": "2181/2181 passed on both reported simulator targets",
+      "qualification": "Historical result only; it does not pass the current candidate or detailed interactions."
+    }
+  },
+  "entrypoints": {
+    "renderer": "adapters/gpui/src/catalogue.rs: CatalogueView::sync_inputs and render_node_content",
+    "runtime": "adapters/gpui/src/runtime.rs: successful controls and input validation",
+    "settings": "adapters/gpui/src/input_settings.rs: native text input configuration",
+    "iosBridge": "gpui-mobile/src/ios/window.rs: apply_input_configuration, keyboard guide, software Return, SystemPreferences"
+  },
+  "classificationLegend": {
+    "accessibility_metadata": "Custom Ely TextInput metadata; full VoiceOver result is not established.",
+    "conditional_type_semantics": "Active only for the stated input type.",
+    "mobile_native_trait": "Maps to native configuration; see per-property verification.",
+    "runtime_constraint": "Checked by runtime form validation.",
+    "runtime_control_state": "Changes rendered or stored control state.",
+    "runtime_focus": "Changes focus order or submit navigation.",
+    "runtime_expansion": "Changes the screen tree before rendering.",
+    "runtime_label_fallback": "Used only to choose an input label.",
+    "runtime_lookup": "Uses another screen node at render time.",
+    "submission_serialization": "Changes successful controls."
+  },
+  "coverage": [
+    {
+      "property": "accept",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "conditional_type_semantics",
+      "behavior": "type=file sends accept to FilePickerRequest and rejects nonmatching selected or dropped paths.",
+      "evidence": [
+        "catalogue.rs:816-837",
+        "catalogue.rs:1375-1455"
+      ],
+      "status": "source_confirmed; native_detailed_case_verified",
+      "verification": "Document .txt selection and image/* photo selection; Rust rejects mismatches."
+    },
+    {
+      "property": "ariaDescribedby",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "accessibility_metadata",
+      "behavior": "Resolved referenced labels become the Ely TextInput description.",
+      "evidence": [
+        "catalogue.rs:1135-1170"
+      ],
+      "status": "source_confirmed; native_property_variation_not_separately_asserted",
+      "verification": "Covered by source review and applicable Rust tests. Catalogue rendering alone does not verify each property value or VoiceOver behavior."
+    },
+    {
+      "property": "ariaInvalid",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "accessibility_metadata",
+      "behavior": "Nonempty values other than false set Ely invalid metadata and visible Input invalid state.",
+      "evidence": [
+        "catalogue.rs:1151-1170",
+        "catalogue.rs:3910-3914"
+      ],
+      "status": "source_confirmed; native_property_variation_not_separately_asserted",
+      "verification": "Covered by source review and applicable Rust tests. Catalogue rendering alone does not verify each property value or VoiceOver behavior."
+    },
+    {
+      "property": "ariaLabel",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "accessibility_metadata",
+      "behavior": "Supplies input label before label, title, and name fallbacks.",
+      "evidence": [
+        "catalogue.rs:1121-1123",
+        "catalogue.rs:4863-4867"
+      ],
+      "status": "source_confirmed; native_property_variation_not_separately_asserted",
+      "verification": "Covered by source review and applicable Rust tests. Catalogue rendering alone does not verify each property value or VoiceOver behavior."
+    },
+    {
+      "property": "ariaLabelledby",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "accessibility_metadata",
+      "behavior": "Resolved referenced labels replace the input label.",
+      "evidence": [
+        "catalogue.rs:1095-1105"
+      ],
+      "status": "source_confirmed; native_property_variation_not_separately_asserted",
+      "verification": "Covered by source review and applicable Rust tests. Catalogue rendering alone does not verify each property value or VoiceOver behavior."
+    },
+    {
+      "property": "ariaRequired",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "accessibility_metadata",
+      "behavior": "Literal true sets visible and Ely required metadata; it does not itself enable runtime required validation.",
+      "evidence": [
+        "catalogue.rs:1147-1170",
+        "catalogue.rs:3850-3855",
+        "runtime.rs:639-646"
+      ],
+      "status": "source_confirmed; native_property_variation_not_separately_asserted",
+      "verification": "Covered by source review and applicable Rust tests. Catalogue rendering alone does not verify each property value or VoiceOver behavior."
+    },
+    {
+      "property": "autocapitalize",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "mobile_native_trait",
+      "behavior": "none, words, sentences, and characters map to configuration and UIKit autocapitalizationType.",
+      "evidence": [
+        "input_settings.rs:47-52",
+        "input_settings.rs:144-150",
+        "ios/window.rs:1224-1240"
+      ],
+      "status": "source_confirmed; native_detailed_case_verified",
+      "verification": "14 native keyboard/assistance cases."
+    },
+    {
+      "property": "autocomplete",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "mobile_native_trait",
+      "behavior": "Known final autocomplete tokens map to native content types. off suppresses content-type inference; missing, on, and unknown tokens use canonical input-type inference.",
+      "evidence": [
+        "input_settings.rs:38-41",
+        "input_settings.rs:90-120",
+        "ios/window.rs:57-85",
+        "ios/window.rs:1229-1234"
+      ],
+      "status": "source_confirmed; native_detailed_case_verified",
+      "verification": "username, new-password, one-time-code, off; canonical Email and Password."
+    },
+    {
+      "property": "autocorrect",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "mobile_native_trait",
+      "behavior": "String on enables autocorrect; UIKit applies autocorrectionType.",
+      "evidence": [
+        "input_settings.rs:42-46",
+        "ios/window.rs:1224-1240"
+      ],
+      "status": "source_confirmed; native_detailed_case_verified",
+      "verification": "14 native keyboard/assistance cases."
+    },
+    {
+      "property": "autofocus",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "runtime_focus",
+      "behavior": "First eligible autofocus input receives window focus.",
+      "evidence": [
+        "catalogue.rs:1080-1092",
+        "catalogue.rs:1221-1225"
+      ],
+      "status": "source_confirmed; native_detailed_case_verified",
+      "verification": "Traits are published without a tap."
+    },
+    {
+      "property": "capture",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "conditional_type_semantics",
+      "behavior": "type=file sends capture to a custom FilePickerRequest; without one it returns a media-capture-picker error.",
+      "evidence": [
+        "catalogue.rs:1381-1418"
+      ],
+      "status": "source_confirmed; native_detailed_case_verified",
+      "verification": "Photo library completion and camera UI cancellation. Camera capture completion is skipped on simulator."
+    },
+    {
+      "property": "checked",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "conditional_type_semantics",
+      "behavior": "checkbox/radio state; named radios clear same-name peers in the enclosing form; unchecked choices are omitted from successful controls.",
+      "evidence": [
+        "catalogue.rs:839-864",
+        "catalogue.rs:1458-1482",
+        "runtime.rs:129-161"
+      ],
+      "status": "source_confirmed; native_detailed_case_verified",
+      "verification": "Checkbox exact value and generic Radio repeated tap. Rust clicks actual Radio peers and checks submitted value."
+    },
+    {
+      "property": "dense",
+      "declaredBy": [
+        "forms/Input"
+      ],
+      "classification": "runtime_control_state",
+      "behavior": "Uses small control size when size is not sm or lg.",
+      "evidence": [
+        "catalogue.rs:3911-3919"
+      ],
+      "status": "source_confirmed; native_property_variation_not_separately_asserted",
+      "verification": "Covered by source review and applicable Rust tests. Catalogue rendering alone does not verify each property value or VoiceOver behavior."
+    },
+    {
+      "property": "dirname",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "submission_serialization",
+      "behavior": "Named text/search controls submit ltr, rtl, or auto direction under dirname.",
+      "evidence": [
+        "runtime.rs:164-180"
+      ],
+      "status": "source_confirmed; native_property_variation_not_separately_asserted",
+      "verification": "Covered by source review and applicable Rust tests. Catalogue rendering alone does not verify each property value or VoiceOver behavior."
+    },
+    {
+      "property": "disabled",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "runtime_control_state",
+      "behavior": "Disables controls and excludes them from successful controls and validation.",
+      "evidence": [
+        "catalogue.rs:1134-1176",
+        "catalogue.rs:1377-1380",
+        "runtime.rs:120-122",
+        "runtime.rs:538-540"
+      ],
+      "status": "source_confirmed; native_detailed_case_verified",
+      "verification": "Readonly/disabled inputs keep their values; disabled Select option stays disabled and cannot change selection."
+    },
+    {
+      "property": "enterKeyHint",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "runtime_focus",
+      "behavior": "Sets native action; next/previous follows eligible tab order, other actions call submit.",
+      "evidence": [
+        "input_settings.rs:57-61",
+        "catalogue.rs:1199-1216"
+      ],
+      "status": "source_confirmed; native_detailed_case_verified",
+      "verification": "Native keyboard traits and Return Next/Previous movement, with focused node and edited values asserted."
+    },
+    {
+      "property": "examples",
+      "declaredBy": [
+        "forms/Input"
+      ],
+      "classification": "runtime_expansion",
+      "behavior": "Expands independent cloned inputs, retaining parent name, then replaces parent with a layout stack.",
+      "evidence": [
+        "catalogue.rs:518-532",
+        "catalogue.rs:4869-4905"
+      ],
+      "status": "source_confirmed; native_property_variation_not_separately_asserted",
+      "verification": "Covered by source review and applicable Rust tests. Catalogue rendering alone does not verify each property value or VoiceOver behavior."
+    },
+    {
+      "property": "hidden",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "conditional_type_semantics",
+      "behavior": "hidden prop excludes text-input collection; type=hidden renders empty but named values remain successful controls.",
+      "evidence": [
+        "catalogue.rs:4242-4249",
+        "catalogue.rs:1370-1374",
+        "runtime.rs:136-180"
+      ],
+      "status": "source_confirmed; native_detailed_case_verified",
+      "verification": "No rendered bounds; hidden values remain in successful form fields."
+    },
+    {
+      "property": "inputMode",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "mobile_native_trait",
+      "behavior": "Overrides type keyboard choice; none sets SoftKeyboardPolicy::Suppress and iOS uses an empty input view.",
+      "evidence": [
+        "input_settings.rs:13-36",
+        "input_settings.rs:74-88",
+        "ios/window.rs:1242-1254",
+        "ios/window.rs:2383-2390"
+      ],
+      "status": "source_confirmed; native_detailed_case_verified",
+      "verification": "14 native keyboard cases plus none: keyboard suppressed, focus retained."
+    },
+    {
+      "property": "label",
+      "declaredBy": [
+        "forms/Input"
+      ],
+      "classification": "accessibility_metadata",
+      "behavior": "Supplies FormField/TextInput label unless ariaLabelledby resolves; first best-label fallback.",
+      "evidence": [
+        "catalogue.rs:1121-1123",
+        "catalogue.rs:3850-3851",
+        "catalogue.rs:4731-4739"
+      ],
+      "status": "source_confirmed; native_detailed_case_verified",
+      "verification": "Visible controls and Select options are found by their native accessibility labels."
+    },
+    {
+      "property": "list",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "runtime_lookup",
+      "behavior": "Looks up a referenced node and renders up to 20 prefix-matching selectable suggestions.",
+      "evidence": [
+        "catalogue.rs:3927-3957"
+      ],
+      "status": "source_confirmed; native_property_variation_not_separately_asserted",
+      "verification": "Covered by source review and applicable Rust tests. Catalogue rendering alone does not verify each property value or VoiceOver behavior."
+    },
+    {
+      "property": "max",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "conditional_type_semantics",
+      "behavior": "DatePicker upper bound; number/range/date runtime constraint.",
+      "evidence": [
+        "catalogue.rs:1484-1500",
+        "runtime.rs:693-695",
+        "runtime.rs:740-750"
+      ],
+      "status": "source_confirmed; native_property_variation_not_separately_asserted",
+      "verification": "Covered by source review and applicable Rust tests. Catalogue rendering alone does not verify each property value or VoiceOver behavior."
+    },
+    {
+      "property": "maxLength",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "runtime_constraint",
+      "behavior": "Live Ely maximum and submit validation both count UTF-16 code units.",
+      "evidence": [
+        "catalogue.rs:1134-1136",
+        "catalogue.rs:4338-4342",
+        "runtime.rs:651-663"
+      ],
+      "status": "source_confirmed; native_detailed_case_verified",
+      "verification": "Real keyboard editing stops at the configured maximum. UTF-16 policy has a Rust regression."
+    },
+    {
+      "property": "maxWidth",
+      "declaredBy": [
+        "forms/Input"
+      ],
+      "classification": "runtime_control_state",
+      "behavior": "Applies finite positive px maximum width.",
+      "evidence": [
+        "catalogue.rs:3964-3969"
+      ],
+      "status": "source_confirmed; native_property_variation_not_separately_asserted",
+      "verification": "Covered by source review and applicable Rust tests. Catalogue rendering alone does not verify each property value or VoiceOver behavior."
+    },
+    {
+      "property": "min",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "conditional_type_semantics",
+      "behavior": "DatePicker lower bound; number/range/date runtime constraint and numeric step base.",
+      "evidence": [
+        "catalogue.rs:1490-1495",
+        "runtime.rs:740-750"
+      ],
+      "status": "source_confirmed; native_property_variation_not_separately_asserted",
+      "verification": "Covered by source review and applicable Rust tests. Catalogue rendering alone does not verify each property value or VoiceOver behavior."
+    },
+    {
+      "property": "minLength",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "runtime_constraint",
+      "behavior": "Nonempty submitted text is checked by UTF-16 code-unit count.",
+      "evidence": [
+        "runtime.rs:651-657"
+      ],
+      "status": "source_confirmed; native_property_variation_not_separately_asserted",
+      "verification": "Covered by source review and applicable Rust tests. Catalogue rendering alone does not verify each property value or VoiceOver behavior."
+    },
+    {
+      "property": "multiple",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "conditional_type_semantics",
+      "behavior": "type=file permits multiple picker/drop paths up to 64; type=email permits comma-separated runtime validation.",
+      "evidence": [
+        "catalogue.rs:831-835",
+        "catalogue.rs:1381-1410",
+        "runtime.rs:680-684"
+      ],
+      "status": "source_confirmed; native_detailed_case_verified",
+      "verification": "Native document picker imports two .txt files; both sandbox paths exist."
+    },
+    {
+      "property": "name",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "submission_serialization",
+      "behavior": "Names successful controls; underscore names are excluded; same-name radios group within form.",
+      "evidence": [
+        "catalogue.rs:839-864",
+        "runtime.rs:136-161"
+      ],
+      "status": "source_confirmed; native_detailed_case_verified",
+      "verification": "Exact form and Profile request fields; repeated names stay arrays."
+    },
+    {
+      "property": "pattern",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "runtime_constraint",
+      "behavior": "Supported HTML-v-compatible syntax validates submitted text. Exotic v set operations, Unicode property escapes, and quoted sets return explicit unsupported-pattern error.",
+      "evidence": [
+        "runtime.rs:664-677",
+        "runtime.rs:815-899"
+      ],
+      "status": "source_confirmed; native_detailed_case_verified",
+      "verification": "Bad pattern value blocks action; valid replacement submits. This covers the supported pattern grammar."
+    },
+    {
+      "property": "placeholder",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "runtime_control_state",
+      "behavior": "Supplies and updates Ely TextInput placeholder.",
+      "evidence": [
+        "catalogue.rs:1121-1123",
+        "catalogue.rs:1172-1176",
+        "catalogue.rs:4315-4318"
+      ],
+      "status": "source_confirmed; native_property_variation_not_separately_asserted",
+      "verification": "Covered by source review and applicable Rust tests. Catalogue rendering alone does not verify each property value or VoiceOver behavior."
+    },
+    {
+      "property": "readonly",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "runtime_control_state",
+      "behavior": "Renders selectable read-only text/copy, disables mutations, retains submission values, and skips validation.",
+      "evidence": [
+        "catalogue.rs:1377-1380",
+        "catalogue.rs:1468-1471",
+        "catalogue.rs:3859-3903",
+        "runtime.rs:541-549"
+      ],
+      "status": "source_confirmed; native_detailed_case_verified",
+      "verification": "Native editing does not change readonly/disabled values."
+    },
+    {
+      "property": "required",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "runtime_constraint",
+      "behavior": "Marks visible/semantic metadata required, validates values, and validates named required radios as a group.",
+      "evidence": [
+        "catalogue.rs:1147-1170",
+        "catalogue.rs:3850-3855",
+        "runtime.rs:522-610",
+        "runtime.rs:639-646"
+      ],
+      "status": "source_confirmed; native_property_variation_not_separately_asserted",
+      "verification": "Covered by source review and applicable Rust tests. Catalogue rendering alone does not verify each property value or VoiceOver behavior."
+    },
+    {
+      "property": "role",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "accessibility_metadata",
+      "behavior": "textbox, searchbox, combobox, spinbutton map to custom Ely roles; other role values map to none.",
+      "evidence": [
+        "catalogue.rs:1154-1170"
+      ],
+      "status": "source_confirmed; native_property_variation_not_separately_asserted",
+      "verification": "Covered by source review and applicable Rust tests. Catalogue rendering alone does not verify each property value or VoiceOver behavior."
+    },
+    {
+      "property": "size",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "runtime_control_state",
+      "behavior": "sm/lg select control size; positive integer sets visual minimum string width, capped at 256.",
+      "evidence": [
+        "catalogue.rs:3911-3926"
+      ],
+      "status": "source_confirmed; native_property_variation_not_separately_asserted",
+      "verification": "Covered by source review and applicable Rust tests. Catalogue rendering alone does not verify each property value or VoiceOver behavior."
+    },
+    {
+      "property": "spellcheck",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "mobile_native_trait",
+      "behavior": "Maps to suggestions and UIKit spellCheckingType.",
+      "evidence": [
+        "input_settings.rs:53-56",
+        "ios/window.rs:1224-1240"
+      ],
+      "status": "source_confirmed; native_detailed_case_verified",
+      "verification": "14 native keyboard/assistance cases."
+    },
+    {
+      "property": "step",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "runtime_constraint",
+      "behavior": "Positive numeric step is validated against min or zero; date step uses date constraint validation.",
+      "evidence": [
+        "runtime.rs:693-695",
+        "runtime.rs:746-798"
+      ],
+      "status": "source_confirmed; native_property_variation_not_separately_asserted",
+      "verification": "Covered by source review and applicable Rust tests. Catalogue rendering alone does not verify each property value or VoiceOver behavior."
+    },
+    {
+      "property": "tabIndex",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "runtime_focus",
+      "behavior": "Negative excludes from tab order; positive precedes zero; value is sent to custom Ely accessibility metadata and drives next/previous.",
+      "evidence": [
+        "catalogue.rs:1080-1092",
+        "catalogue.rs:1163-1169",
+        "catalogue.rs:1199-1216",
+        "catalogue.rs:4339-4343"
+      ],
+      "status": "source_confirmed; native_detailed_case_verified",
+      "verification": "Rust negative-tab and focus-order regressions; native positive-index Next/Previous case."
+    },
+    {
+      "property": "title",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "runtime_label_fallback",
+      "behavior": "Fallback label after label and ariaLabel; no separate native tooltip/title mapping.",
+      "evidence": [
+        "catalogue.rs:4731-4739",
+        "catalogue.rs:4863-4867"
+      ],
+      "status": "source_confirmed; native_property_variation_not_separately_asserted",
+      "verification": "Covered by source review and applicable Rust tests. Catalogue rendering alone does not verify each property value or VoiceOver behavior."
+    },
+    {
+      "property": "type",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "conditional_type_semantics",
+      "behavior": "file, hidden, checkbox/radio, and date choose dedicated renderers. Text types configure secure/keyboard/content traits and runtime email/URL/number/range/date validation. Canonical EmailInput, UrlInput, PhoneInput, NumberInput, SearchInput, PasswordInput infer a fallback type when absent.",
+      "evidence": [
+        "catalogue.rs:1370-1501",
+        "catalogue.rs:4251-4269",
+        "input_settings.rs:23-36",
+        "runtime.rs:612-624",
+        "runtime.rs:679-695"
+      ],
+      "status": "source_confirmed; native_detailed_case_verified",
+      "verification": "Canonical keyboard types, secure input, checkbox, actual Radio, date submission, file input."
+    },
+    {
+      "property": "value",
+      "declaredBy": [
+        "forms/Input",
+        "basic/input"
+      ],
+      "classification": "runtime_control_state",
+      "behavior": "Seeds text, choice, and date state; changed text updates state; submission reads current state before declared value.",
+      "evidence": [
+        "catalogue.rs:1129-1131",
+        "catalogue.rs:1192-1197",
+        "catalogue.rs:1468-1499",
+        "runtime.rs:143-161"
+      ],
+      "status": "source_confirmed; native_detailed_case_verified",
+      "verification": "Actual key input, Korean composition, choices, native pickers, form requests and Profile save request."
+    },
+    {
+      "property": "width",
+      "declaredBy": [
+        "forms/Input"
+      ],
+      "classification": "runtime_control_state",
+      "behavior": "Applies finite positive px width.",
+      "evidence": [
+        "catalogue.rs:3958-3963"
+      ],
+      "status": "source_confirmed; native_property_variation_not_separately_asserted",
+      "verification": "Covered by source review and applicable Rust tests. Catalogue rendering alone does not verify each property value or VoiceOver behavior."
+    }
+  ],
+  "remainingVerification": [
+    "Physical camera/video/microphone capture and permission outcomes; simulator exposes camera UI but produces no captured frame.",
+    "Full VoiceOver traversal, editable-control classification, selection and touch copy/paste, hardware keyboard. GPUI virtual text inputs remain AXOther to XCTest.",
+    "Dashboard drag and resize on touch; this run verifies actual registered-tile rendering and Profile switch/save only.",
+    "Individual native variations for entries marked native_property_variation_not_separately_asserted.",
+    "Unsupported JavaScript v-mode pattern string sets and Unicode property syntax return an explicit validation error; full browser pattern parity is not implemented."
+  ]
+}

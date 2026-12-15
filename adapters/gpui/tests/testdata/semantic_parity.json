@@ -1,0 +1,241 @@
+{
+  "data": {
+    "items": [
+      {
+        "id": "alpha",
+        "name": "Ada",
+        "enabled": true
+      },
+      {
+        "id": "beta",
+        "name": "Grace",
+        "enabled": false
+      }
+    ]
+  },
+  "resolved": [
+    {
+      "id": "screen-root",
+      "controlID": "sdui-internal-810cf14aad87fc1d6e77847e88e9f4188e47a1ab481aae9699024a43f2c48c7b",
+      "type": "region",
+      "props": {
+        "label": "Semantic parity"
+      },
+      "children": [
+        {
+          "id": "target-region",
+          "controlID": "sdui-internal-3a95326f3c79dfa91a86e5eb6007163c391a6825ccee25c853996b9895783235",
+          "type": "region",
+          "props": {
+            "label": "Target"
+          }
+        },
+        {
+          "id": "sdui-repeat-bc8a597ef1d6b2c0e82703d1e3715a62a008b8895111767cb9fc170c12894519",
+          "controlID": "sdui-internal-17f7314632675bba998f7c4dde5c1934a466a024e0f19a4e98570e0aa52e8d0a",
+          "type": "fixture-card",
+          "props": {
+            "title": "Ada"
+          },
+          "children": [
+            {
+              "id": "sdui-repeat-5565bd8c3983f7361a62373d09d535bca1887aec1b05f73cec80d6c13804b431",
+              "controlID": "sdui-internal-1db8db01c978c169735dd480b161307f4bba299e2cd13bf550c917528117a8cc",
+              "type": "text",
+              "props": {
+                "text": "Ada"
+              }
+            },
+            {
+              "id": "sdui-repeat-c406e783c19d8c16565ee1b9af3bd36fdc2a943fcb2d44f5db42abf6a415a26e",
+              "controlID": "sdui-internal-907f7389b6e897d7368c4cdd3199283973f5aa881786cd902a76542156622c87",
+              "type": "notice",
+              "props": {
+                "text": "Enabled",
+                "urgent": false
+              }
+            },
+            {
+              "id": "sdui-repeat-9416e885feb3b174de4d471890c6f3ca3a16fd2224de4e8c2aefd06f23543f2f",
+              "controlID": "sdui-internal-de453b10f45feb43437cab92168a14a10e38590e38fabad9b7f588656f5f7202",
+              "type": "button",
+              "props": {
+                "disabled": false,
+                "label": "Open",
+                "size": "default",
+                "type": "button",
+                "variant": "default"
+              },
+              "events": [
+                {
+                  "on": "click",
+                  "action": "open-row",
+                  "target": "target-region"
+                }
+              ]
+            }
+          ],
+          "slots": {
+            "footer": [
+              {
+                "id": "sdui-repeat-10db4a97701ddf6126a8a93c3fb286806133dc79558f36aafbc87f1e5748dbec",
+                "controlID": "sdui-internal-fecc6d4a7cb516bf82740da0a82043f28ac4e931ae38b7e56bf3772b56ae2a73",
+                "type": "text",
+                "props": {
+                  "text": "From slot"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "sdui-repeat-287a6f772cc02223902a495d5e0b18011931742a79f5d786fea20cb5500d590c",
+          "controlID": "sdui-internal-884e70e17665ae9fea3d6bd0074b818c6dc2ede410461102281134a08328b3c6",
+          "type": "fixture-card",
+          "props": {
+            "title": "Grace"
+          },
+          "children": [
+            {
+              "id": "sdui-repeat-7481ba832ee2a4a50d8e24d0bc3c50008b9c53d4857f2db7009a02930798590d",
+              "controlID": "sdui-internal-24f5ba9a52d4657f648bd84c067c03b839b07ddc9262bed1a7711e08681cf1ac",
+              "type": "text",
+              "props": {
+                "text": "Grace"
+              }
+            },
+            {
+              "id": "sdui-repeat-e31aed5e8a6c4ad461c63155a67f86d1a6bf9c53080c5c43b91964ab758d0093",
+              "controlID": "sdui-internal-cb9ebe89d8a7a611ee3d45c4b5d67f841aa0d9eafff5c79e86264c532164281d",
+              "type": "button",
+              "props": {
+                "disabled": false,
+                "label": "Open",
+                "size": "default",
+                "type": "button",
+                "variant": "default"
+              },
+              "events": [
+                {
+                  "on": "click",
+                  "action": "open-row",
+                  "target": "target-region"
+                }
+              ]
+            }
+          ],
+          "slots": {
+            "footer": [
+              {
+                "id": "sdui-repeat-c146ea445a182e7af3e5df5c78af293cc594c2ea3046e5c7515fc17080c013bf",
+                "controlID": "sdui-internal-8a9d8b21be9a4a6483bc3a1415405f907534132234b378ba1eb973e9912dea22",
+                "type": "text",
+                "props": {
+                  "text": "From slot"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "source": {
+    "version": "1",
+    "id": "semantic-parity",
+    "templates": {
+      "row": {
+        "params": {
+          "enabled": {
+            "type": "boolean",
+            "required": true
+          },
+          "title": {
+            "type": "string",
+            "required": true
+          }
+        },
+        "root": {
+          "id": "row-card",
+          "type": "fixture-card",
+          "bindings": {
+            "title": "/@params/title"
+          },
+          "children": [
+            {
+              "id": "row-name",
+              "type": "text",
+              "bindings": {
+                "text": "/@params/title"
+              }
+            },
+            {
+              "id": "enabled-note",
+              "type": "notice",
+              "props": {
+                "text": "Enabled"
+              },
+              "when": {
+                "op": "eq",
+                "path": "/@params/enabled",
+                "value": true
+              }
+            },
+            {
+              "id": "open-row",
+              "type": "button",
+              "props": {
+                "label": "Open"
+              },
+              "event": {
+                "on": "click",
+                "action": "open-row",
+                "target": "target-region"
+              }
+            }
+          ],
+          "slots": {
+            "footer": [
+              {
+                "id": "row-footer",
+                "type": "text",
+                "props": {
+                  "text": "From slot"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "root": {
+      "id": "screen-root",
+      "type": "region",
+      "props": {
+        "label": "Semantic parity"
+      },
+      "children": [
+        {
+          "id": "target-region",
+          "type": "region",
+          "props": {
+            "label": "Target"
+          }
+        },
+        {
+          "id": "repeated-row",
+          "use": "row",
+          "paramBindings": {
+            "enabled": "/@vars/item/enabled",
+            "title": "/@vars/item/name"
+          },
+          "repeat": {
+            "items": "items",
+            "as": "item",
+            "key": "/id"
+          }
+        }
+      ]
+    }
+  }
+}

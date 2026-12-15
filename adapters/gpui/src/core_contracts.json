@@ -1,0 +1,290 @@
+[
+  {
+    "name": "button",
+    "properties": {
+      "disabled": {
+        "type": "boolean",
+        "default": false
+      },
+      "label": {
+        "type": "string",
+        "required": true
+      },
+      "name": {
+        "type": "string",
+        "format": "field-name"
+      },
+      "size": {
+        "type": "string",
+        "default": "default",
+        "enum": [
+          "default",
+          "xs",
+          "sm",
+          "lg"
+        ]
+      },
+      "type": {
+        "type": "string",
+        "default": "button",
+        "enum": [
+          "button",
+          "submit",
+          "reset"
+        ]
+      },
+      "value": {
+        "type": "string"
+      },
+      "variant": {
+        "type": "string",
+        "default": "default",
+        "enum": [
+          "default",
+          "primary",
+          "secondary",
+          "outline",
+          "ghost",
+          "destructive"
+        ]
+      }
+    },
+    "events": [
+      "click"
+    ]
+  },
+  {
+    "name": "checkbox",
+    "properties": {
+      "checked": {
+        "type": "boolean",
+        "default": false
+      },
+      "disabled": {
+        "type": "boolean",
+        "default": false
+      },
+      "label": {
+        "type": "string",
+        "required": true
+      },
+      "name": {
+        "type": "string",
+        "required": true,
+        "format": "field-name"
+      },
+      "value": {
+        "type": "string"
+      }
+    },
+    "events": [
+      "change"
+    ]
+  },
+  {
+    "name": "form",
+    "container": "form",
+    "properties": {
+      "label": {
+        "type": "string"
+      }
+    },
+    "events": [
+      "submit"
+    ]
+  },
+  {
+    "name": "input",
+    "properties": {
+      "disabled": {
+        "type": "boolean",
+        "default": false
+      },
+      "label": {
+        "type": "string",
+        "required": true
+      },
+      "multiple": {
+        "type": "boolean",
+        "default": false
+      },
+      "name": {
+        "type": "string",
+        "required": true,
+        "format": "field-name"
+      },
+      "placeholder": {
+        "type": "string"
+      },
+      "readonly": {
+        "type": "boolean",
+        "default": false
+      },
+      "required": {
+        "type": "boolean",
+        "default": false
+      },
+      "type": {
+        "type": "string",
+        "default": "text",
+        "enum": [
+          "text",
+          "email",
+          "search",
+          "tel",
+          "number",
+          "password",
+          "date",
+          "file",
+          "hidden"
+        ]
+      },
+      "value": {
+        "type": "string"
+      }
+    },
+    "events": [
+      "change"
+    ]
+  },
+  {
+    "name": "notice",
+    "properties": {
+      "text": {
+        "type": "string",
+        "required": true
+      },
+      "title": {
+        "type": "string"
+      },
+      "urgent": {
+        "type": "boolean",
+        "default": false
+      }
+    }
+  },
+  {
+    "name": "region",
+    "container": "region",
+    "properties": {
+      "label": {
+        "type": "string"
+      }
+    }
+  },
+  {
+    "name": "select",
+    "properties": {
+      "disabled": {
+        "type": "boolean",
+        "default": false
+      },
+      "label": {
+        "type": "string",
+        "required": true
+      },
+      "name": {
+        "type": "string",
+        "required": true,
+        "format": "field-name"
+      },
+      "options": {
+        "type": "array",
+        "required": true,
+        "items": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string",
+              "required": true
+            },
+            "value": {
+              "type": "string",
+              "required": true
+            }
+          }
+        },
+        "maxItems": 64
+      },
+      "value": {
+        "type": "string"
+      }
+    },
+    "events": [
+      "change"
+    ]
+  },
+  {
+    "name": "stack",
+    "container": "stack",
+    "properties": {
+      "align": {
+        "type": "string",
+        "default": "stretch",
+        "enum": [
+          "start",
+          "center",
+          "end",
+          "stretch"
+        ]
+      },
+      "direction": {
+        "type": "string",
+        "default": "column",
+        "enum": [
+          "column",
+          "row"
+        ]
+      },
+      "gap": {
+        "type": "string",
+        "default": "md",
+        "enum": [
+          "none",
+          "xs",
+          "sm",
+          "md",
+          "lg"
+        ]
+      }
+    }
+  },
+  {
+    "name": "switch",
+    "properties": {
+      "checked": {
+        "type": "boolean",
+        "default": false
+      },
+      "disabled": {
+        "type": "boolean",
+        "default": false
+      },
+      "label": {
+        "type": "string",
+        "required": true
+      },
+      "name": {
+        "type": "string",
+        "required": true,
+        "format": "field-name"
+      },
+      "value": {
+        "type": "string"
+      }
+    },
+    "events": [
+      "change",
+      "ely:change"
+    ]
+  },
+  {
+    "name": "text",
+    "properties": {
+      "text": {
+        "type": "string",
+        "required": true
+      }
+    }
+  }
+]

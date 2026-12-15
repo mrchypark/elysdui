@@ -258,7 +258,119 @@ func banned(key string, root bool) string {
 	}
 	return ""
 }
+
+// connectionManagerDevtools adds the browser-owned connection draft and test
+// result that the ConnectionManager source consumes outside its Go template.
+func connectionManagerDevtools(full *Property, a *analysis) {
+	if a.fixed["Chapter"] != "devtools" || a.fixed["Kind"] != "ConnectionManager" {
+		return
+	}
+	devtools, ok := full.Properties["Devtools"]
+	if !ok || devtools.Type != "object" {
+		return
+	}
+	connections, ok := devtools.Properties["connections"]
+	if !ok || connections.Items == nil {
+		return
+	}
+	devtools.Properties["editing"] = *connections.Items
+	devtools.Properties["test"] = Property{Type: "object", Properties: map[string]Property{
+		"state": {Type: "string"},
+		"ms":    {Type: "number"},
+		"error": {Type: "string"},
+	}}
+	full.Properties["Devtools"] = devtools
+	for _, path := range []string{"Devtools.editing", "Devtools.test"} {
+		a.refs[path] = &access{hints: map[string]bool{"object": true}, formats: map[string]bool{}, whole: true}
+	}
+}
+
+// tableStructureEditorDevtools adds the two editable field values that the
+// browser TableStructureEditor keeps in its local table state.
+func tableStructureEditorDevtools(full *Property, a *analysis) {
+	if a.fixed["Chapter"] != "devtools" || a.fixed["Kind"] != "TableStructureEditor" {
+		return
+	}
+	devtools, ok := full.Properties["Devtools"]
+	if !ok || devtools.Type != "object" {
+		return
+	}
+	fields, ok := devtools.Properties["fields"]
+	if !ok || fields.Items == nil || fields.Items.Type != "object" {
+		return
+	}
+	item := *fields.Items
+	if item.Properties == nil {
+		item.Properties = map[string]Property{}
+	}
+	item.Properties["nullable"] = Property{Type: "boolean"}
+	item.Properties["default"] = Property{Type: "string"}
+	fields.Items = &item
+	devtools.Properties["fields"] = fields
+	full.Properties["Devtools"] = devtools
+	for _, path := range []string{"Devtools.fields.*.nullable", "Devtools.fields.*.default"} {
+		a.refs[path] = &access{hints: map[string]bool{}, formats: map[string]bool{}, whole: true}
+	}
+}
+
+// whiteboardCanvasScene adds the persisted drawing and edit-state values read
+// by the browser Whiteboard renderer without opening arbitrary shape data.
+func whiteboardCanvasScene(full *Property, a *analysis) {
+	if a.fixed["Chapter"] != "canvas" || a.fixed["Kind"] != "Whiteboard" {
+		return
+	}
+	scene, ok := full.Properties["CanvasScene"]
+	if !ok || scene.Type != "object" {
+		return
+	}
+	shapes, ok := scene.Properties["shapes"]
+	if !ok || shapes.Items == nil || shapes.Items.Type != "object" {
+		return
+	}
+	shape := *shapes.Items
+	if shape.Properties == nil {
+		shape.Properties = map[string]Property{}
+	}
+	shape.Properties["points"] = Property{Type: "array", Items: &Property{Type: "object", Properties: map[string]Property{
+		"x": {Type: "number"},
+		"y": {Type: "number"},
+	}}}
+	shape.Properties["stroke"] = Property{Type: "number"}
+	shape.Properties["hidden"] = Property{Type: "boolean"}
+	shape.Properties["locked"] = Property{Type: "boolean"}
+	for _, coordinate := range []string{"x", "y", "w", "h"} {
+		shape.Properties[coordinate] = Property{Type: "number"}
+	}
+	shapes.Items = &shape
+	scene.Properties["shapes"] = shapes
+	scene.Properties["view"] = Property{Type: "object", Properties: map[string]Property{
+		"x":    {Type: "number"},
+		"y":    {Type: "number"},
+		"zoom": {Type: "number"},
+	}}
+	full.Properties["CanvasScene"] = scene
+	for _, path := range []string{
+		"CanvasScene.shapes.*.points.*.x",
+		"CanvasScene.shapes.*.points.*.y",
+		"CanvasScene.shapes.*.stroke",
+		"CanvasScene.shapes.*.hidden",
+		"CanvasScene.shapes.*.locked",
+		"CanvasScene.shapes.*.x",
+		"CanvasScene.shapes.*.y",
+		"CanvasScene.shapes.*.w",
+		"CanvasScene.shapes.*.h",
+		"CanvasScene.view.x",
+		"CanvasScene.view.y",
+		"CanvasScene.view.zoom",
+	} {
+		a.refs[path] = &access{hints: map[string]bool{}, formats: map[string]bool{}, whole: true}
+	}
+}
+
 func schemaFor(full Property, a *analysis, allowHTML bool) (map[string]Property, []Exclusion, error) {
+	connectionManagerDevtools(&full, a)
+	tableStructureEditorDevtools(&full, a)
+	whiteboardCanvasScene(&full, a)
 	for _, path := range a.paths() {
 		full = ensure(full, strings.Split(path, "."), hintType(a.refs[path]))
 	}
@@ -273,6 +385,14 @@ func schemaFor(full Property, a *analysis, allowHTML bool) (map[string]Property,
 		p.Type = "array"
 		p.Items = &Property{Type: "number"}
 		full.Properties["Remaining"] = p
+	}
+	// ThemeEditor sliders accept quarter-step radius and twentieth-step font scale values.
+	if a.fixed["Chapter"] == "theme" && a.fixed["Kind"] == "ThemeEditor" {
+		for _, key := range []string{"Radius", "FontScale"} {
+			p := full.Properties[key]
+			p.Type = "number"
+			full.Properties[key] = p
+		}
 	}
 	excluded := []Exclusion{}
 	var walk func(Property, string, bool) (Property, error)

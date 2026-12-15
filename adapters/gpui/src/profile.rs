@@ -248,6 +248,10 @@ pub fn is_valid_field_name(name: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || *b == b'_')
 }
 
+fn is_bounded_string(value: &str) -> bool {
+    value.len() <= MAX_STRING_BYTES
+}
+
 /// Reject duplicate object keys (including escaped forms) and excessive JSON nesting
 /// before serde parses values.
 pub fn reject_ambiguous_json(bytes: &[u8]) -> Result<(), ProtocolFailure> {
@@ -375,15 +379,19 @@ pub fn decode_envelope(bytes: &[u8]) -> Result<ProfileEnvelope, ProtocolFailure>
         ));
     }
     reject_ambiguous_json(bytes)?;
-    let value: Value = serde_json::from_slice(bytes)
+    #[derive(Deserialize)]
+    struct RegionProbe {
+        region: Value,
+    }
+    let probe: RegionProbe = serde_json::from_slice(bytes)
         .map_err(|e| ProtocolFailure::new(format!("Invalid JSON response: {e}")))?;
-    let Some(region) = value.get("region").filter(|v| v.is_object()) else {
+    if !probe.region.is_object() {
         return Err(ProtocolFailure::new(
             "The response does not contain a replacement region.",
         ));
-    };
-    preflight_value_tree(region)?;
-    let envelope: ProfileEnvelope = serde_json::from_value(value)
+    }
+    preflight_value_tree(&probe.region)?;
+    let envelope: ProfileEnvelope = serde_json::from_slice(bytes)
         .map_err(|e| ProtocolFailure::new(format!("Invalid profile envelope: {e}")))?;
     validate_envelope(&envelope)?;
     Ok(envelope)
@@ -430,11 +438,12 @@ pub fn validate_envelope(envelope: &ProfileEnvelope) -> Result<(), ProtocolFailu
         || envelope
             .fields
             .iter()
-            .any(|(k, v)| !is_valid_field_name(k) || v.len() > MAX_STRING_BYTES)
+            .any(|(k, v)| !is_valid_field_name(k) || !is_bounded_string(v))
         || envelope
             .errors
             .iter()
-            .any(|(k, v)| !envelope.fields.contains_key(k) || v.len() > MAX_STRING_BYTES)
+            .any(|(k, v)| !envelope.fields.contains_key(k) || !is_bounded_string(v))
+        || !is_bounded_string(&envelope.message)
         || envelope
             .acknowledged_edits
             .iter()
@@ -551,6 +560,24 @@ pub fn validate_envelope(envelope: &ProfileEnvelope) -> Result<(), ProtocolFailu
                     ));
                 }
             }
+            "text" => {
+                if !node.props.text.as_deref().is_some_and(is_bounded_string) {
+                    return Err(ProtocolFailure::new(
+                        "A text component is missing bounded text.",
+                    ));
+                }
+            }
+            "notice" => {
+                if !node.props.text.as_deref().is_some_and(is_bounded_string)
+                    || node
+                        .props
+                        .title
+                        .as_deref()
+                        .is_some_and(|title| !is_bounded_string(title))
+                {
+                    return Err(ProtocolFailure::new("A notice contains unbounded text."));
+                }
+            }
             "input" | "switch" | "checkbox" | "select" => {
                 let Some(name) = node.props.name.as_deref() else {
                     return Err(ProtocolFailure::new(
@@ -560,6 +587,16 @@ pub fn validate_envelope(envelope: &ProfileEnvelope) -> Result<(), ProtocolFailu
                 if form != Some("profile-form")
                     || !envelope.fields.contains_key(name)
                     || node.props.label.is_none()
+                    || node
+                        .props
+                        .label
+                        .as_deref()
+                        .is_none_or(|label| !is_bounded_string(label))
+                    || node
+                        .props
+                        .placeholder
+                        .as_deref()
+                        .is_some_and(|placeholder| !is_bounded_string(placeholder))
                     || node.props.input_type.as_deref().unwrap_or("text") != "text"
                     || node.props.multiple == Some(true)
                     || !inputs.insert(name.to_owned())
@@ -594,12 +631,12 @@ pub fn validate_envelope(envelope: &ProfileEnvelope) -> Result<(), ProtocolFailu
                         || node.props.variant.is_some()
                         || node.props.size.is_some()
                         || label.is_empty()
-                        || label.len() > MAX_STRING_BYTES
+                        || !is_bounded_string(label)
                         || node
                             .props
                             .value
                             .as_ref()
-                            .is_some_and(|v| v.len() > MAX_STRING_BYTES)
+                            .is_some_and(|v| !is_bounded_string(v))
                     {
                         return Err(ProtocolFailure::new(
                             "Unsupported selection control properties.",
@@ -627,8 +664,8 @@ pub fn validate_envelope(envelope: &ProfileEnvelope) -> Result<(), ProtocolFailu
                         for opt in options {
                             if opt.value.is_empty()
                                 || opt.label.is_empty()
-                                || opt.value.len() > MAX_STRING_BYTES
-                                || opt.label.len() > MAX_STRING_BYTES
+                                || !is_bounded_string(&opt.value)
+                                || !is_bounded_string(&opt.label)
                                 || !opt_values.insert(opt.value.as_str())
                             {
                                 return Err(ProtocolFailure::new(
@@ -650,6 +687,11 @@ pub fn validate_envelope(envelope: &ProfileEnvelope) -> Result<(), ProtocolFailu
                 let size = node.props.size.as_deref().unwrap_or("default");
                 if form != Some("profile-form")
                     || node.props.label.is_none()
+                    || node
+                        .props
+                        .label
+                        .as_deref()
+                        .is_none_or(|label| !is_bounded_string(label))
                     || node.props.input_type.as_deref() != Some("submit")
                     || !matches!(
                         variant,
@@ -659,13 +701,6 @@ pub fn validate_envelope(envelope: &ProfileEnvelope) -> Result<(), ProtocolFailu
                 {
                     return Err(ProtocolFailure::new(
                         "Only the registered form submit button is supported.",
-                    ));
-                }
-            }
-            "text" | "notice" => {
-                if node.props.text.is_none() {
-                    return Err(ProtocolFailure::new(
-                        "A text component is missing its text.",
                     ));
                 }
             }
@@ -716,6 +751,7 @@ pub struct ProfileState {
     drafts: BTreeMap<String, String>,
     edit_revisions: BTreeMap<String, i64>,
     field_errors: BTreeMap<String, String>,
+    issued_request_ids: BTreeSet<String>,
     pending: Option<PendingRequest>,
     phase: RequestPhase,
     failure_message: Option<String>,
@@ -736,6 +772,7 @@ impl ProfileState {
             drafts: BTreeMap::new(),
             edit_revisions: BTreeMap::new(),
             field_errors: BTreeMap::new(),
+            issued_request_ids: BTreeSet::new(),
             pending: None,
             phase: RequestPhase::Idle,
             failure_message: None,
@@ -811,9 +848,15 @@ impl ProfileState {
                 "Reloading discards local edits. Confirm reload first.",
             ));
         }
+        let request_id = request_id.into();
+        if !self.issued_request_ids.insert(request_id.clone()) {
+            return Err(ProtocolFailure::new(
+                "A fresh load request must use a new request ID.",
+            ));
+        }
         let request = PendingRequest {
             kind: PendingKind::Load,
-            request_id: request_id.into(),
+            request_id,
             csrf_token: None,
             body: None,
         };
@@ -875,6 +918,11 @@ impl ProfileState {
             ));
         }
         let request_id = request_id.into();
+        if !self.issued_request_ids.insert(request_id.clone()) {
+            return Err(ProtocolFailure::new(
+                "A fresh save request must use a new request ID.",
+            ));
+        }
         let save = SaveRequest::from_envelope(
             envelope,
             request_id.clone(),
@@ -922,7 +970,10 @@ impl ProfileState {
         }
     }
 
-    pub fn receive(&mut self, response: ProfileEnvelope) -> Result<Acceptance, ProtocolFailure> {
+    pub fn receive(
+        &mut self,
+        mut response: ProfileEnvelope,
+    ) -> Result<Acceptance, ProtocolFailure> {
         let Some(pending) = self.pending.clone() else {
             return Ok(Acceptance::Ignored);
         };
@@ -1011,7 +1062,18 @@ impl ProfileState {
                         }
                     }
                 }
-                self.baseline = response.fields.clone();
+                let current = self.envelope.as_ref();
+                let retains_current_baseline = response.status == ResponseStatus::Conflict
+                    && current.is_some_and(|current| {
+                        response.session_id == current.session_id
+                            && response.data_version == current.data_version
+                    });
+                if !retains_current_baseline {
+                    self.baseline = response.fields.clone();
+                } else if let Some(current) = current {
+                    response.region = current.region.clone();
+                    response.csrf_token = current.csrf_token.clone();
+                }
                 self.field_errors = response
                     .errors
                     .iter()
