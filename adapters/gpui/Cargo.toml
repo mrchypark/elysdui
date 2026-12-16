@@ -16,6 +16,7 @@ runtime_shaders = ["ely-gpui-component/runtime_shaders"]
 test-support = ["ely-gpui-component/test-support"]
 
 [dependencies]
+gpui-kit = { version = "=1.0.0", default-features = false, features = ["component", "gpui-fast"] }
 ely-gpui-component = { git = "https://github.com/mrchypark/Ely-GPUI-Components", rev = "682909b88e1b939c5e383ee766c9f5fdd9b29482", default-features = false }
 base64 = "0.22"
 flate2 = "1"

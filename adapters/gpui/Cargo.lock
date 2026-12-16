@@ -1676,6 +1676,7 @@ dependencies = [
  "fixed_decimal",
  "flate2",
  "gpui-fast",
+ "gpui-kit",
  "gpui-liveplot",
  "icu_calendar",
  "icu_datetime",

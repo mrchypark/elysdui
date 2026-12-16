@@ -35,5 +35,7 @@ fn catalogue_dispatch_audit_records_every_fixture(cx: &mut TestAppContext) {
             "genericFamilyRenderer":generic,"hidden":fixture.props.get("hidden").and_then(Value::as_bool).unwrap_or(false)}));
     }
     assert_eq!(records.len(), fixtures.len());
+    let generic: Vec<_> = records.iter().filter(|r| r["genericFamilyRenderer"] == true).collect();
     std::fs::write(report, serde_json::to_vec_pretty(&records).unwrap()).unwrap();
+    assert!(generic.is_empty(), "Missing dedicated mappings: {generic:?}");
 }

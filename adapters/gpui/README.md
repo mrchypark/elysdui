@@ -108,3 +108,38 @@ model cannot retain.
 Semantic parity fixtures and core contracts are generated from the Go core.
 Verify their freshness from the repository root with
 `go run scripts/ci/gpui-semantic-fixtures.go -check`.
+
+## Ely and GPUI Kit
+
+Install an asset source that serves Ely before Kit, for example
+`ely_gpui_component::Assets::before(gpui_kit::assets::Assets)` with Kit's
+`assets` feature. Call `elysdui_gpui::init(cx)?` once before opening a
+window. Wrap the view in Kit's component Root. Use
+`elysdui_gpui::set_design_mode(mode, cx)` on appearance changes. Each
+library keeps its own palette. The host owns touch mode, reduced motion
+and system text scaling. See the iOS validation host for the complete setup.
+
+Core buttons use Ely control sizes. Both xs and sm select Sm because Ely
+has three control sizes. The default selects Md and lg selects Lg. Ely
+still applies its touch minimum.
+
+## Checking upstream API changes
+
+After fetching the locked dependencies, run `sh scripts/check_api.sh`
+with the CI Rust toolchain on macOS. The audit uses rustdoc JSON for the
+enabled features of Ely, Kit and GPUI Component. Kit reexports component
+types. Each type is counted in the crate that defines it.
+
+The report compares public structs implementing Render, RenderOnce,
+Element or IntoElement and their public inherent method names. Candidate
+contracts use normalized names and primary aliases. Unmatched methods
+include constructors, imperative operations and helpers. Review candidates
+against the renderer and exercise the relevant behaviors before accepting
+a baseline change. Trait extensions, method signatures and platform-only
+APIs outside this build need separate review. A name match alone does not
+establish behavior.
+
+Review the diff, then copy target/gpui-api.json to scripts/api-baseline.json
+when changes are intentional. The integration runner also checks that the
+catalogue fixtures avoid the generic family renderer and saves the dispatch
+report next to the suite report.

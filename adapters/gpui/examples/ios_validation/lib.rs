@@ -658,20 +658,10 @@ impl Render for ValidationHost {
     }
 }
 
-fn set_design_mode(mode: Mode, cx: &mut App) {
-    use gpui_kit::component::theme::{Theme as KitTheme, ThemeMode};
-    let kit_mode = match mode {
-        Mode::Light => ThemeMode::Light,
-        Mode::Dark => ThemeMode::Dark,
-    };
-    KitTheme::change(kit_mode, None, cx);
-    Theme::set_mode_now(mode, cx);
-}
+use elysdui_gpui::set_design_mode;
 
 fn open_window(cx: &mut App) {
-    // Kit probes installed fonts at startup. Register Ely’s embedded families first.
-    ely_gpui_component::init(cx).expect("initialize embedded Ely assets");
-    gpui_kit::init(cx);
+    elysdui_gpui::init(cx).expect("initialize Ely and Kit");
     Theme::update(cx, |theme| {
         theme.touch_mode = true;
         theme.reduced_motion = std::env::var("SDUI_REDUCED_MOTION").is_ok_and(|value| value == "1");
