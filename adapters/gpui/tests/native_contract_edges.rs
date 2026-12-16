@@ -512,3 +512,138 @@ fn native_tool_layer_delete_and_text_callbacks(cx: &mut TestAppContext) {
         assert_eq!(event.value["text"], json!("new"));
     });
 }
+
+#[gpui::test]
+fn native_tool_layer_pointer_tools_emit_select_draw_move_resize_and_link(
+    cx: &mut TestAppContext,
+) {
+    cx.update(init_for_tests);
+    cx.update(gpui_kit::init);
+
+    fn load_tool_layer<'a>(
+        cx: &'a mut TestAppContext,
+        props: Value,
+    ) -> (gpui::Entity<CatalogueView>, &'a mut gpui::VisualTestContext) {
+        let props: BTreeMap<String, Value> = serde_json::from_value(props).expect("tool props");
+        let (view, vcx) = cx.add_window_view(|_, _| CatalogueView::new());
+        vcx.simulate_resize(size(px(390.), px(844.)));
+        vcx.update(|window, cx| {
+            view.update(cx, |view, cx| {
+                view.load_screen(screen("canvas/ToolLayer", &props), window, cx)
+                    .expect("tool layer screen")
+            })
+        });
+        vcx.run_until_parked();
+        (view, vcx)
+    }
+
+    fn drag(
+        vcx: &mut gpui::VisualTestContext,
+        from: gpui::Point<gpui::Pixels>,
+        to: gpui::Point<gpui::Pixels>,
+    ) {
+        vcx.simulate_mouse_move(from, None, Modifiers::none());
+        vcx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+        for step in 1..=4 {
+            let t = step as f32 / 4.0;
+            let at = gpui::point(
+                px(f32::from(from.x) + (f32::from(to.x) - f32::from(from.x)) * t),
+                px(f32::from(from.y) + (f32::from(to.y) - f32::from(from.y)) * t),
+            );
+            vcx.simulate_mouse_move(at, Some(MouseButton::Left), Modifiers::none());
+        }
+        vcx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+        vcx.run_until_parked();
+    }
+
+    fn point_in(
+        bounds: gpui::Bounds<gpui::Pixels>,
+        x: f32,
+        y: f32,
+    ) -> gpui::Point<gpui::Pixels> {
+        gpui::point(bounds.left() + px(x), bounds.top() + px(y))
+    }
+
+    let rect_shape = json!({
+        "key": "rect-1", "name": "Rectangle", "kind": "rect",
+        "x": 45, "y": 45, "width": 110, "height": 68
+    });
+    let (view, vcx) = load_tool_layer(
+        cx,
+        json!({"tool": "select", "zoom": 1, "shapes": [rect_shape]}),
+    );
+    let bounds = vcx
+        .debug_bounds("native-tool-layer")
+        .expect("tool layer bounds");
+    vcx.simulate_click(point_in(bounds, 100., 80.), Modifiers::none());
+    vcx.run_until_parked();
+    vcx.read_entity(&view, |view, _| {
+        let event = view.events().last().expect("select event");
+        assert_eq!(event.component_type, "canvas/ToolLayer");
+        assert_eq!(event.event, "change");
+        assert_eq!(event.value, json!(["rect-1"]));
+    });
+
+    drag(vcx, point_in(bounds, 100., 80.), point_in(bounds, 170., 125.));
+    vcx.read_entity(&view, |view, _| {
+        let event = view.events().last().expect("move event");
+        assert_eq!(event.event, "ely:action");
+        assert_eq!(event.value["action"], "move");
+        assert_eq!(event.value["keys"], json!(["rect-1"]));
+    });
+
+    drag(vcx, point_in(bounds, 155., 113.), point_in(bounds, 180., 133.));
+    vcx.read_entity(&view, |view, _| {
+        let event = view.events().last().expect("resize event");
+        assert_eq!(event.event, "ely:action");
+        assert_eq!(event.value["action"], "resize");
+        assert_eq!(event.value["key"], "rect-1");
+    });
+
+    for (kind, name) in [("rect", "rect"), ("ellipse", "ellipse")] {
+        let (view, vcx) = load_tool_layer(
+            cx,
+            json!({"tool": kind, "zoom": 1, "shapes": [rect_shape]}),
+        );
+        let bounds = vcx
+            .debug_bounds("native-tool-layer")
+            .expect("tool layer bounds");
+        drag(
+            vcx,
+            point_in(bounds, 210., 52.),
+            point_in(bounds, 270., 108.),
+        );
+        vcx.read_entity(&view, |view, _| {
+            let event = view.events().last().expect("draw event");
+            assert_eq!(event.event, "ely:action");
+            assert_eq!(event.value["action"], "draw");
+            assert_eq!(event.value["shape"], name);
+        });
+    }
+
+    let (view, vcx) = load_tool_layer(
+        cx,
+        json!({
+            "tool": "connector", "zoom": 1,
+            "shapes": [
+                {"key": "a", "name": "First", "kind": "rect", "x": 40, "y": 40, "width": 80, "height": 60},
+                {"key": "b", "name": "Second", "kind": "rect", "x": 220, "y": 120, "width": 80, "height": 60}
+            ]
+        }),
+    );
+    let bounds = vcx
+        .debug_bounds("native-tool-layer")
+        .expect("tool layer bounds");
+    drag(
+        vcx,
+        point_in(bounds, 80., 70.),
+        point_in(bounds, 260., 150.),
+    );
+    vcx.read_entity(&view, |view, _| {
+        let event = view.events().last().expect("link event");
+        assert_eq!(event.event, "ely:action");
+        assert_eq!(event.value["action"], "link");
+        assert_eq!(event.value["from"], "a");
+        assert_eq!(event.value["to"], "b");
+    });
+}

@@ -242,6 +242,63 @@ fn mention_action_keeps_handle_and_does_not_change_value(cx: &mut TestAppContext
 }
 
 #[gpui::test]
+fn native_advanced_chart_tap_emits_change(cx: &mut TestAppContext) {
+    cx.update(init_for_tests);
+    cx.update(gpui_kit::init);
+    let (view, vcx) = cx.add_window_view(|_, _| CatalogueView::new());
+    vcx.simulate_resize(gpui::size(px(390.), px(844.)));
+    vcx.update(|window, cx| {
+        view.update(cx, |view, cx| {
+            view.load_screen(
+                screen(
+                    "charts/AdvancedChart",
+                    json!({
+                        "items": [
+                            {"label": "A", "value": 2},
+                            {"label": "B", "value": 4},
+                            {"label": "C", "value": 1}
+                        ],
+                        "showLegend": true,
+                        "showHover": true,
+                        "selectedX": 1,
+                        "revision": 1,
+                        "resetToken": 0
+                    }),
+                ),
+                window,
+                cx,
+            )
+            .expect("native advanced chart screen");
+        });
+    });
+    vcx.run_until_parked();
+    let bounds = vcx
+        .debug_bounds("native-chart")
+        .expect("native advanced chart bounds");
+    let target = gpui::point(
+        bounds.left() + bounds.size.width * 0.84,
+        bounds.top() + px(110.),
+    );
+    vcx.simulate_click(target, Modifiers::none());
+    vcx.run_until_parked();
+    vcx.read_entity(&view, |view, _| {
+        let event = view
+            .events()
+            .iter()
+            .rev()
+            .find(|event| {
+                event.component_type == "charts/AdvancedChart" && event.event == "change"
+            })
+            .expect("chart tap must emit change");
+        assert!(
+            event.value.is_number(),
+            "chart selection must be numeric: {}",
+            event.value
+        );
+    });
+}
+
+#[gpui::test]
 fn ladder_and_dialog_emit_scope_and_payload(cx: &mut TestAppContext) {
     cx.update(init_for_tests);
     for (kind, props, selector, expected) in [

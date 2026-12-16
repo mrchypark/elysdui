@@ -44,13 +44,14 @@ def compare(folder):
     group_baselines = {}
     results = []
     sequences = set()
-    for index, path in enumerate(sorted(folder.glob("[0-9]*.json"), key=lambda p: int(p.stem))):
+    for path in sorted(folder.glob("[0-9]*.json"), key=lambda p: int(p.stem)):
         state = json.loads(path.read_text())
+        index = state["fixture_index"]
         case = state["tested_case"]
         name = case["name"]
         sequence = state["review_sequence"]
         with Image.open(path.with_suffix(".png")) as source:
-            if (int(path.stem) != index or state["fixture_index"] != index
+            if (int(path.stem) != index
                     or name != state["fixture_name"] or sequence in sequences
                     or state.get("error") or state.get("review_error")
                     or not has_marker(source, state, sequence)):

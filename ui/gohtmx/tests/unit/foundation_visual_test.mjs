@@ -39,7 +39,7 @@ assert.doesNotMatch(css,/\.ely-foundation__split-divider\[aria-orientation='vert
 assert.match(css,/\.ely-foundation__scrollbar \[data-foundation-scrollbar\][^}]*inset-inline:\.125rem;inset-block-end:\.125rem;inline-size:calc\(100% - \.25rem\);block-size:\.5rem[^}]*writing-mode:vertical-lr;direction:ltr;/,'native range scrollbar occupies the right edge with top-to-bottom range direction');
 assert.match(css,/\.ely-foundation__scroll-well \[data-foundation-scrollbar\]\{min-inline-size:0;max-block-size:8px;/,'native vertical range caps its physical width on the block axis');
 assert.doesNotMatch(css,/appearance:slider-vertical/,'non-standard vertical slider appearance must not emit browser console warnings');
-assert.match(css,/\[data-ely-family='foundation'\] \.ely-foundation__section-items span,\[data-ely-family='foundation'\] fieldset span\{padding:\.4rem \.5rem;border:1px solid var\(--border,#777\);border-radius:\.25rem\}/);
+assert.match(css,/\[data-ely-family='foundation'\] \.ely-foundation__panel-body > span,\[data-ely-family='foundation'\] \.ely-foundation__section-items > span,\[data-ely-family='foundation'\] fieldset > span\{padding:\.4rem \.5rem;border:1px solid var\(--border,#777\);border-radius:\.25rem\}/);
 assert.doesNotMatch(css,/,fieldset span\{/,'foundation chip styling must not leak into other families');
 // Guard the explicit resets required to beat the older element/nth-child selectors.
 assert.match(css,/\.ely-foundation__layers \[data-foundation-layer\]:nth-child\(n\)\{[^}]*translate:none/);

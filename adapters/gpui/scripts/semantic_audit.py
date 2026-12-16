@@ -94,6 +94,18 @@ CHECKS = {
         "catalogue_declared_events_emit_from_interaction"),
     ("ely_gpui_component::shell::bars::StatusBarItem", "shell/StatusBarItem", "on_click"): ("ely:action",
         "catalogue_declared_events_emit_from_interaction"),
+    ("ely_gpui_component::canvas::tools::model::ToolLayer", "canvas/ToolLayer", "on_select"): ("change",
+        "native_tool_layer_pointer_tools_emit_select_draw_move_resize_and_link"),
+    ("ely_gpui_component::canvas::tools::model::ToolLayer", "canvas/ToolLayer", "on_draw"): ("ely:action",
+        "native_tool_layer_pointer_tools_emit_select_draw_move_resize_and_link"),
+    ("ely_gpui_component::canvas::tools::model::ToolLayer", "canvas/ToolLayer", "on_move"): ("ely:action",
+        "native_tool_layer_pointer_tools_emit_select_draw_move_resize_and_link"),
+    ("ely_gpui_component::canvas::tools::model::ToolLayer", "canvas/ToolLayer", "on_resize"): ("ely:action",
+        "native_tool_layer_pointer_tools_emit_select_draw_move_resize_and_link"),
+    ("ely_gpui_component::canvas::tools::model::ToolLayer", "canvas/ToolLayer", "on_link"): ("ely:action",
+        "native_tool_layer_pointer_tools_emit_select_draw_move_resize_and_link"),
+    ("ely_gpui_component::charts::advanced::element::AdvancedChart", "charts/AdvancedChart", "on_select"): ("change",
+        "native_advanced_chart_tap_emits_change"),
 }
 
 
