@@ -53,6 +53,7 @@ fn generated_property_cases_validate_protocol_and_render(cx: &mut TestAppContext
     let limit = std::env::var("SDUI_RISK_LIMIT").ok().map(|value| value.parse::<usize>().expect("positive case limit")).unwrap_or(usize::MAX);
     assert!(limit > 0, "case limit must be positive");
     cx.update(init_for_tests);
+    cx.update(gpui_kit::init);
     let bounds = Rc::new(RefCell::new(None));
     let observed_bounds = bounds.clone();
     let (view, vcx) = cx.add_window_view(move |_, _| CatalogueView::new().on_layout(move |id, rect| {

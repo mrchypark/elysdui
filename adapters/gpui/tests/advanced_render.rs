@@ -110,7 +110,7 @@ fn native_contracts_render_without_fallback(cx: &mut TestAppContext) {
         ("kit/DatePickerState", json!({"value":"2026-12-16"})),
         (
             "canvas/ToolLayer",
-            json!({"shapes":[{"key":"r","name":"Rect","kind":"rect","x":0,"y":0,"width":20,"height":30}]}),
+            json!({"zoom":8,"shapes":[{"key":"r","name":"Rect","kind":"rect","x":0,"y":0,"width":20,"height":30}]}),
         ),
         ("primitives/Raised", json!({"priority":2})),
         (
@@ -180,6 +180,8 @@ fn host_tabs_keep_separate_views(cx: &mut TestAppContext) {
 fn rejects_inconsistent_native_values() {
     let registry = elysdui_gpui::catalogue::CatalogueRegistry::global();
     for (kind, props) in [
+        ("canvas/ToolLayer", json!({"zoom":10,"shapes":[]})),
+        ("canvas/ToolLayer", json!({"zoom":0.09,"shapes":[]})),
         ("kit/DatePickerState", json!({"value":"2026-02-29"})),
         ("charts/SurfaceChart", json!({"grid":[[1,2],[3]]})),
         (

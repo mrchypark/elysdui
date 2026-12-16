@@ -9,6 +9,10 @@ import (
 	ui "github.com/mrchypark/elysdui/ui/gohtmx"
 )
 
+// nodeContentProp carries adapter-rendered child markup into reviewed templates.
+// It is not part of the screen schema; templates read it through the safe slot helper.
+const nodeContentProp = "SDUINodeContent"
+
 func propString(props map[string]any, key string) string {
 	s, _ := props[key].(string)
 	return s
@@ -45,8 +49,15 @@ func (p *Plan) renderNode(w *boundedBuffer, node sdui.ResolvedNode, ctx RenderCo
 			}
 		}
 	}
-	if definition.Container != "" {
+	if definition.Container != "" && definition.Template == "" && definition.Component == "" {
 		return p.renderContainer(w, definition.Container, node, props, ctx, budget)
+	}
+	if definition.Container != "" && len(node.Children) > 0 {
+		content, err := p.renderChildren(node.Children, ctx, budget)
+		if err != nil {
+			return err
+		}
+		props[nodeContentProp] = content
 	}
 	if _, err := w.WriteString(`<div`); err != nil {
 		return err
@@ -72,6 +83,17 @@ func (p *Plan) renderNode(w *boundedBuffer, node sdui.ResolvedNode, ctx RenderCo
 	}
 	_, err := w.WriteString(`</div>`)
 	return err
+}
+
+func (p *Plan) renderChildren(children []sdui.ResolvedNode, ctx RenderContext, budget *mappingBudget) (template.HTML, error) {
+	content := getBoundedBuffer()
+	defer putBoundedBuffer(content)
+	for _, child := range children {
+		if err := p.renderNode(content, child, ctx, budget); err != nil {
+			return "", err
+		}
+	}
+	return template.HTML(content.String()), nil
 }
 
 func (p *Plan) renderSlot(props map[string]any, definition Definition, name string, children []sdui.ResolvedNode, ctx RenderContext, budget *mappingBudget) error {

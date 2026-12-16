@@ -151,13 +151,18 @@ impl CatalogueView {
             }
             "canvas/ToolLayer" => {
                 use ely_gpui_component::canvas::{
-                    Frame, Shape, ShapeKind, Tool, ToolLayer, Viewport,
+                    Brush, Frame, Shape, ShapeKind, Tool, ToolLayer, Viewport,
                 };
+                // Pen paths finish with a mouse double-click upstream. Touch drags
+                // have no double-click release, so use the equivalent freehand stroke.
+                let touch = cx.theme().touch_mode;
+                let pen_as_stroke = touch && p("tool").as_str() == Some("pen");
                 let tool = match p("tool").as_str() {
                     Some("rect") => Tool::Rect,
                     Some("ellipse") => Tool::Ellipse,
                     Some("text") => Tool::Text,
                     Some("note") => Tool::Note,
+                    Some("pen") if touch => Tool::Brush,
                     Some("pen") => Tool::Pen,
                     Some("connector") => Tool::Connector,
                     _ => Tool::Select,
@@ -196,11 +201,13 @@ impl CatalogueView {
                     .filter_map(Value::as_str)
                     .map(str::to_owned);
                 let shapes = shapes.collect::<Vec<_>>();
-                let viewport = Viewport::new(0., 0., p("zoom").as_f64().unwrap_or(1.) as f32);
-                div().relative().child(
+                let (min, max) = Viewport::ZOOMS;
+                let zoom = p("zoom").as_f64().unwrap_or(1.) as f32;
+                let viewport = Viewport::new(0., 0., zoom.clamp(min, max));
+                div().relative().debug_selector(|| "native-tool-layer".into()).child(
                     ely_gpui_component::canvas::InfiniteCanvas::new((id(), "plane"), viewport)
-                        .shapes(shapes.clone()).touch_pannable(false).layer(
-                        ToolLayer::new(
+                        .shapes(shapes.clone()).touch_pannable(false).layer({
+                        let mut layer = ToolLayer::new(
                             id(),
                             tool,
                             viewport,
@@ -243,8 +250,12 @@ impl CatalogueView {
                                 json!({"action":"text","key":k.as_ref(),"text":s.as_ref()}),
                                 cx,
                             )
-                        }),
-                    ))
+                        });
+                        if pen_as_stroke {
+                            layer = layer.brush(Brush { size: 2.0, hue: 0 });
+                        }
+                        layer
+                    }))
                     .w_full()
                     .h(px(320.))
                     .into_any_element()
@@ -351,6 +362,46 @@ impl CatalogueView {
                 let close = emit("ely:action");
                 let me = emit("ely:action");
                 let all = emit("ely:action");
+                // Three full action labels do not fit a phone-width dialog row.
+                if window.viewport_size().width < px(480.) && cx.theme().touch_mode {
+                    use ely_gpui_component::{buttons::{Button, ButtonVariant}, i18n, overlays::Dialog};
+                    let busy = prop_bool(node, "busy");
+                    let title = prop_str(node, "title").map(SharedString::from)
+                        .unwrap_or_else(|| i18n::text(cx, "messaging.delete_title", &[]));
+                    let cancel = i18n::text(cx, "dialog.cancel", &[]);
+                    let mine = i18n::text(cx, "messaging.delete_for_me", &[]);
+                    let everyone = i18n::text(cx, "messaging.delete_for_everyone", &[]);
+                    let key = id();
+                    let mut dialog = Dialog::new(id(), title, move |_, cx| {
+                        if !busy { close(json!("close"), cx); }
+                    });
+                    if let Some(message) = prop_str(node, "message") {
+                        dialog = dialog.detail(message);
+                    }
+                    if let Some(status) = prop_str(node, "status") {
+                        dialog = dialog.child(div().text_color(cx.theme().colors.danger).child(status));
+                    }
+                    return Some(dialog.action(move |dismiss| {
+                        let cancel_close = dismiss.clone();
+                        let mine_close = dismiss.clone();
+                        div().w_full().flex().flex_col().gap_2()
+                            .child(Button::new((key.clone(), "cancel"), cancel)
+                                .variant(ButtonVariant::Ghost).full_width().disabled(busy)
+                                .on_click(move |_, w, cx| cancel_close(w, cx)))
+                            .child(Button::new((key.clone(), "for-me"), mine)
+                                .variant(ButtonVariant::Secondary).full_width().disabled(busy)
+                                .on_click(move |_, w, cx| {
+                                    mine_close(w, cx);
+                                    me(json!("delete-for-me"), cx);
+                                }))
+                            .child(Button::new((key, "for-everyone"), everyone)
+                                .variant(ButtonVariant::Danger).full_width().disabled(busy)
+                                .on_click(move |_, w, cx| {
+                                    dismiss(w, cx);
+                                    all(json!("delete-for-everyone"), cx);
+                                }))
+                    }).into_any_element());
+                }
                 let mut dialog =
                     DeleteMessageDialog::new(id(), move |_, cx| close(json!("close"), cx))
                         .busy(prop_bool(node, "busy"))
@@ -368,20 +419,25 @@ impl CatalogueView {
                 dialog.into_any_element()
             }
             "interaction/RovingFocus" => {
-                let send = emit("ely:action");
-                let mut group = RovingFocus::new(
-                    id(),
-                    if prop_bool(node, "vertical") {
-                        gpui::Axis::Vertical
-                    } else {
-                        gpui::Axis::Horizontal
-                    },
-                    move |key, _, cx| send(json!(key.as_ref()), cx),
-                );
-                for item in list(p("items")) {
-                    group = group.item(text(item, "value"), div().child(text(item, "label")));
+                let items = list(p("items"));
+                if items.is_empty() {
+                    div().id(id()).into_any_element()
+                } else {
+                    let send = emit("ely:action");
+                    let mut group = RovingFocus::new(
+                        id(),
+                        if prop_bool(node, "vertical") {
+                            gpui::Axis::Vertical
+                        } else {
+                            gpui::Axis::Horizontal
+                        },
+                        move |key, _, cx| send(json!(key.as_ref()), cx),
+                    );
+                    for item in items {
+                        group = group.item(text(item, "value"), div().child(text(item, "label")));
+                    }
+                    group.into_any_element()
                 }
-                group.into_any_element()
             }
             "interaction/TouchMenu" => {
                 let mut menu = Menu::new();
@@ -392,6 +448,42 @@ impl CatalogueView {
                         MenuItem::new(text(item, "label"))
                             .on_click(move |_, cx| send(json!(value), cx)),
                     );
+                }
+                // Mobile GPUI delivers a gesture instead of a held mouse button.
+                if cx.theme().touch_mode {
+                    let request = window.use_keyed_state((id(), "touch-request"), cx, |_, _| {
+                        None::<(u64, gpui::Point<gpui::Pixels>)>
+                    });
+                    let pending = *request.read(cx);
+                    let open = move |position, cx: &mut App| {
+                        request.update(cx, |last, cx| {
+                            let serial = last.map_or(1, |(n, _)| n.wrapping_add(1));
+                            *last = Some((serial, position));
+                            cx.notify();
+                        });
+                    };
+                    let trigger = div().id((id(), "trigger")).relative().min_h(px(48.))
+                        .flex().items_center().child(prop_str(node, "label")?);
+                    let trigger = if p("longPress").as_bool().unwrap_or(true) {
+                        trigger.child(gpui::canvas(
+                            |bounds, _, _| bounds,
+                            move |_, bounds, window, _| {
+                                window.on_mouse_event(move |event: &gpui::LongPressEvent, phase, window, cx| {
+                                    if phase.bubble() && event.phase == gpui::TouchPhase::Started
+                                        && !window.default_prevented() && bounds.contains(&event.start_position)
+                                    {
+                                        window.prevent_default();
+                                        cx.stop_propagation();
+                                        open(event.position, cx);
+                                    }
+                                });
+                            },
+                        ).absolute().size_full())
+                    } else {
+                        trigger.on_click(move |event, _, cx| open(event.position(), cx))
+                    };
+                    return Some(ely_gpui_component::menus::ContextMenu::new(id(), menu)
+                        .manual(pending).child(trigger).into_any_element());
                 }
                 TouchMenu::new(id(), menu)
                     .long_press(p("longPress").as_bool().unwrap_or(true))
@@ -543,6 +635,7 @@ pub(crate) fn validate(kind: &str, props: &BTreeMap<String, Value>) -> Result<()
         }
         "navigation/BottomNavBar"
         | "interaction/RovingFocus"
+        | "interaction/TouchMenu"
         | "settings/FeatureFlags"
         | "canvas/ToolLayer" => {
             let (field, key) = match kind {

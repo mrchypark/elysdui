@@ -200,9 +200,27 @@ the concrete root of a reusable child. `MaxNodes: 0` uses only the global node
 limit. A required slot requires a nonempty declared child list; conditions and
 empty repeats may still make its rendered content empty.
 
-Ordinary `children` remain limited to structural containers. Catalogue
-components carrying `ContainsForm` cannot appear inside structural forms or
-another form-containing adapter, even through reuse, repetition or slots.
+## Catalogue composition containers
+
+The core structural primitives `stack`, `region` and `form` accept `children`.
+The shared catalogue manifest also marks reviewed layout and card components as
+composition containers with `"container": "stack"`. In the current manifest
+these are `basic/card`, `basic/grid`, `basic/stack`, `layout/Card`,
+`layout/Fieldset`, `layout/Frame`, `layout/Group`, `layout/HStack`,
+`layout/Masonry`, `layout/Panel`, `layout/Section`, `layout/SimpleGrid`,
+`layout/Stack`, `layout/VStack` and `layout/Well`.
+
+Children of these components render inside the component's reviewed content
+area. Literal props remain valid alongside children, and the ordinary
+prop-driven content remains the fallback when no children are supplied. The web
+adapter inserts compiled child markup through an internal renderer entry that
+is absent from the generated property schema and cannot be claimed by a
+component property or slot. Components without a manifest container
+declaration reject `children`; use their declared named `slots` instead.
+
+Catalogue components carrying `ContainsForm` cannot appear inside structural
+forms or another form-containing adapter, even through reuse, repetition or
+slots.
 
 ## Budgets and atomic rendering
 

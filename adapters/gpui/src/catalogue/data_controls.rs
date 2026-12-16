@@ -26,7 +26,6 @@ impl CatalogueView {
                 | "data/Chip"
                 | "data/CountBadge"
                 | "data/DotBadge"
-                | "account/PlanBadge"
                 | "basic/toast-stack"
                 | "basic/button"
                 | "buttons/Button"
@@ -229,7 +228,7 @@ impl CatalogueView {
                 Tag::new(eid, non_empty_or(&best_label(node), "Tag")).into_any_element()
             }
             "basic/badge" | "data/Badge" | "data/Tag" | "data/Chip" | "data/CountBadge"
-            | "data/DotBadge" | "account/PlanBadge" => {
+            | "data/DotBadge" => {
                 if matches!(node.node_type.as_str(), "data/Tag" | "data/Chip") {
                     let rows: Vec<&[Value]> = node
                         .props

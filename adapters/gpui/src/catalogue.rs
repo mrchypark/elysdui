@@ -224,36 +224,7 @@ impl CatalogueRegistry {
         let doc: CatalogueDocument = serde_json::from_slice(&raw)
             .map_err(|e| CatalogueError::new(format!("Decode catalogue manifest: {e}")))?;
         let mut contracts = BTreeMap::new();
-        for mut c in doc.contracts {
-            if c.name == "calendar/CalendarWeekView" {
-                c.properties.insert(
-                    "overlayTimezone".into(),
-                    CatalogueProperty {
-                        value_type: Some("string".into()),
-                        ..Default::default()
-                    },
-                );
-            }
-            if matches!(
-                c.name.as_str(),
-                "basic/stack"
-                    | "basic/grid"
-                    | "basic/card"
-                    | "layout/Stack"
-                    | "layout/HStack"
-                    | "layout/VStack"
-                    | "layout/SimpleGrid"
-                    | "layout/Masonry"
-                    | "dashboard/DashboardGrid"
-                    | "layout/Card"
-                    | "layout/Panel"
-                    | "layout/Section"
-                    | "layout/Fieldset"
-                    | "layout/Frame"
-                    | "layout/Well"
-            ) {
-                c.container = Some("stack".into());
-            }
+        for c in doc.contracts {
             contracts.insert(c.name.clone(), c);
         }
         Ok(Self {
@@ -304,6 +275,12 @@ impl CatalogueRegistry {
                 node.node_type
             )));
         };
+        if contract.container.is_none() && !node.children.is_empty() {
+            return Err(CatalogueError::new(format!(
+                "Leaf '{}' cannot contain children.",
+                node.id
+            )));
+        }
         validate_object_against_props(&node.node_type, &node.props, &contract.properties, None)?;
         native::validate(&node.node_type, &node.props)?;
         for child in &node.children {
@@ -1440,7 +1417,14 @@ impl CatalogueView {
             } else if let Some(items) = node.props.get("items").and_then(Value::as_array)
                 && !matches!(
                     node.node_type.as_str(),
-                    "navigation/LoadMore" | "motion/LoadMore"
+                    "navigation/LoadMore"
+                        | "motion/LoadMore"
+                        | "charts/AdvancedChart"
+                        | "charts/DifferenceChart"
+                        | "charts/HorizonChart"
+                        | "charts/RadialLineChart"
+                        | "interaction/RovingFocus"
+                        | "interaction/TouchMenu"
                 )
                 && let Some(first) = items
                     .iter()

@@ -99,7 +99,9 @@ pub(crate) fn render(
         "charts/SankeyChart" => render_sankey_chart(node, eid),
         "charts/Treemap" => render_treemap(node, eid),
 
-        "finance/CandlestickChart" => render_candlestick(node, eid),
+        "finance/CandlestickChart" => {
+            render_candlestick(node, eid, state_key, view_state, window, cx, view)
+        }
         "finance/CurrencyConverter" => {
             render_currency_converter(node, eid, state_key, view_state, window, cx, view)
         }

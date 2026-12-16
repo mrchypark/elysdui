@@ -16,7 +16,14 @@ def verify_routes():
                 continue
             source = path.read_text()
             guard = source.split("if !matches!(", 1)[1].split(") {", 1)[0]
-            arms = source.split("let el: AnyElement = match kind {", 1)[1]
+            before_match, match_source = source.split("let el: AnyElement = match kind {", 1)
+            base_indent = len(before_match.rsplit("\n", 1)[-1])
+            arm_lines = []
+            for line in match_source.splitlines():
+                if line == " " * base_indent + "};":
+                    break
+                arm_lines.append(line)
+            arms = "\n".join(arm_lines)
             indent = 12 if folder == "catalogue" else 8
             patterns = re.findall(r'^ {%d}(?:\| )?"[^"]+"(?: \| "[^"]+")*' % indent, arms, re.M)
             labels = re.findall(r'"([^"]+)"', " ".join(patterns))

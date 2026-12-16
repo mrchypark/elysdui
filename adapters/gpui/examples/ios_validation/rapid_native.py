@@ -1,6 +1,7 @@
 """Capture native fixtures in one app session per simulator. Requires Pillow."""
 import argparse
 import concurrent.futures
+import copy
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,13 @@ from PIL import Image
 from capture_matrix import settled, sim
 
 ROOT = Path(__file__).resolve().parent
+ACTION_TESTS = (
+    "testNativeBatchEventValues", "testNativeMenuAndChart",
+    "testNativeTouchMenu", "testNativeDatePicker", "testNativeCanvas",
+    "testNativeDetailInteractions", "testNativeCanvasTools",
+    "testNativeRaisedPriorityOrdersOverlappingLayers",
+    "testSharedContainerChildrenRenderAndEmitFromNestedButton",
+)
 BUNDLE = "dev.elysdui.gpui.validation"
 
 
@@ -48,16 +56,19 @@ def run_actions(device, app, output):
                 "xcodebuild", "-xctestrun", str(path),
                 "-destination", f"platform=iOS Simulator,id={device}",
                 "-parallel-testing-enabled", "NO",
-                "-only-testing:SDUIValidationUITests/SDUIValidationUITests/testNativeBatchEventValues",
+                "-collect-test-diagnostics", "never",
+                *(f"-only-testing:SDUIValidationUITests/SDUIValidationUITests/{name}"
+                  for name in ACTION_TESTS),
                 "test-without-building",
-            ], stdout=stream, stderr=subprocess.STDOUT, check=True, timeout=240)
-        if "testNativeBatchEventValues]' passed" not in log.read_text():
+            ], stdout=stream, stderr=subprocess.STDOUT, check=True, timeout=600)
+        if not all(f"{method}]' passed" in log.read_text()
+                   for method in ACTION_TESTS):
             raise RuntimeError(f"Missing passing test in {log}")
     finally:
         path.unlink(missing_ok=True)
 
 
-def capture(device, app, output, selected, actions):
+def capture(device, app, output, selected, actions, variants=False):
     folder = output / device
     folder.mkdir(parents=True, exist_ok=False)
     cases = json.loads((ROOT / "native_cases.json").read_text())
@@ -65,6 +76,103 @@ def capture(device, app, output, selected, actions):
     contracts = json.loads((ROOT / "../../src/native_contracts.json").read_text())
     if sorted(c["name"] for c in cases) != sorted(c["name"] for c in contracts):
         raise ValueError("Fixture coverage differs from native contracts")
+    if variants:
+        defaults = {case["name"]: copy.deepcopy(case["props"]) for case in cases}
+        for case in cases.copy():
+            contract = next(c for c in contracts if c["name"] == case["name"])
+            for key, spec in contract["properties"].items():
+                current = case["props"].get(key)
+                values = spec.get("enum", [])
+                if spec["type"] == "boolean":
+                    values = [True, False]
+                elif spec["type"] in ("integer", "number"):
+                    values = [spec[k] for k in ("min", "max") if k in spec]
+                elif spec["type"] == "string" and not values:
+                    values = {"now": ["2026-12-16T12:00:00Z"], "ranAt": ["2026-12-16T11:58:00Z"],
+                              "value": ["search" if case["name"] == "navigation/BottomNavBar" else "2024-02-29"]}.get(key, ["가나다 • Validation"])
+                elif spec["type"] == "array" and current:
+                    values = [current[::-1]] if len(current) > 1 else []
+                for value in values:
+                    if value != current:
+                        cases.append(dict(case, props={**case["props"], key: value}))
+
+        def custom(name, props, group, role, expect=True):
+            cases.append({"name": name, "props": props, "children": [], "comparison": {
+                "group": group, "role": role, "expect_change": expect
+            }})
+
+        def variant(name, **changes):
+            return {**copy.deepcopy(defaults[name]), **changes}
+
+        point_figure = variant("finance/PointFigureChart", candles=[
+            {"open": 10, "high": 12, "low": 9, "close": 11},
+            {"open": 9, "high": 10, "low": 5, "close": 6},
+        ], size=2)
+        custom("finance/PointFigureChart", {**point_figure, "reversal": 3},
+               "point-figure-reversal", "baseline")
+        custom("finance/PointFigureChart", {**point_figure, "reversal": 8},
+               "point-figure-reversal", "variant")
+
+        chart = variant("charts/AdvancedChart")
+        custom("charts/AdvancedChart", {**chart, "selectedX": 0},
+               "advanced-selected-x", "baseline")
+        custom("charts/AdvancedChart", {**chart, "selectedX": 2},
+               "advanced-selected-x", "variant")
+
+        custom("finance/DomLadder", variant("finance/DomLadder",
+               bids=[{"price": 9.75, "size": 10}, {"price": 9.5, "size": 20}],
+               asks=[{"price": 10.25, "size": 10}, {"price": 10.5, "size": 30}]),
+               "dom-ladder-multi", "variant")
+
+        two_turns = [
+            {"role": "me", "label": "Me", "words": [
+                {"text": "Hello", "startMs": 1000, "endMs": 1500}]},
+            {"role": "other", "label": "Other", "words": [
+                {"text": "World", "startMs": 1600, "endMs": 2000}]},
+        ]
+        custom("media/TranscriptView", variant("media/TranscriptView", turns=two_turns),
+               "transcript-multi", "variant")
+
+        flags = [
+            {"key": "new-nav", "name": "New navigation", "description": "Use the updated navigation.", "on": True, "stage": "beta"},
+            {"key": "compact-list", "name": "Denser lists with a longer caption", "description": "Fit more rows on small screens.", "on": False, "stage": "experimental"},
+        ]
+        custom("settings/FeatureFlags", variant("settings/FeatureFlags", items=flags),
+               "flags-order", "baseline")
+        custom("settings/FeatureFlags", variant("settings/FeatureFlags", items=list(reversed(flags))),
+               "flags-order", "variant")
+
+        custom("charts/GeoChart", variant("charts/GeoChart", points=[
+            {"label": "Seoul", "lon": 127, "lat": 37, "value": 4},
+            {"label": "New York", "lon": -74, "lat": 40, "value": 7},
+        ]), "geo-multi-point", "variant")
+
+        custom("charts/RidgelineChart", variant("charts/RidgelineChart", groups=[
+            {"label": "A", "values": [4, 1, 3]},
+            {"label": "B", "values": [1, 2, 3]},
+        ]), "ridgeline-groups", "variant")
+
+        custom("charts/ParallelSetsChart", variant("charts/ParallelSetsChart", ribbons=[
+            {"path": ["x", "y"], "count": 3},
+            {"path": ["y", "x"], "count": 7},
+        ]), "parallel-ribbons", "variant")
+
+        custom("charts/ContourChart", variant("charts/ContourChart", points=[
+            {"x": 0, "y": 4}, {"x": 1, "y": 1}, {"x": 2, "y": 5},
+        ]), "contour-values", "variant")
+
+        custom("charts/HexbinChart", variant("charts/HexbinChart", points=[
+            {"x": 0, "y": 0}, {"x": 5, "y": 5}, {"x": 10, "y": 2},
+        ]), "hexbin-values", "variant")
+
+        shapes = [
+            {"key": "rect-1", "name": "Rectangle", "kind": "rect", "x": 45, "y": 45, "width": 110, "height": 68},
+            {"key": "ellipse-1", "name": "Ellipse", "kind": "ellipse", "x": 175, "y": 45, "width": 80, "height": 55},
+            {"key": "text-1", "name": "Label", "kind": "text", "x": 50, "y": 140, "width": 120, "height": 32},
+            {"key": "note-1", "name": "Note", "kind": "note", "x": 190, "y": 130, "width": 90, "height": 80},
+        ]
+        custom("canvas/ToolLayer", variant("canvas/ToolLayer", shapes=shapes),
+               "tool-layer-shapes", "variant")
     sim("bootstatus", device, "-b")
     sim("install", device, str(app))
     docs = Path(sim("get_app_container", device, BUNDLE, "data")) / "Documents"
@@ -105,6 +213,14 @@ def capture(device, app, output, selected, actions):
                 sim("io", device, "screenshot", str(path))
                 with Image.open(path) as image:
                     if has_marker(image, state, sequence):
+                        bounds = state["bounds"]["fixture"]
+                        if case["name"] == "kit/CrossLine":
+                            for axis in ("width", "height"):
+                                if abs(bounds[axis] - case["props"][axis]) > 0.5:
+                                    raise ValueError((case, bounds))
+                        elif min(bounds["height"], bounds["width"]) <= 0:
+                            raise ValueError((case, bounds))
+                        state["tested_case"] = case
                         path.with_suffix(".json").write_text(json.dumps(state))
                         print(device, index, case["name"], flush=True)
                         break
@@ -124,6 +240,7 @@ if __name__ == "__main__":
     parser.add_argument("app", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("devices", nargs="+")
+    parser.add_argument("--variants", action="store_true")
     parser.add_argument("--actions", action="store_true")
     parser.add_argument("--case", action="append")
     args = parser.parse_args()
@@ -131,6 +248,6 @@ if __name__ == "__main__":
     if set(args.case or []) - names:
         parser.error("Unknown native case")
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-        jobs = [pool.submit(capture, d, args.app, args.output, args.case, args.actions) for d in set(args.devices)]
+        jobs = [pool.submit(capture, d, args.app, args.output, args.case, args.actions, args.variants) for d in set(args.devices)]
         for job in jobs:
             job.result()

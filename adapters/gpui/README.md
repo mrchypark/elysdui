@@ -11,6 +11,7 @@
    - Provides `WidgetPlugin` and `WidgetRegistry` (`data/StatSummary`, `dashboard/FilterSidebar`, `charts/TimeSeriesChart` by default) so host applications can register domain widgets such as custom map panels without adding domain dependencies to `elysdui`.
 3. **Full SDUI catalogue validator and GPUI renderer** (`elysdui_gpui::catalogue`):
    - Loads all 1,361 embedded catalogue contracts (44 chapters, 624 primaries, 1,313 chapter-qualified names, and 48 `basic/*` templates) from `adapters/gohtmx/catalogue_manifest.json.gz`.
+   - Uses the generated manifest verbatim, including its shared composition-container metadata, without load-time contract overrides.
    - Validates caller `Screen` nodes strictly against declared property contracts and renders interactive `ely-gpui-component` controls with state updates and events in `CatalogueView`.
 
 ## Running contract tests
@@ -28,6 +29,9 @@ screen before activation. `resolve::resolve_screen` is also available without a
 window. Resolution supports data and parameter bindings, typed template
 parameters, conditions, stable-key repetition, named slots and property defaults.
 Invalid candidates leave the active tree and drafts intact.
+Core `stack` applies its `direction`, `gap` and `align` tokens. Shared composition
+containers render compiled children when supplied and preserve their declared
+prop-driven content when children are absent.
 
 The registry includes the ten semantic core types alongside the catalogue.
 Use `CatalogueRegistry::global().clone()`, `register(contract)` and
@@ -201,3 +205,23 @@ need a behavioral check. Only explicitly mapped Rust paths, contracts
 and methods can receive a passing test status. This status covers the
 tested inputs only. Constructors and host or supporting types have
 separate categories.
+
+Runtime event evidence comes from `tests/declared_event_behavior.rs`
+(`SDUI_EVENT_AUDIT_REPORT`) and `tests/declared_event_audit.rs`
+(`SDUI_EVENT_A11Y_REPORT`). `change` and `ely:change` are equivalent
+because `dispatch_actions` treats them as one binding pair. A display-only
+alias, or one whose interaction differs from its primary type, is recorded
+as `not_applicable_variant` with the reason instead of a passing result.
+
+Run the complete audit, including generated property cases, catalogue click
+and accessibility event observations, and the fail-closed verdict, with:
+
+```sh
+python3 -B scripts/run_semantic_audit.py \
+  --ios-log /path/to/iphone/actions.log \
+  --ios-log /path/to/ipad/actions.log
+```
+
+The runner exits non-zero when any row remains `source_backed_static_match`
+or `unproven`, and writes every test log, case file and report under
+`target/semantic-audit/` by default.

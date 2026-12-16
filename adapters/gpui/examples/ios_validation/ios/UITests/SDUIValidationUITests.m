@@ -953,6 +953,115 @@
     XCTAssertEqualObjects(state[@"fixture_index"], @2137);
 }
 
+- (void)testSharedContainerChildrenRenderAndEmitFromNestedButton {
+    NSDictionary *props = @{ @"align": @"stretch" };
+    NSArray *children = @[
+        @{
+            @"id": @"container-card", @"type": @"layout/Card",
+            @"props": @{ @"title": @"Nested Card", @"caption": @"Children inside the shared container" },
+            @"children": @[
+                @{ @"id": @"child-text", @"type": @"text", @"props": @{ @"text": @"Child rendered inside Card" } },
+                @{ @"id": @"container-target", @"type": @"region" },
+                @{
+                    @"id": @"child-action", @"type": @"button",
+                    @"props": @{ @"label": @"Run container action", @"variant": @"primary" },
+                    @"event": @{ @"on": @"click", @"action": @"container-action", @"target": @"container-target" }
+                }
+            ]
+        },
+        @{
+            @"id": @"props-card", @"type": @"layout/Card",
+            @"props": @{
+                @"title": @"Prop fallback",
+                @"text": @"This card renders prop-driven text without child nodes.",
+                @"secondaryText": @"Secondary detail", @"secondaryLabel": @"Later"
+            }
+        },
+        @{
+            @"id": @"fieldset-props", @"type": @"layout/Fieldset",
+            @"props": @{ @"label": @"Shipping address", @"items": @[@"Street", @"City", @"Postcode"] }
+        },
+        @{
+            @"id": @"well-child", @"type": @"layout/Well",
+            @"children": @[
+                @{ @"id": @"well-text", @"type": @"text", @"props": @{ @"text": @"Well child content" } }
+            ]
+        }
+    ];
+    [self launchWithEnvironment:@{
+        @"SDUI_VALIDATION_MODE": @"catalogue-review",
+        @"SDUI_FIXTURE_NAME": @"layout/Stack",
+        @"SDUI_FIXTURE_PROPS": [self nativeJSON:props],
+        @"SDUI_FIXTURE_CHILDREN": [self nativeJSON:children],
+        @"SDUI_REDUCED_MOTION": @"1"
+    }];
+    NSDictionary *loaded = [self stateAfter:^BOOL(NSDictionary *candidate) {
+        NSDictionary *bounds = candidate[@"bounds"];
+        return [candidate[@"fixture_name"] isEqual:@"layout/Stack"] &&
+            bounds[@"child-text"] && bounds[@"child-action"] &&
+            bounds[@"props-card"] && bounds[@"fieldset-props"] &&
+            bounds[@"well-child"] && bounds[@"well-text"];
+    }];
+    XCTAssertEqualObjects(loaded[@"fixture_name"], @"layout/Stack");
+    XCTAssertTrue(loaded[@"error"] == nil || [loaded[@"error"] isKindOfClass:NSNull.class]);
+    NSDictionary *bounds = loaded[@"bounds"];
+    for (NSString *nodeID in @[@"child-text", @"child-action", @"props-card", @"fieldset-props", @"well-child", @"well-text"]) {
+        XCTAssertGreaterThan([bounds[nodeID][@"width"] doubleValue], 0, @"%@ must paint with width", nodeID);
+        XCTAssertGreaterThan([bounds[nodeID][@"height"] doubleValue], 0, @"%@ must paint with height", nodeID);
+    }
+    for (NSString *nodeID in @[@"child-text", @"child-action"]) {
+        XCTAssertGreaterThanOrEqual([bounds[nodeID][@"y"] doubleValue], [bounds[@"container-card"][@"y"] doubleValue],
+            @"%@ must render inside the shared Card", nodeID);
+        XCTAssertLessThanOrEqual([bounds[nodeID][@"y"] doubleValue] + [bounds[nodeID][@"height"] doubleValue],
+            [bounds[@"container-card"][@"y"] doubleValue] + [bounds[@"container-card"][@"height"] doubleValue],
+            @"%@ must stay within the shared Card", nodeID);
+    }
+    XCTAssertGreaterThan([bounds[@"props-card"][@"height"] doubleValue], 80,
+        @"Prop-driven Card text and captions must contribute layout height");
+    XCTAssertGreaterThan([bounds[@"fieldset-props"][@"height"] doubleValue], 60,
+        @"Fieldset item props must contribute layout height");
+    XCTAssertGreaterThan([bounds[@"well-child"][@"height"] doubleValue], 40,
+        @"Well child content must contribute layout height");
+    XCTAttachment *before = [XCTAttachment attachmentWithScreenshot:self.app.screenshot];
+    before.name = @"shared-container-before-action";
+    before.lifetime = XCTAttachmentLifetimeKeepAlways;
+    [self addAttachment:before];
+
+    XCUIElement *button = self.app.buttons[@"Run container action"];
+    XCTAssertTrue([button waitForExistenceWithTimeout:5]);
+    [self revealRootGutterElement:button];
+    XCTAssertTrue(button.isHittable);
+    [button tap];
+    NSDictionary *actionState = [self stateAfter:^BOOL(NSDictionary *candidate) {
+        for (NSDictionary *action in candidate[@"actions"]) {
+            if ([action[@"nodeId"] isEqual:@"child-action"] &&
+                [action[@"event"] isEqual:@"click"] &&
+                [action[@"action"] isEqual:@"container-action"] &&
+                [action[@"target"] isEqual:@"container-target"]) return YES;
+        }
+        return NO;
+    }];
+    BOOL actionObserved = NO;
+    for (NSDictionary *action in actionState[@"actions"]) {
+        if ([action[@"nodeId"] isEqual:@"child-action"] &&
+            [action[@"event"] isEqual:@"click"] &&
+            [action[@"action"] isEqual:@"container-action"] &&
+            [action[@"target"] isEqual:@"container-target"]) actionObserved = YES;
+    }
+    XCTAssertTrue(actionObserved, @"The nested button must emit its exact action and region target");
+    BOOL clickObserved = NO;
+    for (NSDictionary *event in actionState[@"events"]) {
+        if ([event[@"node_id"] isEqual:@"child-action"] &&
+            [event[@"event"] isEqual:@"click"] &&
+            [event[@"value"] isEqual:@"Run container action"]) clickObserved = YES;
+    }
+    XCTAssertTrue(clickObserved, @"The nested button must emit its local click event");
+    XCTAttachment *after = [XCTAttachment attachmentWithScreenshot:self.app.screenshot];
+    after.name = @"shared-container-after-action";
+    after.lifetime = XCTAttachmentLifetimeKeepAlways;
+    [self addAttachment:after];
+}
+
 - (void)captureFixtureIndices:(NSArray<NSNumber *> *)indices {
     for (NSNumber *index in indices) {
         [self launchWithEnvironment:@{ @"SDUI_VALIDATION_MODE": @"catalogue-review", @"SDUI_FIXTURE_INDEX": index.stringValue }];
@@ -4100,6 +4209,336 @@
 }
 
 // The rapid runner provisions the batch in the simulator data container.
+- (NSString *)nativeJSON:(id)object {
+    NSData *data = [NSJSONSerialization dataWithJSONObject:object options:0 error:nil];
+    XCTAssertNotNil(data);
+    return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+}
+
+- (CGRect)fixtureRect:(NSDictionary *)state {
+    NSDictionary *b = state[@"bounds"][@"fixture"];
+    XCTAssertTrue([b isKindOfClass:NSDictionary.class]);
+    return CGRectMake([b[@"x"] doubleValue], [b[@"y"] doubleValue],
+        [b[@"width"] doubleValue], [b[@"height"] doubleValue]);
+}
+
+- (NSDictionary *)launchNativeCase:(NSString *)name props:(NSDictionary *)props {
+    return [self launchNativeCase:name props:props children:nil];
+}
+
+- (NSDictionary *)launchNativeCase:(NSString *)name props:(NSDictionary *)props children:(NSArray *)children {
+    NSMutableDictionary *env = [@{
+        @"SDUI_VALIDATION_MODE": @"catalogue-review",
+        @"SDUI_NATIVE_CASES": @"1",
+        @"SDUI_FIXTURE_NAME": name,
+        @"SDUI_REDUCED_MOTION": @"1"
+    } mutableCopy];
+    if (props) env[@"SDUI_FIXTURE_PROPS"] = [self nativeJSON:props];
+    if (children) env[@"SDUI_FIXTURE_CHILDREN"] = [self nativeJSON:children];
+    [self launchWithEnvironment:env];
+    NSDictionary *state = [self stateAfter:^BOOL(NSDictionary *s) {
+        return [s[@"fixture_name"] isEqual:name] &&
+            [s[@"bounds"][@"fixture"][@"width"] doubleValue] > 0 &&
+            [s[@"bounds"][@"fixture"][@"height"] doubleValue] > 0;
+    }];
+    XCTAssertEqualObjects(state[@"fixture_name"], name);
+    XCTAssertTrue(!state[@"error"] || [state[@"error"] isKindOfClass:NSNull.class],
+        @"%@ rendered an error: %@", name, state[@"error"]);
+    XCTAssertTrue(!state[@"review_error"] || [state[@"review_error"] isKindOfClass:NSNull.class],
+        @"%@ had a review error: %@", name, state[@"review_error"]);
+    return state;
+}
+
+- (NSUInteger)changedPixelsInRect:(CGRect)rect
+                             first:(XCUIScreenshot *)first
+                            second:(XCUIScreenshot *)second {
+    CGImageRef a = first.image.CGImage;
+    CGImageRef b = second.image.CGImage;
+    if (CGImageGetWidth(a) != CGImageGetWidth(b) || CGImageGetHeight(a) != CGImageGetHeight(b)) {
+        return NSUIntegerMax;
+    }
+    CGFloat sx = CGImageGetWidth(a) / CGRectGetWidth(self.app.frame);
+    CGFloat sy = CGImageGetHeight(a) / CGRectGetHeight(self.app.frame);
+    CGRect pixels = CGRectIntegral(CGRectApplyAffineTransform(rect, CGAffineTransformMakeScale(sx, sy)));
+    pixels = CGRectIntersection(pixels, CGRectMake(0, 0, CGImageGetWidth(a), CGImageGetHeight(a)));
+    XCTAssertFalse(CGRectIsEmpty(pixels));
+    NSData *left = [self rgbaForScreenshot:first];
+    NSData *right = [self rgbaForScreenshot:second];
+    const uint8_t *lp = left.bytes, *rp = right.bytes;
+    size_t width = CGImageGetWidth(a);
+    NSUInteger changed = 0;
+    for (NSUInteger y = CGRectGetMinY(pixels); y < CGRectGetMaxY(pixels); y++) {
+        for (NSUInteger x = CGRectGetMinX(pixels); x < CGRectGetMaxX(pixels); x++) {
+            size_t offset = (y * width + x) * 4;
+            NSUInteger delta = ABS((int)lp[offset] - (int)rp[offset])
+                + ABS((int)lp[offset + 1] - (int)rp[offset + 1])
+                + ABS((int)lp[offset + 2] - (int)rp[offset + 2]);
+            if (delta > 24) changed++;
+        }
+    }
+    return changed;
+}
+
+- (void)pump:(NSTimeInterval)seconds {
+    [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]];
+}
+
+- (void)tapFixturePointInState:(NSDictionary *)state x:(CGFloat)x y:(CGFloat)y {
+    CGRect b = [self fixtureRect:state];
+    XCUICoordinate *origin = [self.app coordinateWithNormalizedOffset:CGVectorMake(0, 0)];
+    [[origin coordinateWithOffset:CGVectorMake(CGRectGetMinX(b) + x, CGRectGetMinY(b) + y)] tap];
+}
+
+- (void)dragFixtureFromX:(CGFloat)x1 y:(CGFloat)y1 toX:(CGFloat)x2 y:(CGFloat)y2 state:(NSDictionary *)state {
+    CGRect b = [self fixtureRect:state];
+    XCUICoordinate *origin = [self.app coordinateWithNormalizedOffset:CGVectorMake(0, 0)];
+    XCUICoordinate *start = [origin coordinateWithOffset:CGVectorMake(CGRectGetMinX(b) + x1, CGRectGetMinY(b) + y1)];
+    XCUICoordinate *end = [origin coordinateWithOffset:CGVectorMake(CGRectGetMinX(b) + x2, CGRectGetMinY(b) + y2)];
+    [start pressForDuration:0.1 thenDragToCoordinate:end];
+}
+
+- (void)testNativeDetailInteractions {
+    XCTSkipUnless([NSProcessInfo.processInfo.environment[@"SDUI_NATIVE_CASES"] boolValue],
+                  @"Requires the native fixture batch");
+
+    // A long-press-only trigger is inert on a short touch.
+    NSDictionary *touch = [self launchNativeCase:@"interaction/TouchMenu" props:nil];
+    [self tapFixturePointInState:touch x:24 y:24];
+    [self pump:0.35];
+    XCTAssertEqual([[self state][@"events"] count], 0U, @"short touch must not open a long-press menu");
+
+    // Disabling long press makes a normal touch open the same native menu.
+    NSArray *touchItems = @[
+        @{@"value": @"open", @"label": @"Open"},
+        @{@"value": @"close", @"label": @"Close"}
+    ];
+    touch = [self launchNativeCase:@"interaction/TouchMenu"
+        props:@{@"longPress": @NO, @"items": touchItems}];
+    [self tapFixturePointInState:touch x:24 y:24];
+    XCUIElement *open = [self firstHittable:[[self.app descendantsMatchingType:XCUIElementTypeAny]
+        matchingPredicate:[NSPredicate predicateWithFormat:@"label == %@", @"Open"]]];
+    XCUIElement *close = [self firstHittable:[[self.app descendantsMatchingType:XCUIElementTypeAny]
+        matchingPredicate:[NSPredicate predicateWithFormat:@"label == %@", @"Close"]]];
+    XCTAssertNotNil(open, @"short-touch mode must expose the first menu item");
+    XCTAssertNotNil(close, @"the menu must expose every item in order");
+    [close tap];
+    NSDictionary *openState = [self stateAfter:^BOOL(NSDictionary *s) { return [s[@"events"] count] > 0; }];
+    XCTAssertEqualObjects([openState[@"events"] lastObject][@"event"], @"ely:action");
+    XCTAssertEqualObjects([openState[@"events"] lastObject][@"value"], @"close");
+
+    // Busy dialogs keep every action inert on both compact and wide layouts.
+    NSDictionary *busy = [self launchNativeCase:@"overlays/DeleteMessageDialog" props:@{@"busy": @YES}];
+    CGRect busyBounds = [self fixtureRect:busy];
+    (void)busyBounds;
+    BOOL narrow = CGRectGetWidth(self.app.frame) < 480;
+    CGFloat midX = CGRectGetMidX(self.app.frame), midY = CGRectGetMidY(self.app.frame);
+    XCUICoordinate *origin = [self.app coordinateWithNormalizedOffset:CGVectorMake(0, 0)];
+    for (NSInteger action = 0; action < 3; action++) {
+        CGFloat x = midX + (narrow ? 0 : (action - 1) * 115);
+        CGFloat y = midY + (narrow ? 1 + action * 56 : 58);
+        [[origin coordinateWithOffset:CGVectorMake(x, y)] tap];
+        [self pump:0.2];
+    }
+    XCTAssertEqual([[self state][@"events"] count], 0U, @"busy delete dialog actions must not fire");
+
+    // Tapping a timed word seeks the transcript to its start.
+    NSDictionary *transcript = [self launchNativeCase:@"media/TranscriptView" props:nil];
+    CGRect transcriptBounds = [self fixtureRect:transcript];
+    [self tapFixturePointInState:transcript
+        x:CGRectGetWidth(transcriptBounds) - 54.0 y:105.0];
+    NSDictionary *sought = [self stateAfter:^BOOL(NSDictionary *s) {
+        return [s[@"events"] count] > 0 && [s[@"values"][@"fixture"] isKindOfClass:NSNumber.class];
+    }];
+    XCTAssertEqualObjects([sought[@"events"] lastObject][@"event"], @"change");
+    XCTAssertEqualObjects([sought[@"events"] lastObject][@"value"], @1000);
+    XCTAssertEqualObjects(sought[@"values"][@"fixture"], @1000);
+
+    // A second toggle emits the opposite boolean and keeps the full flag map.
+    NSDictionary *flags = [self launchNativeCase:@"settings/FeatureFlags" props:nil];
+    [self tapFixturePointInState:flags x:73 y:132];
+    NSDictionary *firstToggle = [self stateAfter:^BOOL(NSDictionary *s) { return [s[@"events"] count] >= 1; }];
+    XCTAssertEqualObjects([firstToggle[@"events"] lastObject][@"value"], @{@"new-nav": @NO});
+    [self tapFixturePointInState:firstToggle x:73 y:132];
+    NSDictionary *secondToggle = [self stateAfter:^BOOL(NSDictionary *s) { return [s[@"events"] count] >= 2; }];
+    XCTAssertEqualObjects([secondToggle[@"events"] lastObject][@"value"], @{@"new-nav": @YES});
+
+    // The horizontal orientation changes layout and selects its first item.
+    NSDictionary *vertical = [self launchNativeCase:@"interaction/RovingFocus" props:nil];
+    NSDictionary *horizontal = [self launchNativeCase:@"interaction/RovingFocus" props:@{@"vertical": @NO}];
+    XCTAssertLessThan(CGRectGetHeight([self fixtureRect:horizontal]), CGRectGetHeight([self fixtureRect:vertical]));
+    [self tapFixturePointInState:horizontal x:16 y:12];
+    NSDictionary *focused = [self stateAfter:^BOOL(NSDictionary *s) { return [s[@"events"] count] > 0; }];
+    XCTAssertEqualObjects([focused[@"events"] lastObject][@"value"], @"one");
+
+    // The sell side of the ladder emits the ask price and side.
+    NSDictionary *ladder = [self launchNativeCase:@"finance/DomLadder" props:nil];
+    CGRect lb = [self fixtureRect:ladder];
+    [self tapFixturePointInState:ladder x:CGRectGetWidth(lb) * 0.85 y:189];
+    NSDictionary *sold = [self stateAfter:^BOOL(NSDictionary *s) { return [s[@"events"] count] > 0; }];
+    XCTAssertEqualObjects([sold[@"events"] lastObject][@"event"], @"ely:action");
+    XCTAssertEqualObjects([sold[@"events"] lastObject][@"value"],
+        (@{@"action": @"trade", @"side": @"sell", @"price": @10.25}));
+
+}
+
+- (void)testNativeCanvasTools {
+    XCTSkipUnless([NSProcessInfo.processInfo.environment[@"SDUI_NATIVE_CASES"] boolValue],
+                  @"Requires the native fixture batch");
+
+    // The selected shape emits its key as a change.
+    NSDictionary *canvas = [self launchNativeCase:@"canvas/ToolLayer" props:@{@"tool": @"select"}];
+    [self tapFixturePointInState:canvas x:100 y:80];
+    NSDictionary *selected = [self stateAfter:^BOOL(NSDictionary *s) { return [s[@"events"] count] > 0; }];
+    XCTAssertEqualObjects([selected[@"events"] lastObject][@"event"], @"change");
+    XCTAssertEqualObjects([selected[@"events"] lastObject][@"value"], @[@"rect-1"]);
+    XCTAssertEqualObjects(selected[@"values"][@"fixture"], @[@"rect-1"]);
+
+    // Selecting and dragging a shape moves it by the drag delta.
+    [self dragFixtureFromX:100 y:80 toX:170 y:125 state:selected];
+    NSDictionary *moved = [self stateAfter:^BOOL(NSDictionary *s) { return [s[@"events"] count] >= 2; }];
+    NSDictionary *move = [moved[@"events"] lastObject][@"value"];
+    XCTAssertEqualObjects(move[@"action"], @"move");
+    XCTAssertEqualObjects(move[@"keys"], @[@"rect-1"]);
+    XCTAssertEqualWithAccuracy([move[@"dx"] doubleValue], 70.0, 4.0);
+    XCTAssertEqualWithAccuracy([move[@"dy"] doubleValue], 45.0, 4.0);
+
+    // Dragging the selected bottom-right handle emits a resize frame.
+    NSDictionary *resizeReady = [self launchNativeCase:@"canvas/ToolLayer" props:@{@"tool": @"select"}];
+    [self tapFixturePointInState:resizeReady x:100 y:80];
+    NSDictionary *resizeSelected = [self stateAfter:^BOOL(NSDictionary *s) { return [s[@"events"] count] > 0; }];
+    [self dragFixtureFromX:155 y:113 toX:180 y:133 state:resizeSelected];
+    NSDictionary *resized = [self stateAfter:^BOOL(NSDictionary *s) { return [s[@"events"] count] >= 2; }];
+    NSDictionary *resize = [resized[@"events"] lastObject][@"value"];
+    XCTAssertEqualObjects(resize[@"action"], @"resize");
+    XCTAssertEqualObjects(resize[@"key"], @"rect-1");
+    XCTAssertGreaterThan([resize[@"frame"][@"width"] doubleValue], 110.0);
+    XCTAssertGreaterThan([resize[@"frame"][@"height"] doubleValue], 68.0);
+
+    // Ellipse, pen, text and note tools produce their own draw payloads.
+    NSDictionary *ellipseCase = [self launchNativeCase:@"canvas/ToolLayer" props:@{@"tool": @"ellipse"}];
+    [self dragFixtureFromX:170 y:60 toX:240 y:120 state:ellipseCase];
+    NSDictionary *ellipse = [self stateAfter:^BOOL(NSDictionary *s) { return [s[@"events"] count] > 0; }];
+    XCTAssertEqualObjects([ellipse[@"events"] lastObject][@"value"][@"action"], @"draw");
+    XCTAssertEqualObjects([ellipse[@"events"] lastObject][@"value"][@"shape"], @"ellipse");
+
+    NSDictionary *penCase = [self launchNativeCase:@"canvas/ToolLayer" props:@{@"tool": @"pen"}];
+    [self dragFixtureFromX:150 y:80 toX:260 y:160 state:penCase];
+    NSDictionary *pen = [self stateAfter:^BOOL(NSDictionary *s) { return [s[@"events"] count] > 0; }];
+    NSDictionary *stroke = [pen[@"events"] lastObject][@"value"][@"shape"];
+    XCTAssertEqualObjects([pen[@"events"] lastObject][@"value"][@"action"], @"draw");
+    XCTAssertTrue([stroke[@"points"] isKindOfClass:NSArray.class]);
+    XCTAssertGreaterThanOrEqual([stroke[@"points"] count], 2U);
+    XCTAssertTrue([stroke[@"width"] isKindOfClass:NSNumber.class]);
+
+    NSDictionary *textCase = [self launchNativeCase:@"canvas/ToolLayer" props:@{@"tool": @"text"}];
+    [self tapFixturePointInState:textCase x:200 y:120];
+    NSDictionary *text = [self stateAfter:^BOOL(NSDictionary *s) { return [s[@"events"] count] > 0; }];
+    XCTAssertEqualObjects([text[@"events"] lastObject][@"value"][@"action"], @"draw");
+    XCTAssertEqualObjects([text[@"events"] lastObject][@"value"][@"shape"][@"text"], @"Text");
+
+    NSDictionary *noteCase = [self launchNativeCase:@"canvas/ToolLayer" props:@{@"tool": @"note"}];
+    [self tapFixturePointInState:noteCase x:200 y:120];
+    NSDictionary *note = [self stateAfter:^BOOL(NSDictionary *s) { return [s[@"events"] count] > 0; }];
+    XCTAssertEqualObjects([note[@"events"] lastObject][@"value"][@"action"], @"draw");
+    XCTAssertEqualObjects([note[@"events"] lastObject][@"value"][@"shape"][@"note"], @"Note");
+
+    // A connector between two shapes emits both endpoints.
+    NSArray *twoShapes = @[
+        @{@"key": @"a", @"name": @"First", @"kind": @"rect", @"x": @40, @"y": @40, @"width": @80, @"height": @60},
+        @{@"key": @"b", @"name": @"Second", @"kind": @"rect", @"x": @220, @"y": @120, @"width": @80, @"height": @60}
+    ];
+    NSDictionary *connectorCase = [self launchNativeCase:@"canvas/ToolLayer"
+        props:@{@"tool": @"connector", @"shapes": twoShapes}];
+    [self dragFixtureFromX:80 y:70 toX:260 y:150 state:connectorCase];
+    NSDictionary *linked = [self stateAfter:^BOOL(NSDictionary *s) { return [s[@"events"] count] > 0; }];
+    XCTAssertEqualObjects([linked[@"events"] lastObject][@"value"][@"action"], @"link");
+    XCTAssertEqualObjects([linked[@"events"] lastObject][@"value"][@"from"], @"a");
+    XCTAssertEqualObjects([linked[@"events"] lastObject][@"value"][@"to"], @"b");
+
+    // Zooming the canvas scales the drawn frame's canvas coordinates.
+    NSDictionary *zoomOne = [self launchNativeCase:@"canvas/ToolLayer"
+        props:@{@"tool": @"rect", @"zoom": @1}];
+    [self dragFixtureFromX:210 y:52 toX:270 y:108 state:zoomOne];
+    NSDictionary *z1 = [self stateAfter:^BOOL(NSDictionary *s) { return [s[@"events"] count] > 0; }];
+    double zoomWidthOne = [[z1[@"events"] lastObject][@"value"][@"frame"][@"width"] doubleValue];
+    NSDictionary *zoomTwo = [self launchNativeCase:@"canvas/ToolLayer"
+        props:@{@"tool": @"rect", @"zoom": @2}];
+    [self dragFixtureFromX:210 y:52 toX:270 y:108 state:zoomTwo];
+    NSDictionary *z2 = [self stateAfter:^BOOL(NSDictionary *s) { return [s[@"events"] count] > 0; }];
+    double zoomWidthTwo = [[z2[@"events"] lastObject][@"value"][@"frame"][@"width"] doubleValue];
+    XCTAssertGreaterThan(zoomWidthOne, 0.0);
+    XCTAssertGreaterThan(zoomWidthTwo, 0.0);
+    XCTAssertEqualWithAccuracy(zoomWidthOne / zoomWidthTwo, 2.0, 0.15);
+}
+
+- (void)testNativeRaisedPriorityOrdersOverlappingLayers {
+    XCTSkipUnless([NSProcessInfo.processInfo.environment[@"SDUI_NATIVE_CASES"] boolValue],
+                  @"Requires the native fixture batch");
+    NSDictionary *low = @{@"id": @"low", @"type": @"primitives/Raised", @"props": @{@"priority": @0},
+        @"children": @[@{@"id": @"low-label", @"type": @"basic/button", @"props": @{@"label": @"LOW"}}]};
+    NSDictionary *high = @{@"id": @"high", @"type": @"primitives/Raised", @"props": @{@"priority": @20},
+        @"children": @[@{@"id": @"high-label", @"type": @"basic/button", @"props": @{@"label": @"HIGH"}}]};
+    NSArray *sizer = @[@{@"id": @"sizer", @"type": @"text", @"props": @{@"text": @"Layering sample"}}];
+    NSDictionary *first = [self launchNativeCase:@"primitives/Raised" props:@{@"priority": @0}
+        children:[sizer arrayByAddingObjectsFromArray:@[low, high]]];
+    [self pump:0.3];
+    XCUIScreenshot *firstShot = self.app.screenshot;
+    // Swap priorities while preserving child order and geometry.
+    NSMutableDictionary *swappedLow = [low mutableCopy];
+    NSMutableDictionary *swappedHigh = [high mutableCopy];
+    swappedLow[@"props"] = @{@"priority": @20};
+    swappedHigh[@"props"] = @{@"priority": @0};
+    NSDictionary *second = [self launchNativeCase:@"primitives/Raised" props:@{@"priority": @0}
+        children:[sizer arrayByAddingObjectsFromArray:@[swappedLow, swappedHigh]]];
+    [self pump:0.3];
+    XCUIScreenshot *secondShot = self.app.screenshot;
+    CGRect area = CGRectUnion([self fixtureRect:first], [self fixtureRect:second]);
+    area = CGRectIntersection(area, self.app.frame);
+    area.size.height = MIN(CGRectGetHeight(self.app.frame) - CGRectGetMinY(area),
+        MAX(CGRectGetHeight(area), 180.0));
+    NSUInteger changed = [self changedPixelsInRect:area first:firstShot second:secondShot];
+    XCTAssertGreaterThan(changed, 20U, @"Raised priority must change which overlapping layer paints last");
+}
+
+- (void)testNativeMenuAndChart {
+    XCTSkipUnless([NSProcessInfo.processInfo.environment[@"SDUI_NATIVE_CASES"] boolValue],
+                  @"Requires the native fixture batch");
+    for (NSString *name in @[@"kit/AppMenuBar", @"charts/AdvancedChart"]) {
+        [self launchWithEnvironment:@{@"SDUI_VALIDATION_MODE": @"catalogue-review",
+                                     @"SDUI_NATIVE_CASES": @"1", @"SDUI_FIXTURE_NAME": name}];
+        NSDictionary *state = [self stateAfter:^BOOL(NSDictionary *s) {
+            return [s[@"fixture_name"] isEqual:name] && [s[@"bounds"][@"fixture"][@"height"] doubleValue] > 0;
+        }];
+        NSDictionary *b = state[@"bounds"][@"fixture"];
+        XCUICoordinate *origin = [self.app coordinateWithNormalizedOffset:CGVectorMake(0, 0)];
+        void (^tap)(CGFloat, CGFloat) = ^(CGFloat x, CGFloat y) {
+            [[origin coordinateWithOffset:CGVectorMake([b[@"x"] doubleValue] + x,
+                [b[@"y"] doubleValue] + y)] tap];
+        };
+        if ([name isEqual:@"kit/AppMenuBar"]) {
+            XCTAssertEqualObjects(state[@"menu_refresh_count"], @0);
+            tap(18, 12);
+            [self addAttachment:[XCTAttachment attachmentWithScreenshot:self.app.screenshot]];
+            tap(48, 44);
+            NSDictionary *after = [self stateAfter:^BOOL(NSDictionary *s) {
+                return [s[@"menu_refresh_count"] integerValue] > 0;
+            }];
+            XCTAssertEqualObjects(after[@"menu_refresh_count"], @1);
+        } else {
+            tap([b[@"width"] doubleValue] * 0.84, 110);
+            NSDictionary *after = [self stateAfter:^BOOL(NSDictionary *s) {
+                return [s[@"values"][@"fixture"] isKindOfClass:NSNumber.class];
+            }];
+            NSArray *events = after[@"events"];
+            XCTAssertEqual(events.count, 1U);
+            XCTAssertEqualObjects(events.lastObject[@"event"], @"change");
+            XCTAssertEqualObjects(events.lastObject[@"value"], after[@"values"][@"fixture"]);
+            // Selection is a continuous domain coordinate, between B and C.
+            XCTAssertEqualWithAccuracy([after[@"values"][@"fixture"] doubleValue], 1.73, 0.03);
+        }
+    }
+}
+
 - (void)testNativeBatchEventValues {
     XCTSkipUnless([NSProcessInfo.processInfo.environment[@"SDUI_NATIVE_CASES"] boolValue],
                   @"Requires the native fixture batch");
@@ -4107,7 +4546,12 @@
         @[@"navigation/BottomNavBar", @0.75, @24, @"change", @"search"],
         @[@"messaging/MentionText", @68, @14, @"ely:action", @{@"action": @"mention", @"value": @"sam"}],
         @[@"interaction/RovingFocus", @16, @42, @"ely:action", @"two"],
-        @[@"finance/DomLadder", @0.18, @247, @"ely:action", @{@"action": @"trade", @"price": @9.75, @"side": @"buy"}]
+        @[@"finance/DomLadder", @0.18, @247, @"ely:action", @{@"action": @"trade", @"price": @9.75, @"side": @"buy"}],
+        @[@"media/TranscriptView", @0.89, @24, @"ely:action", @"swap-speakers"],
+        @[@"overlays/DeleteMessageDialog", @0, @0, @"ely:action", @"close"],
+        @[@"overlays/DeleteMessageDialog", @0, @0, @"ely:action", @"delete-for-me"],
+        @[@"overlays/DeleteMessageDialog", @0, @0, @"ely:action", @"delete-for-everyone"],
+        @[@"settings/FeatureFlags", @73, @132, @"change", @{@"new-nav": @NO}]
     ];
     for (NSArray *item in cases) {
         [self launchWithEnvironment:@{@"SDUI_VALIDATION_MODE": @"catalogue-review",
@@ -4120,13 +4564,26 @@
         CGFloat x = [item[1] doubleValue];
         if (x < 1) x *= [b[@"width"] doubleValue];
         XCUICoordinate *origin = [self.app coordinateWithNormalizedOffset:CGVectorMake(0, 0)];
-        [[origin coordinateWithOffset:CGVectorMake([b[@"x"] doubleValue] + x,
-            [b[@"y"] doubleValue] + [item[2] doubleValue])] tap];
+        CGFloat y = [b[@"y"] doubleValue] + [item[2] doubleValue];
+        x += [b[@"x"] doubleValue];
+        if ([item[0] isEqual:@"overlays/DeleteMessageDialog"]) {
+            BOOL narrow = CGRectGetWidth(self.app.frame) < 480;
+            NSInteger action = [item[4] isEqual:@"close"] ? 0 : ([item[4] isEqual:@"delete-for-me"] ? 1 : 2);
+            x = CGRectGetMidX(self.app.frame) + (narrow ? 0 : (action - 1) * 115);
+            y = CGRectGetMidY(self.app.frame) + (narrow ? 1 + action * 56 : 58);
+        }
+        [[origin coordinateWithOffset:CGVectorMake(x, y)] tap];
         NSDictionary *after = [self stateAfter:^BOOL(NSDictionary *s) {
             return [s[@"events"] count] > 0;
         }];
         NSArray *events = after[@"events"];
-        XCTAssertEqual(events.count, 1U, @"%@", item[0]);
+        if ([item[0] isEqual:@"overlays/DeleteMessageDialog"] && ![item[4] isEqual:@"close"]) {
+            XCTAssertEqual(events.count, 2U);
+            XCTAssertEqualObjects(events.firstObject[@"event"], @"ely:action");
+            XCTAssertEqualObjects(events.firstObject[@"value"], @"close");
+        } else {
+            XCTAssertEqual(events.count, 1U, @"%@", item[0]);
+        }
         XCTAssertEqualObjects(events.lastObject[@"event"], item[3]);
         XCTAssertEqualObjects(events.lastObject[@"value"], item[4]);
         if ([item[3] isEqual:@"change"]) XCTAssertEqualObjects(after[@"values"][@"fixture"], item[4]);
@@ -4135,6 +4592,82 @@
         screen.lifetime = XCTAttachmentLifetimeKeepAlways;
         [self addAttachment:screen];
     }
+
+}
+
+- (void)testNativeTouchMenu {
+    XCTSkipUnless([NSProcessInfo.processInfo.environment[@"SDUI_NATIVE_CASES"] boolValue],
+                  @"Requires the native fixture batch");
+    [self launchWithEnvironment:@{@"SDUI_VALIDATION_MODE": @"catalogue-review",
+                                 @"SDUI_NATIVE_CASES": @"1", @"SDUI_FIXTURE_NAME": @"interaction/TouchMenu"}];
+    NSDictionary *touchMenu = [self stateAfter:^BOOL(NSDictionary *s) {
+        return [s[@"fixture_name"] isEqual:@"interaction/TouchMenu"] && s[@"bounds"][@"fixture"] != nil;
+    }];
+    NSDictionary *touchMenuBounds = touchMenu[@"bounds"][@"fixture"];
+    XCUICoordinate *origin = [self.app coordinateWithNormalizedOffset:CGVectorMake(0, 0)];
+    XCUICoordinate *touchMenuCenter = [origin coordinateWithOffset:CGVectorMake(
+        [touchMenuBounds[@"x"] doubleValue] + 24,
+        [touchMenuBounds[@"y"] doubleValue] + [touchMenuBounds[@"height"] doubleValue] / 2.0)];
+    [touchMenuCenter pressForDuration:1.2];
+    XCUIElement *open = [self firstHittable:[[self.app descendantsMatchingType:XCUIElementTypeAny]
+        matchingPredicate:[NSPredicate predicateWithFormat:@"label == %@", @"Open"]]];
+    XCTAssertNotNil(open, @"The touch menu must show Open after a long press.");
+    [open tap];
+    NSDictionary *opened = [self stateAfter:^BOOL(NSDictionary *s) { return [s[@"events"] count] > 0; }];
+    NSDictionary *openEvent = [opened[@"events"] lastObject];
+    XCTAssertEqualObjects(openEvent[@"event"], @"ely:action");
+    XCTAssertEqualObjects(openEvent[@"value"], @"open");
+
+}
+
+- (void)testNativeDatePicker {
+    XCTSkipUnless([NSProcessInfo.processInfo.environment[@"SDUI_NATIVE_CASES"] boolValue],
+                  @"Requires the native fixture batch");
+    [self launchWithEnvironment:@{@"SDUI_VALIDATION_MODE": @"catalogue-review",
+                                 @"SDUI_NATIVE_CASES": @"1", @"SDUI_FIXTURE_NAME": @"kit/DatePickerState"}];
+    XCUICoordinate *origin = [self.app coordinateWithNormalizedOffset:CGVectorMake(0, 0)];
+    NSDictionary *datePicker = [self stateAfter:^BOOL(NSDictionary *s) {
+        return [s[@"fixture_name"] isEqual:@"kit/DatePickerState"] && s[@"bounds"][@"fixture"] != nil;
+    }];
+    NSDictionary *datePickerBounds = datePicker[@"bounds"][@"fixture"];
+    [[origin coordinateWithOffset:CGVectorMake(
+        [datePickerBounds[@"x"] doubleValue] + [datePickerBounds[@"width"] doubleValue] / 2.0,
+        [datePickerBounds[@"y"] doubleValue] + [datePickerBounds[@"height"] doubleValue] / 2.0)] tap];
+    // December 17 is Thursday in the third week of this fixed fixture.
+    [[origin coordinateWithOffset:CGVectorMake(
+        [datePickerBounds[@"x"] doubleValue] + 156,
+        [datePickerBounds[@"y"] doubleValue] + 196)] tap];
+    NSDictionary *dated = [self stateAfter:^BOOL(NSDictionary *s) {
+        return [s[@"values"][@"fixture"] isEqual:@"2026-12-17"];
+    }];
+    NSDictionary *dateEvent = [dated[@"events"] lastObject];
+    XCTAssertEqualObjects(dateEvent[@"event"], @"change");
+    XCTAssertEqualObjects(dateEvent[@"value"], @"2026-12-17");
+
+}
+
+- (void)testNativeCanvas {
+    XCTSkipUnless([NSProcessInfo.processInfo.environment[@"SDUI_NATIVE_CASES"] boolValue],
+                  @"Requires the native fixture batch");
+    [self launchWithEnvironment:@{@"SDUI_VALIDATION_MODE": @"catalogue-review",
+                                 @"SDUI_NATIVE_CASES": @"1", @"SDUI_FIXTURE_NAME": @"canvas/ToolLayer"}];
+    XCUICoordinate *origin = [self.app coordinateWithNormalizedOffset:CGVectorMake(0, 0)];
+    NSDictionary *canvas = [self stateAfter:^BOOL(NSDictionary *s) {
+        return [s[@"fixture_name"] isEqual:@"canvas/ToolLayer"] && s[@"bounds"][@"fixture"] != nil;
+    }];
+    NSDictionary *canvasBounds = canvas[@"bounds"][@"fixture"];
+    XCUICoordinate *drawStart = [origin coordinateWithOffset:CGVectorMake(
+        [canvasBounds[@"x"] doubleValue] + 210, [canvasBounds[@"y"] doubleValue] + 52)];
+    XCUICoordinate *drawEnd = [origin coordinateWithOffset:CGVectorMake(
+        [canvasBounds[@"x"] doubleValue] + 270, [canvasBounds[@"y"] doubleValue] + 108)];
+    [drawStart pressForDuration:0.1 thenDragToCoordinate:drawEnd];
+    NSDictionary *drawn = [self stateAfter:^BOOL(NSDictionary *s) { return [s[@"events"] count] > 0; }];
+    NSDictionary *draw = [drawn[@"events"] lastObject];
+    XCTAssertEqualObjects(draw[@"event"], @"ely:action");
+    XCTAssertEqualObjects(draw[@"value"][@"action"], @"draw");
+    XCTAssertEqualObjects(draw[@"value"][@"shape"], @"rect");
+    XCTAssertGreaterThan([draw[@"value"][@"frame"][@"width"] doubleValue], 0.0);
+    XCTAssertGreaterThan([draw[@"value"][@"frame"][@"height"] doubleValue], 0.0);
 }
 
 @end

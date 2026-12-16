@@ -2,7 +2,7 @@ use std::{
     cell::RefCell,
     collections::{BTreeMap, BTreeSet},
     fs,
-    io::Read,
+    io::{Read, Write},
     path::PathBuf,
     rc::Rc,
 };
@@ -59,6 +59,20 @@ fn load_catalogue_fixtures() -> Vec<CatalogueFixture> {
         .read_to_end(&mut raw)
         .expect("decompress catalogue fixtures");
     serde_json::from_slice(&raw).expect("parse catalogue fixtures")
+}
+
+fn load_catalogue_manifest() -> Value {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("gohtmx")
+        .join("catalogue_manifest.json.gz");
+    let gz = fs::read(path).expect("read catalogue_manifest.json.gz");
+    let mut decoder = GzDecoder::new(&gz[..]);
+    let mut raw = Vec::new();
+    decoder
+        .read_to_end(&mut raw)
+        .expect("decompress catalogue manifest");
+    serde_json::from_slice(&raw).expect("parse catalogue manifest")
 }
 
 fn make_node(id: &str, node_type: &str, props: BTreeMap<String, Value>) -> ScreenNode {
@@ -674,6 +688,69 @@ fn catalogue_registry_covers_all_contracts_and_catalogue_fixtures() {
     }
     let expected: BTreeSet<String> = registry.names().map(ToOwned::to_owned).collect();
     assert_eq!(covered, expected);
+}
+
+#[test]
+fn catalogue_registry_matches_generated_manifest_without_runtime_overrides() {
+    let registry = CatalogueRegistry::global();
+    let manifest = load_catalogue_manifest();
+    let contracts = manifest["contracts"]
+        .as_array()
+        .expect("manifest contracts array");
+    for contract in contracts {
+        let name = contract["name"].as_str().expect("contract name");
+        let registered = registry.get(name).expect("registered contract");
+        let manifest_container = contract.get("container").and_then(Value::as_str);
+        assert_eq!(
+            registered.container.as_deref(),
+            manifest_container,
+            "{name}: runtime container metadata differs from the generated manifest"
+        );
+        let manifest_props: BTreeSet<String> = contract["properties"]
+            .as_object()
+            .expect("manifest properties object")
+            .keys()
+            .cloned()
+            .collect();
+        let registered_props: BTreeSet<String> = registered.properties.keys().cloned().collect();
+        assert_eq!(
+            registered_props, manifest_props,
+            "{name}: runtime property metadata differs from the generated manifest"
+        );
+    }
+}
+
+#[test]
+fn catalogue_composition_containers_and_leaves_follow_shared_contracts() {
+    let registry = CatalogueRegistry::global();
+    let container: Screen = serde_json::from_value(json!({
+        "version": "1",
+        "id": "shared-container",
+        "root": {
+            "id": "card",
+            "type": "layout/Card",
+            "children": [{"id": "child", "type": "text", "props": {"text": "Nested"}}]
+        }
+    }))
+    .expect("valid container screen");
+    registry
+        .validate_screen(&container)
+        .expect("shared layout/Card contract accepts children");
+
+    let leaf: Screen = serde_json::from_value(json!({
+        "version": "1",
+        "id": "shared-leaf",
+        "root": {
+            "id": "accordion",
+            "type": "layout/Accordion",
+            "children": [{"id": "child", "type": "text", "props": {"text": "Invalid"}}]
+        }
+    }))
+    .expect("valid leaf shape");
+    assert!(
+        registry.validate_screen(&leaf).is_err(),
+        "leaf catalogue component must reject children"
+    );
 }
 
 #[test]
@@ -1301,6 +1378,8 @@ fn run_catalogue_fixture_click_audit(
     let mut zero_bounds = Vec::new();
     let mut event_fired_names = std::collections::BTreeSet::new();
     let mut no_event_names = std::collections::BTreeMap::<String, usize>::new();
+    let mut observed_events = Vec::new();
+    let event_report = std::env::var_os("SDUI_EVENT_REPORT").map(PathBuf::from);
     let mut total_events = 0usize;
 
     for (idx, f) in fixtures.iter().enumerate() {
@@ -1348,20 +1427,36 @@ fn run_catalogue_fixture_click_audit(
         let max_y = f32::from(bounds.bottom()).min(height - 4.0);
         let min_y = f32::from(bounds.top()).max(4.0);
         if max_x > min_x && max_y > min_y {
-            let xs = [
-                (min_x + 14.0).min(max_x),
-                (min_x + max_x) * 0.5,
-                (max_x - 14.0).max(min_x),
-            ];
-            let ys = if max_y - min_y > 60.0 {
-                vec![
-                    (min_y + 20.0).min(max_y),
-                    (min_y + max_y) * 0.5,
-                    (max_y - 20.0).max(min_y),
-                ]
+            let grid = std::env::var("SDUI_EVENT_GRID")
+                .ok()
+                .and_then(|value| value.parse::<usize>().ok())
+                .unwrap_or(3)
+                .clamp(1, 12);
+            let samples = |low: f32, high: f32, count: usize| -> Vec<f32> {
+                if count <= 1 {
+                    return vec![(low + high) * 0.5];
+                }
+                let pad = if grid <= 3 { 14.0 } else { 4.0 };
+                let low = (low + pad).min(high);
+                let high = (high - pad).max(low);
+                (0..count)
+                    .map(|index| low + (high - low) * index as f32 / (count - 1) as f32)
+                    .collect()
+            };
+            let mut xs = samples(min_x, max_x, grid);
+            xs.extend([(min_x + 14.0).min(max_x), (min_x + max_x) * 0.5, (max_x - 14.0).max(min_x)]);
+            xs.sort_by(f32::total_cmp);
+            xs.dedup_by(|a, b| (*a - *b).abs() < 0.5);
+            let mut ys = if max_y - min_y > 60.0 {
+                samples(min_y, max_y, grid)
             } else {
                 vec![(min_y + max_y) * 0.5]
             };
+            if max_y - min_y > 60.0 {
+                ys.extend([(min_y + 20.0).min(max_y), (min_y + max_y) * 0.5, (max_y - 20.0).max(min_y)]);
+                ys.sort_by(f32::total_cmp);
+                ys.dedup_by(|a, b| (*a - *b).abs() < 0.5);
+            }
             // gpui TestWindow::minimize/zoom are unimplemented!(), so skip blind grid clicks on WindowControls.
             let canonical = CatalogueRegistry::global()
                 .get(&f.name)
@@ -1402,15 +1497,34 @@ fn run_catalogue_fixture_click_audit(
             vcx.run_until_parked();
         }
 
-        let fired = vcx.read_entity(&view, |v, _| {
+        let (fired, emitted) = vcx.read_entity(&view, |v, _| {
             assert!(
                 v.last_error().is_none(),
                 "fixture #{idx} ({}) error after interaction: {:?}",
                 f.name,
                 v.last_error()
             );
-            v.events().len().saturating_sub(before)
+            let events = &v.events()[before.min(v.events().len())..];
+            let emitted = if event_report.is_some() {
+                events
+                    .iter()
+                    .map(|event| {
+                        json!({
+                            "node_id": event.node_id,
+                            "component_type": event.component_type,
+                            "event": event.event,
+                            "value": event.value,
+                        })
+                    })
+                    .collect::<Vec<_>>()
+            } else {
+                Vec::new()
+            };
+            (events.len(), emitted)
         });
+        if !emitted.is_empty() {
+            observed_events.push((f.name.clone(), emitted));
+        }
         total_events += fired;
         if fired > 0 {
             event_fired_names.insert(f.name.clone());
@@ -1428,6 +1542,22 @@ fn run_catalogue_fixture_click_audit(
         no_event_names.len(),
         total_events
     );
+    if let Some(path) = event_report {
+        let mut report = fs::File::create(path).expect("create event observation report");
+        for (contract, events) in &observed_events {
+            writeln!(
+                report,
+                "{}",
+                json!({"contract": contract, "events": events})
+            )
+            .expect("write event observation report");
+        }
+        eprintln!(
+            "EVENT_REPORT fixtures={} contracts={}",
+            fixtures.len(),
+            observed_events.len()
+        );
+    }
     if !zero_bounds.is_empty() {
         eprintln!(
             "ZERO_BOUNDS: {:?}",

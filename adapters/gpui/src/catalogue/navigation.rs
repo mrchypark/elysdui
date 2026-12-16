@@ -304,12 +304,70 @@ impl CatalogueView {
             "project/PriorityIndicator" => PriorityIndicator::new(eid, Priority::High)
                 .labeled()
                 .into_any_element(),
-            "shell/StatusBar" => StatusBar::new()
-                .left(
-                    StatusBarItem::new(eid)
-                        .label(prop_str(node, "status").unwrap_or_else(|| "Ready".into())),
-                )
-                .into_any_element(),
+            "shell/StatusBar" => {
+                let items = node.props.get("items").and_then(Value::as_array);
+                let right_items = node.props.get("rightItems").and_then(Value::as_array);
+                let action = prop_str(node, "action").filter(|action| !action.is_empty());
+                let mut bar = StatusBar::new();
+                if items.is_some() || right_items.is_some() || action.is_some() {
+                    for (ix, item) in items.into_iter().flatten().enumerate() {
+                        bar = bar.left(status_bar_item(
+                            item,
+                            &eid,
+                            "left",
+                            ix,
+                            disabled,
+                            &state_key,
+                            &node.node_type,
+                            view,
+                        ));
+                    }
+                    for (ix, item) in right_items.into_iter().flatten().enumerate() {
+                        bar = bar.right(status_bar_item(
+                            item,
+                            &eid,
+                            "right",
+                            ix,
+                            disabled,
+                            &state_key,
+                            &node.node_type,
+                            view,
+                        ));
+                    }
+                    if let Some(action) = action {
+                        let label = prop_str(node, "actionLabel")
+                            .filter(|label| !label.is_empty())
+                            .unwrap_or_else(|| "Request host action".into());
+                        let mut button = StatusBarItem::new(gpui::ElementId::from(SharedString::from(
+                            format!("{eid}-status-action"),
+                        )))
+                        .label(label);
+                        if !disabled {
+                            let v = view.clone();
+                            let sk = state_key.clone();
+                            let nt = node.node_type.clone();
+                            button = button.on_click(move |_, _, cx| {
+                                let _ = v.update(cx, |this, cx| {
+                                    this.trigger_event(
+                                        &sk,
+                                        &nt,
+                                        "ely:action",
+                                        json!({"action": action.clone(), "value": ""}),
+                                        cx,
+                                    );
+                                });
+                            });
+                        }
+                        bar = bar.right(button);
+                    }
+                } else {
+                    bar = bar.left(
+                        StatusBarItem::new(eid)
+                            .label(prop_str(node, "status").unwrap_or_else(|| "Ready".into())),
+                    );
+                }
+                bar.into_any_element()
+            }
             "shell/TitleBar" => TitleBar::new(eid)
                 .title(non_empty_or(&best_title(node), "Window"))
                 .into_any_element(),
@@ -458,4 +516,78 @@ impl CatalogueView {
         };
         Some(el)
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn status_bar_item(
+    item: &Value,
+    eid: &SharedString,
+    side: &str,
+    index: usize,
+    root_disabled: bool,
+    state_key: &str,
+    node_type: &str,
+    view: &gpui::WeakEntity<CatalogueView>,
+) -> StatusBarItem {
+    let object = item.as_object();
+    let label = object
+        .and_then(|item| item.get("label").or_else(|| item.get("value")))
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let tooltip = object
+        .and_then(|item| item.get("tooltip"))
+        .and_then(Value::as_str)
+        .filter(|tooltip| !tooltip.is_empty());
+    let icon = object
+        .and_then(|item| item.get("icon"))
+        .and_then(Value::as_str)
+        .and_then(status_icon);
+    let action = object
+        .and_then(|item| item.get("action"))
+        .and_then(Value::as_str)
+        .filter(|action| !action.is_empty())
+        .map(ToOwned::to_owned);
+    let value = object
+        .and_then(|item| item.get("value"))
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    let item_id = gpui::ElementId::from(SharedString::from(format!(
+        "{eid}-status-{side}-{index}"
+    )));
+    let mut rendered = StatusBarItem::new(item_id);
+    if !label.is_empty() {
+        rendered = rendered.label(label.to_owned());
+    }
+    if let Some(tooltip) = tooltip {
+        rendered = rendered.tooltip(tooltip.to_owned());
+    }
+    if let Some(icon) = icon {
+        rendered = rendered.icon(icon);
+    }
+    if let Some(action) = action.filter(|_| !root_disabled) {
+        let v = view.clone();
+        let sk = state_key.to_owned();
+        let nt = node_type.to_owned();
+        rendered = rendered.on_click(move |_, _, cx| {
+            let _ = v.update(cx, |this, cx| {
+                this.trigger_event(
+                    &sk,
+                    &nt,
+                    "ely:action",
+                    json!({"action": action, "value": value.clone()}),
+                    cx,
+                );
+            });
+        });
+    }
+    rendered
+}
+
+fn status_icon(name: &str) -> Option<IconName> {
+    let key = name.trim().to_ascii_lowercase();
+    IconName::ALL
+        .iter()
+        .copied()
+        .find(|icon| icon.name() == key)
 }

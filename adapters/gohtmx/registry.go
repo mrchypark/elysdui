@@ -3,11 +3,12 @@ package gohtmx
 
 import (
 	"fmt"
-	ui "github.com/mrchypark/elysdui/ui/gohtmx"
 	"github.com/mrchypark/elysdui/sdui"
+	ui "github.com/mrchypark/elysdui/ui/gohtmx"
 	"html/template"
 	"sort"
 	"sync"
+	"text/template/parse"
 )
 
 // Definition binds a semantic contract to one reviewed HTML renderer. These
@@ -100,21 +101,55 @@ func (r *Registry) Register(d Definition) error {
 }
 
 func registerInto(templates *template.Template, urlPolicy URLPolicy, stage *sdui.Registry, d Definition) (Definition, error) {
-	kinds := 0
+	renderers := 0
 	if d.Template != "" {
-		kinds++
+		renderers++
 	}
 	if d.Component != "" {
-		kinds++
+		renderers++
 	}
-	if d.Container != "" {
-		kinds++
+	if renderers > 1 {
+		return Definition{}, fmt.Errorf("sdui: definition %q must select at most one renderer", d.Name)
 	}
-	if kinds != 1 {
-		return Definition{}, fmt.Errorf("sdui: definition %q must select exactly one renderer", d.Name)
+	if d.Container != "" && d.Container != Stack && renderers > 0 {
+		return Definition{}, fmt.Errorf("sdui: definition %q cannot combine container %q with a renderer", d.Name, d.Container)
+	}
+	if renderers == 0 && d.Container == "" {
+		return Definition{}, fmt.Errorf("sdui: definition %q requires a renderer or container", d.Name)
+	}
+	for key, p := range d.Properties {
+		target := p.Target
+		if target == "" {
+			target = key
+		}
+		if target == nodeContentProp {
+			return Definition{}, fmt.Errorf("sdui: definition %q uses reserved property target %q", d.Name, nodeContentProp)
+		}
+	}
+	for key, slot := range d.Slots {
+		target := slot.Target
+		if target == "" {
+			target = key
+		}
+		if target == nodeContentProp {
+			return Definition{}, fmt.Errorf("sdui: definition %q uses reserved slot target %q", d.Name, nodeContentProp)
+		}
 	}
 	if d.Template != "" && templates.Lookup(d.Template) == nil {
 		return Definition{}, fmt.Errorf("sdui: unknown template %q", d.Template)
+	}
+	if d.Container == Stack && (d.Template != "" || d.Component != "") {
+		templateName := d.Template
+		if d.Component != "" {
+			component, err := ui.ResolveComponent(d.Chapter, d.Component)
+			if err != nil {
+				return Definition{}, fmt.Errorf("sdui: %w", err)
+			}
+			templateName = component.Template
+		}
+		if templateName == "" || !templateProvidesNodeContent(templates, templateName) {
+			return Definition{}, fmt.Errorf("sdui: definition %q is a composition container but its renderer has no child slot", d.Name)
+		}
 	}
 	if d.Component != "" {
 		component, err := ui.ResolveComponent(d.Chapter, d.Component)
@@ -168,6 +203,67 @@ func registerInto(templates *template.Template, urlPolicy URLPolicy, stage *sdui
 		}
 	}
 	return rendered, nil
+}
+
+func templateProvidesNodeContent(templates *template.Template, root string) bool {
+	seen := map[string]bool{}
+	var walkTemplate func(string) bool
+	var walkNode func(parse.Node) bool
+	walkPipe := func(pipe *parse.PipeNode) bool {
+		if pipe == nil {
+			return false
+		}
+		for _, command := range pipe.Cmds {
+			if len(command.Args) < 3 {
+				continue
+			}
+			name, nameOK := command.Args[0].(*parse.IdentifierNode)
+			value, valueOK := command.Args[2].(*parse.StringNode)
+			if nameOK && valueOK && name.Ident == "slot" && value.Text == nodeContentProp {
+				return true
+			}
+		}
+		return false
+	}
+	walkNode = func(node parse.Node) bool {
+		if node == nil {
+			return false
+		}
+		switch value := node.(type) {
+		case *parse.ListNode:
+			if value == nil {
+				return false
+			}
+			for _, child := range value.Nodes {
+				if walkNode(child) {
+					return true
+				}
+			}
+		case *parse.ActionNode:
+			return walkPipe(value.Pipe)
+		case *parse.IfNode:
+			return walkPipe(value.Pipe) || walkNode(value.List) || walkNode(value.ElseList)
+		case *parse.RangeNode:
+			return walkPipe(value.Pipe) || walkNode(value.List) || walkNode(value.ElseList)
+		case *parse.WithNode:
+			return walkPipe(value.Pipe) || walkNode(value.List) || walkNode(value.ElseList)
+		case *parse.TemplateNode:
+			return walkTemplate(value.Name)
+		}
+		return false
+	}
+	walkTemplate = func(name string) bool {
+		if seen[name] {
+			return false
+		}
+		seen[name] = true
+		tpl := templates.Lookup(name)
+		if tpl == nil || tpl.Tree == nil {
+			return false
+		}
+		return walkNode(tpl.Tree.Root)
+	}
+	return walkTemplate(root)
 }
 
 func (r *Registry) Definitions() []Definition {

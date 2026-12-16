@@ -1,6 +1,85 @@
 use super::*;
+use ely_gpui_component::{buttons::SegmentedControl, theme::ControlSize};
 
-pub(super) fn render_candlestick(node: &ScreenNode, eid: &SharedString) -> AnyElement {
+pub(super) fn render_candlestick(
+    node: &ScreenNode,
+    eid: &SharedString,
+    state_key: &str,
+    view_state: &CatalogueView,
+    window: &mut Window,
+    cx: &mut App,
+    view: &WeakEntity<CatalogueView>,
+) -> AnyElement {
+    let chart = render_candlestick_chart(node, eid);
+    let ranges: Vec<(String, String)> = node
+        .props
+        .get("ranges")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|range| {
+            let value = range.get("value").and_then(Value::as_str)?.trim();
+            if value.is_empty() {
+                return None;
+            }
+            let label = range
+                .get("label")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|label| !label.is_empty())
+                .unwrap_or(value);
+            Some((value.to_owned(), label.to_owned()))
+        })
+        .collect();
+    if ranges.is_empty() {
+        return chart;
+    }
+    let initial = view_state
+        .value(state_key)
+        .and_then(Value::as_str)
+        .map(ToOwned::to_owned)
+        .filter(|selected| ranges.iter().any(|(value, _)| value == selected))
+        .unwrap_or_else(|| ranges[0].0.clone());
+    let selected = window.use_keyed_state(
+        (gpui::ElementId::from(eid.clone()), "range"),
+        cx,
+        |_, _| initial,
+    );
+    let mut control = SegmentedControl::new(
+        (gpui::ElementId::from(eid.clone()), "ranges"),
+        selected.read(cx).clone(),
+    )
+    .size(ControlSize::Sm);
+    for (value, label) in ranges {
+        control = control.segment(value, label, None);
+    }
+    let v = view.clone();
+    let sk = state_key.to_owned();
+    let nt = node.node_type.clone();
+    let state = selected.clone();
+    control = control.on_change(move |value, _, cx| {
+        let value = value.to_string();
+        state.update(cx, |current, cx| {
+            *current = value.clone();
+            cx.notify();
+        });
+        emit_action(
+            &v,
+            &sk,
+            &nt,
+            "ely:action",
+            json!({"action": "range", "value": value}),
+            cx,
+        );
+    });
+    v_stack()
+        .gap_2()
+        .child(control)
+        .child(chart)
+        .into_any_element()
+}
+
+fn render_candlestick_chart(node: &ScreenNode, eid: &SharedString) -> AnyElement {
     let candles = Rc::new(parse_candles(node));
     let mut chart =
         CandlestickChart::new(gpui::ElementId::from(eid.clone()), candles).zone(TimeZone::UTC);
