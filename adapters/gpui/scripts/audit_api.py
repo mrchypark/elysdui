@@ -39,6 +39,7 @@ def audit(folder):
     with gzip.open(ROOT.parent / "gohtmx/catalogue_manifest.json.gz") as file:
         contracts = json.load(file)["contracts"]
     contracts += json.loads((ROOT / "src/core_contracts.json").read_text())
+    contracts += json.loads((ROOT / "src/native_contracts.json").read_text())
     result = {}
     for crate in ("ely_gpui_component", "gpui_component", "gpui_kit"):
         doc = json.loads((folder / (crate + ".json")).read_text())

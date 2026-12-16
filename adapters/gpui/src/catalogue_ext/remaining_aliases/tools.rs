@@ -542,24 +542,31 @@ pub(super) fn render(
             let first_pg = arr_objs(node, "playgrounds").into_iter().next();
             let mut knobs: Vec<PlayKnob> = Vec::new();
             let mut seen_names = BTreeSet::new();
-            if let Some(pg) = first_pg
-                && let Some(raw_knobs) = pg.get("knobs").and_then(Value::as_array)
+            let mut toggle_names = BTreeSet::new();
+            let mut choice_names = BTreeSet::new();
+            let mut number_names = BTreeSet::new();
+            if let Some(raw_knobs) = first_pg
+                .as_ref()
+                .and_then(|pg| pg.get("knobs"))
+                .or_else(|| node.props.get("knobs"))
+                .and_then(Value::as_array)
             {
                 for (ix, kv) in raw_knobs.iter().enumerate() {
                     let Some(k) = kv.as_object() else { continue };
                     let raw_name = obj_str(k, &["name"]).unwrap_or_else(|| format!("knob_{ix}"));
-                    let kname = if seen_names.insert(raw_name.clone()) {
-                        raw_name
-                    } else {
-                        let d = format!("{raw_name}_{ix}");
-                        seen_names.insert(d.clone());
-                        d
-                    };
+                    let mut kname = raw_name.clone();
+                    let mut suffix = ix;
+                    while !seen_names.insert(kname.clone()) {
+                        kname = format!("{raw_name}_{suffix}");
+                        suffix += 1;
+                    }
                     match obj_str(k, &["type"]).unwrap_or_default().as_str() {
                         "toggle" => {
+                            toggle_names.insert(kname.clone());
                             knobs.push(PlayKnob::Toggle(kname.into(), obj_bool(k, "value")));
                         }
                         "number" => {
+                            number_names.insert(kname.clone());
                             let min = finite_or(obj_f64(k, "min").unwrap_or(0.0), 0.0);
                             let raw_max = finite_or(obj_f64(k, "max").unwrap_or(1.0), 1.0);
                             let max = if raw_max > min { raw_max } else { min + 1.0 };
@@ -571,40 +578,112 @@ pub(super) fn render(
                             knobs.push(PlayKnob::Number(kname.into(), val, (min, max), step));
                         }
                         _ => {
+                            let mut selected = 0;
                             let mut opts: Vec<SharedString> = k
                                 .get("options")
                                 .and_then(Value::as_array)
                                 .map(|arr| {
-                                    arr.iter()
-                                        .filter_map(|o| {
-                                            o.as_object()
-                                                .and_then(|m| obj_str(m, &["label", "value"]))
-                                                .map(Into::into)
-                                        })
-                                        .collect()
+                                    let mut options = Vec::new();
+                                    for o in arr {
+                                        if let Some(option) = o
+                                            .as_object()
+                                            .and_then(|m| obj_str(m, &["label", "value"]))
+                                        {
+                                            if o.get("selected")
+                                                .and_then(Value::as_bool)
+                                                .unwrap_or(false)
+                                            {
+                                                selected = options.len();
+                                            }
+                                            options.push(option.into());
+                                        }
+                                    }
+                                    options
                                 })
                                 .unwrap_or_default();
                             if opts.is_empty() {
                                 opts.push("Default".into());
+                                selected = 0;
                             }
-                            knobs.push(PlayKnob::Choice(kname.into(), opts, 0));
+                            choice_names.insert(kname.clone());
+                            knobs.push(PlayKnob::Choice(kname.into(), opts, selected));
                         }
                     }
                 }
             }
             if knobs.is_empty() {
+                toggle_names.insert("disabled".into());
                 knobs.push(PlayKnob::Toggle("disabled".into(), false));
             }
+            let preview_label = prop_str(node, "previewLabel").unwrap_or_else(|| "Preview".into());
+            let preview_id = id.clone();
+            let event_view = view.clone();
+            let event_key = sk.clone();
+            let event_type = ntype.clone();
             div()
                 .id(eid.clone())
                 .role(Role::Group)
                 .aria_label("Playground panel")
                 .child(
                     Playground::new(id, knobs, move |settings, _, _| {
-                        let _ = settings;
-                        Button::new("pg-preview", "Preview")
-                            .variant(ButtonVariant::Primary)
-                            .disabled(disabled)
+                        let variant = if choice_names.contains("variant") {
+                            match settings.picked("variant").to_ascii_lowercase().as_str() {
+                                "secondary" => ButtonVariant::Secondary,
+                                "outline" => ButtonVariant::Outline,
+                                "ghost" => ButtonVariant::Ghost,
+                                "danger" => ButtonVariant::Danger,
+                                _ => ButtonVariant::Primary,
+                            }
+                        } else {
+                            ButtonVariant::Primary
+                        };
+                        let size = if choice_names.contains("size") {
+                            match settings.picked("size").to_ascii_lowercase().as_str() {
+                                "sm" | "small" => ControlSize::Sm,
+                                "lg" | "large" => ControlSize::Lg,
+                                _ => ControlSize::Md,
+                            }
+                        } else {
+                            ControlSize::Md
+                        };
+                        let preview_disabled = disabled
+                            || (toggle_names.contains("disabled") && settings.on("disabled"));
+                        let loading = toggle_names.contains("loading") && settings.on("loading");
+                        let settings_value = serde_json::Map::from_iter(
+                            toggle_names
+                                .iter()
+                                .map(|name| (name.clone(), Value::Bool(settings.on(name))))
+                                .chain(choice_names.iter().map(|name| {
+                                    (
+                                        name.clone(),
+                                        Value::String(settings.picked(name).to_string()),
+                                    )
+                                }))
+                                .chain(
+                                    number_names
+                                        .iter()
+                                        .map(|name| (name.clone(), json!(settings.number(name)))),
+                                ),
+                        );
+                        let event_view = event_view.clone();
+                        let event_key = event_key.clone();
+                        let event_type = event_type.clone();
+                        Button::new((preview_id.clone(), "preview"), preview_label.clone())
+                            .debug_selector(|| "playground-preview".into())
+                            .variant(variant)
+                            .size(size)
+                            .loading(loading)
+                            .disabled(preview_disabled)
+                            .on_click(move |_, _, cx| {
+                                emit_event(
+                                    &event_view,
+                                    &event_key,
+                                    &event_type,
+                                    "ely:action",
+                                    json!({ "action": "preview", "settings": settings_value }),
+                                    cx,
+                                );
+                            })
                             .into_any_element()
                     })
                     .disabled(disabled),

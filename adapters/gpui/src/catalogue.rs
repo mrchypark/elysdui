@@ -225,6 +225,15 @@ impl CatalogueRegistry {
             .map_err(|e| CatalogueError::new(format!("Decode catalogue manifest: {e}")))?;
         let mut contracts = BTreeMap::new();
         for mut c in doc.contracts {
+            if c.name == "calendar/CalendarWeekView" {
+                c.properties.insert(
+                    "overlayTimezone".into(),
+                    CatalogueProperty {
+                        value_type: Some("string".into()),
+                        ..Default::default()
+                    },
+                );
+            }
             if matches!(
                 c.name.as_str(),
                 "basic/stack"
@@ -269,9 +278,15 @@ impl CatalogueRegistry {
         self.contracts.get(name).or_else(|| {
             static CORE: OnceLock<BTreeMap<String, CatalogueContract>> = OnceLock::new();
             CORE.get_or_init(|| {
-                let contracts: Vec<CatalogueContract> =
+                let mut contracts: Vec<CatalogueContract> =
                     serde_json::from_str(include_str!("core_contracts.json"))
                         .expect("valid semantic core contracts");
+                contracts.extend(
+                    serde_json::from_str::<Vec<CatalogueContract>>(include_str!(
+                        "native_contracts.json"
+                    ))
+                    .expect("valid native contracts"),
+                );
                 contracts.into_iter().map(|c| (c.name.clone(), c)).collect()
             })
             .get(name)
@@ -290,6 +305,7 @@ impl CatalogueRegistry {
             )));
         };
         validate_object_against_props(&node.node_type, &node.props, &contract.properties, None)?;
+        native::validate(&node.node_type, &node.props)?;
         for child in &node.children {
             self.validate_node(child)?;
         }
@@ -1850,8 +1866,10 @@ impl CatalogueView {
     ) -> Option<AnyElement> {
         let eid = eid.clone();
         let state_key = state_key.to_owned();
-        let readonly = prop_bool(node, "readonly");
-
+        if let Some(el) = self.render_native(kind, node, &eid, &state_key, prefix, window, cx, view)
+        {
+            return Some(el);
+        }
         let empty_choices = match kind {
             "basic/radio-group"
             | "forms/RadioGroup"
@@ -2917,7 +2935,10 @@ pub(crate) fn parse_tree_nodes(items: &[Value]) -> Vec<TreeNode> {
         .collect()
 }
 
+mod advanced;
+pub mod host;
 mod charts;
+pub(crate) mod native;
 pub(crate) use charts::render_ely_chart;
 
 pub(crate) fn best_title(node: &ScreenNode) -> String {

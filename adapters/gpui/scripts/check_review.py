@@ -30,21 +30,35 @@ def main():
     baseline = json.loads((scripts / "api-baseline.json").read_text())
     review = json.loads((scripts / "api-review.json").read_text())
     missing = {name for name, row in baseline.items() if not row["contracts"]}
+    native = json.loads((ROOT / "src/native_contracts.json").read_text())
+    native_names = {row["name"] for row in native}
+    if len(native_names) != len(native):
+        raise SystemExit("Duplicate native contract")
+    missing.update(path for path, row in baseline.items() if native_names.intersection(row["contracts"]))
     if missing != review.keys():
         raise SystemExit(f"Update API review for {missing ^ review.keys()}")
     with gzip.open(ROOT.parent / "gohtmx/catalogue_manifest.json.gz") as file:
         rows = json.load(file)["contracts"]
     rows += json.loads((ROOT / "src/core_contracts.json").read_text())
-    contracts = {c["name"]: c for c in rows}
+    if native_names.intersection(c["name"] for c in rows):
+        raise SystemExit("Native contract shadows shared contract")
+    contracts = {c["name"]: c for c in rows + native}
     verify_routes()
     for path, row in baseline.items():
         evidence = review.get(path, {})
         status = evidence.get("status", "name_candidate")
         if evidence:
-            if status not in {"direct", "alternative", "part", "unmapped"} or not evidence["behavior"]:
+            if status not in {"direct", "alternative", "part", "host", "embedded"} or not evidence["behavior"]:
                 raise SystemExit(f"Missing decision for {path}")
+            if status in {"host", "embedded"}:
+                anchor = {"Hosted": "open_hosted(", "DivInspector": "DivInspector::new(",
+                          "DragPanelPreview": "DockSkin::dock_area(", "PlotView": "AdvancedChart::new("}
+                if anchor[path.split("::")[-1]] not in (ROOT / evidence["files"][0]).read_text():
+                    raise SystemExit(f"Missing host or embedded path for {path}")
             if status == "direct":
                 symbol = path.split("::")[-1] + "::"
+                if symbol == "Raised::":
+                    symbol = "primitives::raise("
                 if not evidence["files"] or not evidence["contracts"]:
                     raise SystemExit(f"Missing renderer for {path}")
                 for file in evidence["files"]:

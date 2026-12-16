@@ -324,6 +324,16 @@ fn safe_all_day_event(
     ev
 }
 
+fn calendar_time(raw: &str, day: Date, zone: &TimeZone) -> Option<Timestamp> {
+    event_editor_timestamp(Some(raw.to_owned()), zone).or_else(|| {
+        let (hour, minute) = parse_hhmm(raw)?;
+        day.at(hour, minute, 0, 0)
+            .to_zoned(zone.clone())
+            .ok()
+            .map(|v| v.timestamp())
+    })
+}
+
 fn parse_calendar_events(node: &ScreenNode, base_day: Date) -> Vec<Event> {
     let mut out = Vec::new();
     let mut seen = HashSet::new();
@@ -397,7 +407,7 @@ fn parse_calendar_events(node: &ScreenNode, base_day: Date) -> Vec<Event> {
                                 .and_then(Value::as_str)
                                 .map(ToOwned::to_owned)
                                 .unwrap_or_else(|| format!("tg-{r_idx}-{c_idx}-{e_idx}"));
-                            let start = parse_timestamp(row_time, c_day)
+                            let start = calendar_time(row_time, c_day, &event_editor_zone(node))
                                 .unwrap_or_else(|| ts_at(c_day, 9, 0, 0));
                             let end = start.checked_add(Span::new().minutes(60)).unwrap_or(start);
                             let hue = ev.get("hue").and_then(Value::as_u64).unwrap_or(0) as usize;

@@ -90,26 +90,63 @@ pub(super) fn render_calendar_days<const DAYS: usize>(
         .and_then(parse_date)
         .unwrap_or(day);
     let events = parse_calendar_events(node, day);
+    let zone = event_editor_zone(node);
+    let now = prop_str(node, "now")
+        .and_then(|s| calendar_time(&s, today, &zone))
+        .or_else(|| calendar_time("10:00", today, &zone))
+        .unwrap_or_else(|| ts_at(today, 10, 0, 0));
+    let overlay = prop_str(node, "overlayTimezone")
+        .and_then(|name| TimeZone::get(&name).ok())
+        .map(ely_gpui_component::calendar::TimezoneOverlay::new);
     let v1 = view.clone();
     let nid = node.id.clone();
     let nt1 = node.node_type.clone();
     let v2 = view.clone();
     let sk = state_key.to_owned();
     let nt2 = node.node_type.clone();
-    let cal = ely_gpui_component::calendar::CalendarDays::<DAYS>::new(
+    let v3 = view.clone();
+    let nid3 = node.id.clone();
+    let nt3 = node.node_type.clone();
+    let v4 = view.clone();
+    let nid4 = node.id.clone();
+    let nt4 = node.node_type.clone();
+    let mut cal = ely_gpui_component::calendar::CalendarDays::<DAYS>::new(
         gpui::ElementId::from(eid.clone()),
         day,
         events,
     )
-    .zone(TimeZone::UTC)
-    .now(ts_at(today, 10, 0, 0))
+    .zone(zone)
+    .now(now)
     .disabled(prop_disabled(node))
     .on_event(move |key, _, cx| {
         emit_action(&v1, &nid, &nt1, "click", json!(key.to_string()), cx);
     })
     .on_step(move |next_day, _, cx| {
         emit_change(&v2, &sk, &nt2, json!(next_day.to_string()), cx);
+    })
+    .on_create(move |start, end, _, cx| {
+        emit_action(
+            &v3,
+            &nid3,
+            &nt3,
+            "ely:action",
+            json!({"action": "create", "start": start.to_string(), "end": end.to_string()}),
+            cx,
+        );
+    })
+    .on_resize(move |key, end, _, cx| {
+        emit_action(
+            &v4,
+            &nid4,
+            &nt4,
+            "ely:action",
+            json!({"action": "resize", "key": key.as_ref(), "end": end.to_string()}),
+            cx,
+        );
     });
+    if let Some(overlay) = overlay {
+        cal = cal.overlay(overlay);
+    }
     div().w_full().h(px(380.0)).child(cal).into_any_element()
 }
 

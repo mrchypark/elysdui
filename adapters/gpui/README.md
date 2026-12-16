@@ -144,10 +144,39 @@ when changes are intentional. The integration runner also checks that the
 catalogue fixtures avoid the generic family renderer and saves the dispatch
 report next to the suite report.
 
-The manual review in `scripts/api-review.json` covers types without a
-normalized contract match. A direct entry identifies a renderer use.
+The manual review in `scripts/api-review.json` tracks the original 141 review
+candidates, including the types with new native contracts. A direct entry identifies a renderer use.
 An alternative identifies a related contract. A part is a supporting
-Rust type. Unmapped means no direct binding was found in this build.
+Rust type. An embedded type is created by its parent. Host entries
+require an application window, dock or debug context.
+
+The GPUI-only contracts in `src/native_contracts.json` extend registry
+lookup. The shared catalogue count and fixture list stay unchanged.
+Call `elysdui_gpui::init` before rendering Kit components. Use
+`catalogue::host::open_window` for an initialized view and
+`catalogue::host::dock_tabs` for separate tab views. Kit owns the drag
+preview. The host inspector is available in debug builds.
+
+For example, this node emits `change` with the selected item value.
+
+```json
+{
+  "id": "section",
+  "type": "navigation/BottomNavBar",
+  "props": {
+    "value": "home",
+    "items": [
+      {"label": "Home", "value": "home", "icon": "home"},
+      {"label": "Files", "value": "files", "icon": "folder"}
+    ]
+  }
+}
+```
+
+Transcript times use milliseconds. The canvas reports edits as actions
+and keeps the selection in the view. The data owner applies edits to
+the shape list. The price ladder emits the side and price of a click.
+The host decides how to process that action.
 
 `scripts/check_api.sh` also checks the split renderer guards and writes
 `gpui-methods.jsonl` in the Cargo target directory. Each row compares one
