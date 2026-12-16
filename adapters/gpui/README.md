@@ -143,3 +143,16 @@ Review the diff, then copy target/gpui-api.json to scripts/api-baseline.json
 when changes are intentional. The integration runner also checks that the
 catalogue fixtures avoid the generic family renderer and saves the dispatch
 report next to the suite report.
+
+The manual review in `scripts/api-review.json` covers types without a
+normalized contract match. A direct entry identifies a renderer use.
+An alternative identifies a related contract. A part is a supporting
+Rust type. Unmapped means no direct binding was found in this build.
+
+`scripts/check_api.sh` also checks the split renderer guards and writes
+`gpui-methods.jsonl` in the Cargo target directory. Each row compares one
+method with one candidate contract. Callback candidates come from events.
+Other candidates come from properties. The behavior note applies to the
+type as a whole. A candidate still requires a check of the value, event
+payload and state transition. An empty list can indicate a constructor,
+an internal method or a renamed binding.

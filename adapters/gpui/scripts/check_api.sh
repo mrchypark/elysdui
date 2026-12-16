@@ -10,3 +10,4 @@ done
 output="$target/gpui-api.json"
 python3 scripts/audit_api.py "$target/doc" > "$output"
 diff -u scripts/api-baseline.json "$output"
+python3 -B scripts/check_review.py > "$target/gpui-methods.jsonl"
