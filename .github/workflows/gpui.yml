@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'adapters/gpui/**'
+      - "adapters/gohtmx/catalogue_manifest.json.gz"
+      - "adapters/gohtmx/testdata/catalogue_fixtures.json.gz"
       - '.github/workflows/gpui.yml'
 permissions:
   contents: read
@@ -22,3 +24,5 @@ jobs:
       - run: rustup run 1.100.1 cargo fetch --locked --manifest-path examples/ios_validation/Cargo.toml
       - run: rustup run 1.100.1 cargo test --locked --lib
       - run: python3 examples/ios_validation/run_rust_validation.py --report "$RUNNER_TEMP/gpui.json"
+      - run: sh scripts/check_api.sh
+      - run: python3 -B scripts/run_semantic_audit.py --output-dir "$RUNNER_TEMP/semantic-audit"

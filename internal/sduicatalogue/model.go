@@ -20,6 +20,7 @@ type Property struct {
 
 type Contract struct {
 	Name         string              `json:"name"`
+	Container    string              `json:"container,omitempty"`
 	Template     string              `json:"template,omitempty"`
 	Chapter      string              `json:"chapter,omitempty"`
 	Component    string              `json:"component,omitempty"`

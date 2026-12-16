@@ -66,3 +66,24 @@ fn button_groups_accept_zero_and_one_buttons_and_render_declared_groups(cx: &mut
         );
     });
 }
+
+#[gpui::test]
+fn core_button_sizes_follow_ely_control_heights(cx: &mut TestAppContext) {
+    cx.update(init_for_tests);
+    let (view, vcx) = cx.add_window_view(|_, _| CatalogueView::new());
+    let mut heights = Vec::new();
+    for size in ["xs", "sm", "default", "lg"] {
+        let screen: Screen = serde_json::from_value(json!({
+            "version":"1", "id":"sizes", "root":{
+                "id":"save", "type":"button", "props":{"label":"Save","size":size}
+            }
+        })).unwrap();
+        vcx.update(|window, cx| view.update(cx, |view, cx| {
+            view.load_screen(screen, window, cx).unwrap();
+        }));
+        vcx.run_until_parked();
+        heights.push(vcx.debug_bounds("cat-btn-save").unwrap().size.height);
+    }
+    assert_eq!(heights[0], heights[1]);
+    assert!(heights[1] < heights[2] && heights[2] < heights[3], "{heights:?}");
+}

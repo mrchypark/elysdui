@@ -1,6 +1,7 @@
 package conformance_test
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -16,11 +17,21 @@ var definePattern = regexp.MustCompile(`\{\{define "([^"]+)"\}\}`)
 func TestCrossRendererPatternAlignment(t *testing.T) {
 	root := filepath.Join("..", "..")
 	gpuiFiles := []string{filepath.Join(root, "adapters", "gpui", "src", "catalogue.rs")}
-	extensions, err := filepath.Glob(filepath.Join(root, "adapters", "gpui", "src", "catalogue_ext", "*.rs"))
-	if err != nil {
-		t.Fatal(err)
+	for _, directory := range []string{"catalogue", "catalogue_ext"} {
+		base := filepath.Join(root, "adapters", "gpui", "src", directory)
+		err := filepath.WalkDir(base, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if !entry.IsDir() && strings.HasSuffix(path, ".rs") {
+				gpuiFiles = append(gpuiFiles, path)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
-	gpuiFiles = append(gpuiFiles, extensions...)
 	var gpuiSrc strings.Builder
 	for _, file := range gpuiFiles {
 		raw, err := os.ReadFile(file)

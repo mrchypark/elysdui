@@ -566,6 +566,7 @@ impl<'a> Resolver<'a> {
                 )));
             }
         }
+        crate::catalogue::native::validate(&node.node_type, &props).map_err(|e| err(e.message))?;
         Ok(props)
     }
 

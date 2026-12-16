@@ -10,25 +10,25 @@ use ely_gpui_component::{
     dashboard::{DashboardCard, DashboardGrid, Tile},
     data_display::{Badge, Statistic, Tone},
     feedback::Alert,
-    layout::{ScrollArea, h_stack, v_stack},
+    layout::{h_stack, v_stack, ScrollArea},
     primitives::Severity,
     typography::{Caption, Label},
 };
 use gpui::{
-    AnyElement, App, ElementId, IntoElement, ParentElement, SharedString, Styled, Window, div,
-    prelude::*, px,
+    div, prelude::*, px, AnyElement, App, ElementId, IntoElement, ParentElement, SharedString,
+    Styled, Window,
 };
 use gpui_liveplot::{
     LineStyle, Plot, PlotView, PlotViewConfig, Point as PlotPoint, Rgba, Series, SeriesKind,
     Theme as PlotTheme,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use crate::profile::{
-    MAX_DEPTH, MAX_NODES, MAX_RESPONSE_BYTES, MAX_STRING_BYTES, is_valid_node_id,
-    reject_ambiguous_json,
+    is_valid_node_id, reject_ambiguous_json, MAX_DEPTH, MAX_NODES, MAX_RESPONSE_BYTES,
+    MAX_STRING_BYTES,
 };
 
 pub const SCHEMA_VERSION: &str = "1";
@@ -712,7 +712,7 @@ impl WidgetRegistry {
         let mut reg = Self::new();
         reg.register(DefaultStatSummaryWidget);
         reg.register(DefaultFilterSidebarWidget);
-        reg.register(DefaultTimeSeriesWidget);
+        reg.register(DefaultTimeSeriesWidget::default());
         reg
     }
 
@@ -882,7 +882,13 @@ impl WidgetPlugin for DefaultFilterSidebarWidget {
     }
 }
 
+#[derive(Default)]
 struct DefaultTimeSeriesWidget;
+
+struct LivePlotState {
+    view: gpui::Entity<PlotView>,
+    series: Option<Value>,
+}
 
 impl WidgetPlugin for DefaultTimeSeriesWidget {
     fn widget_type(&self) -> &str {
@@ -892,50 +898,95 @@ impl WidgetPlugin for DefaultTimeSeriesWidget {
     fn render_card(
         &self,
         node: &ScreenNode,
-        _ctx: &WidgetContext<'_>,
-        _window: &mut Window,
+        ctx: &WidgetContext<'_>,
+        window: &mut Window,
         cx: &mut App,
     ) -> DashboardCard {
         let mut card = DashboardCard::new(node_title(node));
         if let Some(desc) = node_description(node) {
             card = card.subtitle(desc);
         }
-        let mut plot = Plot::builder().theme(PlotTheme::light()).build();
-        if let Some(series_list) = widget_property(node, "series").and_then(Value::as_array) {
-            for (idx, series) in series_list.iter().enumerate() {
-                let name = series
-                    .get("name")
-                    .and_then(Value::as_str)
-                    .unwrap_or("series");
-                let points: Vec<PlotPoint> = series
-                    .get("points")
-                    .and_then(Value::as_array)
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|pt| {
-                        let x = pt.get("x").and_then(Value::as_f64)?;
-                        let y = pt.get("y").and_then(Value::as_f64)?;
-                        (x.is_finite() && y.is_finite()).then_some(PlotPoint::new(x, y))
-                    })
-                    .collect();
-                if !points.is_empty() {
-                    let color = Rgba {
-                        r: if idx % 2 == 0 { 0.05 } else { 0.90 },
-                        g: 0.44,
-                        b: if idx % 2 == 0 { 0.78 } else { 0.12 },
-                        a: 0.9,
-                    };
-                    plot.add_series(&Series::from_iter_points(
-                        name,
-                        points,
-                        SeriesKind::Line(LineStyle { color, width: 1.5 }),
-                    ));
-                }
+        card.body(div().size_full().child(self.view(node, ctx, window, cx)))
+    }
+}
+
+impl DefaultTimeSeriesWidget {
+    fn view(
+        &self,
+        node: &ScreenNode,
+        ctx: &WidgetContext<'_>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> gpui::Entity<PlotView> {
+        let widget_key = ElementId::from((
+            ElementId::from(ctx.screen_id.to_owned()),
+            SharedString::from(node.id.clone()),
+        ));
+        let state = window.use_keyed_state((widget_key, "live-plot"), cx, |_, cx| {
+            let mut plot = Plot::builder().theme(PlotTheme::light()).build();
+            for series in time_series(node) {
+                plot.add_series(&series);
+            }
+            LivePlotState {
+                view: cx.new(|_| PlotView::with_config(plot, PlotViewConfig::default())),
+                series: widget_property(node, "series").cloned(),
+            }
+        });
+        if state.read(cx).series.as_ref() != widget_property(node, "series") {
+            let series = time_series(node);
+            let series_value = widget_property(node, "series").cloned();
+            state.update(cx, |state, cx| {
+                state.view.update(cx, |view, cx| {
+                    view.plot_handle().write(|plot| {
+                        plot.series_mut().clear();
+                        for series in &series {
+                            plot.add_series(series);
+                        }
+                    });
+                    cx.notify();
+                });
+                state.series = series_value;
+            });
+        }
+        state.read(cx).view.clone()
+    }
+}
+
+fn time_series(node: &ScreenNode) -> Vec<Series> {
+    let mut result = Vec::new();
+    if let Some(series_list) = widget_property(node, "series").and_then(Value::as_array) {
+        for (idx, series) in series_list.iter().enumerate() {
+            let name = series
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or("series");
+            let points: Vec<PlotPoint> = series
+                .get("points")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|pt| {
+                    let x = pt.get("x").and_then(Value::as_f64)?;
+                    let y = pt.get("y").and_then(Value::as_f64)?;
+                    (x.is_finite() && y.is_finite()).then_some(PlotPoint::new(x, y))
+                })
+                .collect();
+            if !points.is_empty() {
+                let color = Rgba {
+                    r: if idx % 2 == 0 { 0.05 } else { 0.90 },
+                    g: 0.44,
+                    b: if idx % 2 == 0 { 0.78 } else { 0.12 },
+                    a: 0.9,
+                };
+                result.push(Series::from_iter_points(
+                    name,
+                    points,
+                    SeriesKind::Line(LineStyle { color, width: 1.5 }),
+                ));
             }
         }
-        let view = cx.new(|_| PlotView::with_config(plot, PlotViewConfig::default()));
-        card.body(div().size_full().child(view))
     }
+    result
 }
 
 pub struct DashboardRenderer;
@@ -1040,5 +1091,127 @@ impl DashboardRenderer {
             grid = grid.card(key.to_owned(), card);
         }
         grid.into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::{px, Context, Render, TestAppContext};
+    use gpui_liveplot::{Range, View, Viewport};
+
+    fn time_series_node(points: Value) -> ScreenNode {
+        ScreenNode {
+            id: "widget-cpu".into(),
+            node_type: "charts/TimeSeriesChart".into(),
+            props: BTreeMap::from([(
+                "series".into(),
+                json!([{ "name": "CPU", "points": points }]),
+            )]),
+            bindings: BTreeMap::new(),
+            children: Vec::new(),
+            event: None,
+            events: Vec::new(),
+            use_template: None,
+            params: BTreeMap::new(),
+            param_bindings: BTreeMap::new(),
+            slots: BTreeMap::new(),
+            when: None,
+            repeat: None,
+        }
+    }
+
+    struct TimeSeriesHost {
+        widget: DefaultTimeSeriesWidget,
+        node: ScreenNode,
+        view: Option<gpui::Entity<PlotView>>,
+        other_view: Option<gpui::Entity<PlotView>>,
+    }
+
+    impl Render for TimeSeriesHost {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let variables = BTreeMap::new();
+            let context = WidgetContext {
+                screen_id: "ops",
+                variables: &variables,
+                tile_size: (1, 1),
+            };
+            let other_context = WidgetContext {
+                screen_id: "analytics",
+                variables: &variables,
+                tile_size: (1, 1),
+            };
+            let view = self.widget.view(&self.node, &context, window, cx);
+            let other_view = self.widget.view(&self.node, &other_context, window, cx);
+            self.view = Some(view.clone());
+            self.other_view = Some(other_view);
+            div().size_full().child(view)
+        }
+    }
+
+    #[gpui::test]
+    fn time_series_views_keep_user_state_update_data_and_isolate_identities(
+        cx: &mut TestAppContext,
+    ) {
+        let initial = time_series_node(json!([
+            { "x": 0.0, "y": 1.0 },
+            { "x": 1.0, "y": 2.0 }
+        ]));
+        let updated = time_series_node(json!([
+            { "x": 10.0, "y": 30.0 },
+            { "x": 12.0, "y": 50.0 }
+        ]));
+        let (host, vcx) = cx.add_window_view(|_, _| TimeSeriesHost {
+            widget: DefaultTimeSeriesWidget,
+            node: initial,
+            view: None,
+            other_view: None,
+        });
+        vcx.simulate_resize(gpui::size(px(640.), px(480.)));
+        vcx.run_until_parked();
+        let first = vcx.read_entity(&host, |host, _| host.view.clone().unwrap());
+        let other_screen = vcx.read_entity(&host, |host, _| host.other_view.clone().unwrap());
+        assert_ne!(first.entity_id(), other_screen.entity_id());
+
+        vcx.update(|_, cx| {
+            first.update(cx, |view, _| {
+                view.plot_handle().write(|plot| {
+                    plot.set_manual_view(Viewport::new(
+                        Range::new(-1.0, 3.0),
+                        Range::new(0.0, 4.0),
+                    ));
+                });
+            });
+            host.update(cx, |host, cx| cx.notify());
+        });
+        vcx.run_until_parked();
+        let unchanged = vcx.read_entity(&host, |host, _| host.view.clone().unwrap());
+        assert_eq!(first.entity_id(), unchanged.entity_id());
+
+        vcx.update(|_, cx| {
+            host.update(cx, |host, cx| {
+                host.node = updated;
+                cx.notify();
+            });
+        });
+        vcx.run_until_parked();
+        let rerendered = vcx.read_entity(&host, |host, _| host.view.clone().unwrap());
+        assert_eq!(first.entity_id(), rerendered.entity_id());
+        vcx.read_entity(&rerendered, |view, _| {
+            view.plot_handle().read(|plot| {
+                assert_eq!(plot.view(), View::Manual);
+                assert_eq!(
+                    plot.viewport(),
+                    Some(Viewport::new(Range::new(-1.0, 3.0), Range::new(0.0, 4.0),))
+                );
+                assert_eq!(
+                    plot.data_bounds(),
+                    Some(Viewport::new(
+                        Range::new(10.0, 12.0),
+                        Range::new(30.0, 50.0),
+                    ))
+                );
+            });
+        });
     }
 }

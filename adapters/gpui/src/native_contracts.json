@@ -1,0 +1,1000 @@
+[
+  {
+    "name": "dashboard/HealthCheck",
+    "properties": {
+      "label": {
+        "type": "string",
+        "required": true
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "passing",
+          "warning",
+          "failing",
+          "pending"
+        ],
+        "required": true
+      },
+      "durationMs": {
+        "type": "integer",
+        "min": 0,
+        "max": 2147483647
+      },
+      "ranAt": {
+        "type": "string"
+      },
+      "now": {
+        "type": "string"
+      }
+    },
+    "events": []
+  },
+  {
+    "name": "primitives/Disclosure",
+    "properties": {
+      "open": {
+        "type": "boolean"
+      }
+    },
+    "events": []
+  },
+  {
+    "name": "shell/Vibrancy",
+    "properties": {},
+    "events": [],
+    "container": "stack"
+  },
+  {
+    "name": "messaging/MentionText",
+    "properties": {
+      "text": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "events": [
+      "ely:action"
+    ]
+  },
+  {
+    "name": "navigation/BottomNavBar",
+    "properties": {
+      "items": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "string",
+              "required": true
+            },
+            "label": {
+              "type": "string",
+              "required": true
+            },
+            "icon": {
+              "type": "string"
+            }
+          }
+        },
+        "required": true
+      },
+      "value": {
+        "type": "string"
+      },
+      "bottomInset": {
+        "type": "number",
+        "min": 0,
+        "max": 256
+      }
+    },
+    "events": [
+      "change"
+    ]
+  },
+  {
+    "name": "media/TranscriptView",
+    "properties": {
+      "atMs": {
+        "type": "integer",
+        "min": 0,
+        "max": 2147483647
+      },
+      "turns": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string",
+              "required": true
+            },
+            "role": {
+              "type": "string",
+              "enum": [
+                "me",
+                "other"
+              ],
+              "required": true
+            },
+            "words": {
+              "type": "array",
+              "maxItems": 512,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "required": true
+                  },
+                  "startMs": {
+                    "type": "integer",
+                    "min": 0,
+                    "max": 2147483647,
+                    "required": true
+                  },
+                  "endMs": {
+                    "type": "integer",
+                    "min": 0,
+                    "max": 2147483647,
+                    "required": true
+                  }
+                }
+              },
+              "required": true
+            }
+          }
+        },
+        "required": true
+      }
+    },
+    "events": [
+      "ely:action",
+      "change"
+    ]
+  },
+  {
+    "name": "overlays/DeleteMessageDialog",
+    "properties": {
+      "busy": {
+        "type": "boolean"
+      },
+      "title": {
+        "type": "string"
+      },
+      "message": {
+        "type": "string"
+      },
+      "status": {
+        "type": "string"
+      }
+    },
+    "events": [
+      "ely:action"
+    ]
+  },
+  {
+    "name": "settings/FeatureFlags",
+    "properties": {
+      "items": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "required": true
+            },
+            "name": {
+              "type": "string",
+              "required": true
+            },
+            "description": {
+              "type": "string"
+            },
+            "on": {
+              "type": "boolean"
+            },
+            "stage": {
+              "type": "string",
+              "enum": [
+                "stable",
+                "beta",
+                "experimental"
+              ]
+            }
+          }
+        },
+        "required": true
+      }
+    },
+    "events": [
+      "change"
+    ]
+  },
+  {
+    "name": "interaction/RovingFocus",
+    "properties": {
+      "vertical": {
+        "type": "boolean"
+      },
+      "items": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "string",
+              "required": true
+            },
+            "label": {
+              "type": "string",
+              "required": true
+            }
+          }
+        },
+        "required": true
+      }
+    },
+    "events": [
+      "ely:action"
+    ]
+  },
+  {
+    "name": "interaction/TouchMenu",
+    "properties": {
+      "longPress": {
+        "type": "boolean"
+      },
+      "label": {
+        "type": "string",
+        "required": true
+      },
+      "items": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "string",
+              "required": true
+            },
+            "label": {
+              "type": "string",
+              "required": true
+            }
+          }
+        },
+        "required": true
+      }
+    },
+    "events": [
+      "ely:action"
+    ]
+  },
+  {
+    "name": "finance/DomLadder",
+    "properties": {
+      "bids": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "object",
+          "properties": {
+            "price": {
+              "type": "number",
+              "min": -100000000.0,
+              "max": 100000000.0,
+              "required": true
+            },
+            "size": {
+              "type": "number",
+              "min": 0,
+              "max": 100000000.0,
+              "required": true
+            }
+          }
+        },
+        "required": true
+      },
+      "asks": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "object",
+          "properties": {
+            "price": {
+              "type": "number",
+              "min": -100000000.0,
+              "max": 100000000.0,
+              "required": true
+            },
+            "size": {
+              "type": "number",
+              "min": 0,
+              "max": 100000000.0,
+              "required": true
+            }
+          }
+        },
+        "required": true
+      },
+      "last": {
+        "type": "number",
+        "min": -100000000.0,
+        "max": 100000000.0,
+        "required": true
+      },
+      "tick": {
+        "type": "number",
+        "min": 1e-06,
+        "max": 100000000.0,
+        "required": true
+      },
+      "redUp": {
+        "type": "boolean"
+      }
+    },
+    "events": [
+      "ely:action"
+    ]
+  },
+  {
+    "name": "finance/PointFigureChart",
+    "properties": {
+      "candles": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "object",
+          "properties": {
+            "open": {
+              "type": "number",
+              "min": -100000000.0,
+              "max": 100000000.0,
+              "required": true
+            },
+            "close": {
+              "type": "number",
+              "min": -100000000.0,
+              "max": 100000000.0,
+              "required": true
+            },
+            "high": {
+              "type": "number",
+              "min": -100000000.0,
+              "max": 100000000.0,
+              "required": true
+            },
+            "low": {
+              "type": "number",
+              "min": -100000000.0,
+              "max": 100000000.0,
+              "required": true
+            }
+          }
+        },
+        "required": true
+      },
+      "size": {
+        "type": "number",
+        "min": 0.01,
+        "max": 100000000.0,
+        "required": true
+      },
+      "reversal": {
+        "type": "integer",
+        "min": 1,
+        "max": 1000,
+        "required": true
+      },
+      "redUp": {
+        "type": "boolean"
+      }
+    },
+    "events": []
+  },
+  {
+    "name": "charts/AdvancedChart",
+    "properties": {
+      "items": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string",
+              "required": true
+            },
+            "value": {
+              "type": "number",
+              "min": -100000000.0,
+              "max": 100000000.0,
+              "required": true
+            }
+          }
+        },
+        "required": true
+      },
+      "showLegend": {
+        "type": "boolean"
+      },
+      "showHover": {
+        "type": "boolean"
+      },
+      "selectedX": {
+        "type": "number",
+        "min": -100000000.0,
+        "max": 100000000.0
+      },
+      "revision": {
+        "type": "integer",
+        "min": 0,
+        "max": 2147483647
+      },
+      "resetToken": {
+        "type": "integer",
+        "min": 0,
+        "max": 2147483647
+      }
+    },
+    "events": [
+      "change",
+      "ely:action"
+    ]
+  },
+  {
+    "name": "charts/DifferenceChart",
+    "properties": {
+      "items": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string",
+              "required": true
+            },
+            "value": {
+              "type": "number",
+              "min": -100000000.0,
+              "max": 100000000.0,
+              "required": true
+            },
+            "baseline": {
+              "type": "number",
+              "min": -100000000.0,
+              "max": 100000000.0,
+              "required": true
+            }
+          }
+        },
+        "required": true
+      }
+    },
+    "events": []
+  },
+  {
+    "name": "charts/HorizonChart",
+    "properties": {
+      "items": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string",
+              "required": true
+            },
+            "value": {
+              "type": "number",
+              "min": -100000000.0,
+              "max": 100000000.0,
+              "required": true
+            }
+          }
+        },
+        "required": true
+      }
+    },
+    "events": []
+  },
+  {
+    "name": "charts/RadialLineChart",
+    "properties": {
+      "items": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string",
+              "required": true
+            },
+            "value": {
+              "type": "number",
+              "min": -100000000.0,
+              "max": 100000000.0,
+              "required": true
+            }
+          }
+        },
+        "required": true
+      }
+    },
+    "events": []
+  },
+  {
+    "name": "charts/ContourChart",
+    "properties": {
+      "points": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number",
+              "min": -100000000.0,
+              "max": 100000000.0,
+              "required": true
+            },
+            "y": {
+              "type": "number",
+              "min": -100000000.0,
+              "max": 100000000.0,
+              "required": true
+            }
+          }
+        },
+        "required": true
+      }
+    },
+    "events": []
+  },
+  {
+    "name": "charts/HexbinChart",
+    "properties": {
+      "points": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number",
+              "min": -100000000.0,
+              "max": 100000000.0,
+              "required": true
+            },
+            "y": {
+              "type": "number",
+              "min": -100000000.0,
+              "max": 100000000.0,
+              "required": true
+            }
+          }
+        },
+        "required": true
+      }
+    },
+    "events": []
+  },
+  {
+    "name": "charts/GeoChart",
+    "properties": {
+      "points": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string",
+              "required": true
+            },
+            "lon": {
+              "type": "number",
+              "min": -180,
+              "max": 180,
+              "required": true
+            },
+            "lat": {
+              "type": "number",
+              "min": -90,
+              "max": 90,
+              "required": true
+            },
+            "value": {
+              "type": "number",
+              "min": -100000000.0,
+              "max": 100000000.0,
+              "required": true
+            }
+          }
+        },
+        "required": true
+      }
+    },
+    "events": []
+  },
+  {
+    "name": "charts/PolarChart",
+    "properties": {
+      "slices": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string",
+              "required": true
+            },
+            "value": {
+              "type": "number",
+              "min": 0,
+              "max": 100000000.0,
+              "required": true
+            }
+          }
+        },
+        "required": true
+      }
+    },
+    "events": []
+  },
+  {
+    "name": "charts/CirclePacking",
+    "properties": {
+      "slices": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string",
+              "required": true
+            },
+            "value": {
+              "type": "number",
+              "min": 0,
+              "max": 100000000.0,
+              "required": true
+            }
+          }
+        },
+        "required": true
+      }
+    },
+    "events": []
+  },
+  {
+    "name": "charts/TreeChart",
+    "properties": {
+      "slices": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string",
+              "required": true
+            },
+            "value": {
+              "type": "number",
+              "min": 0,
+              "max": 100000000.0,
+              "required": true
+            }
+          }
+        },
+        "required": true
+      }
+    },
+    "events": []
+  },
+  {
+    "name": "charts/RidgelineChart",
+    "properties": {
+      "groups": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string",
+              "required": true
+            },
+            "values": {
+              "type": "array",
+              "maxItems": 512,
+              "items": {
+                "type": "number",
+                "min": -100000000.0,
+                "max": 100000000.0
+              },
+              "required": true
+            }
+          }
+        },
+        "required": true
+      }
+    },
+    "events": []
+  },
+  {
+    "name": "charts/SurfaceChart",
+    "properties": {
+      "grid": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "array",
+          "maxItems": 512,
+          "items": {
+            "type": "number",
+            "min": -100000000.0,
+            "max": 100000000.0
+          },
+          "required": true
+        },
+        "required": true
+      }
+    },
+    "events": []
+  },
+  {
+    "name": "charts/ParallelSetsChart",
+    "properties": {
+      "dimensions": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "string"
+        },
+        "required": true
+      },
+      "ribbons": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "array",
+              "maxItems": 512,
+              "items": {
+                "type": "string"
+              },
+              "required": true
+            },
+            "count": {
+              "type": "number",
+              "min": 0,
+              "max": 100000000.0,
+              "required": true
+            }
+          }
+        },
+        "required": true
+      }
+    },
+    "events": []
+  },
+  {
+    "name": "kit/LiveRegion",
+    "properties": {
+      "text": {
+        "type": "string",
+        "required": true
+      },
+      "assertive": {
+        "type": "boolean"
+      }
+    },
+    "events": []
+  },
+  {
+    "name": "kit/Marker",
+    "properties": {
+      "text": {
+        "type": "string",
+        "required": true
+      },
+      "loading": {
+        "type": "boolean"
+      }
+    },
+    "events": []
+  },
+  {
+    "name": "kit/Dot",
+    "properties": {
+      "x": {
+        "type": "number",
+        "min": 0,
+        "max": 4096,
+        "required": true
+      },
+      "y": {
+        "type": "number",
+        "min": 0,
+        "max": 4096,
+        "required": true
+      },
+      "size": {
+        "type": "number",
+        "min": 0,
+        "max": 4096
+      }
+    },
+    "events": []
+  },
+  {
+    "name": "kit/CrossLine",
+    "properties": {
+      "x": {
+        "type": "number",
+        "min": 0,
+        "max": 4096,
+        "required": true
+      },
+      "y": {
+        "type": "number",
+        "min": 0,
+        "max": 4096,
+        "required": true
+      },
+      "width": {
+        "type": "number",
+        "min": 0,
+        "max": 4096,
+        "required": true
+      },
+      "height": {
+        "type": "number",
+        "min": 0,
+        "max": 4096,
+        "required": true
+      }
+    },
+    "events": []
+  },
+  {
+    "name": "kit/WindowBorder",
+    "properties": {
+      "shadowSize": {
+        "type": "number",
+        "min": 0,
+        "max": 4096
+      },
+      "resizeHitSize": {
+        "type": "number",
+        "min": 0,
+        "max": 4096
+      }
+    },
+    "events": [],
+    "container": "stack"
+  },
+  {
+    "name": "kit/AppMenuBar",
+    "properties": {},
+    "events": []
+  },
+  {
+    "name": "kit/DatePickerState",
+    "properties": {
+      "value": {
+        "type": "string"
+      }
+    },
+    "events": [
+      "change"
+    ]
+  },
+  {
+    "name": "canvas/ToolLayer",
+    "properties": {
+      "tool": {
+        "type": "string",
+        "enum": [
+          "select",
+          "rect",
+          "ellipse",
+          "text",
+          "note",
+          "pen",
+          "connector"
+        ]
+      },
+      "zoom": {
+        "type": "number",
+        "min": 0.1,
+        "max": 8
+      },
+      "shapes": {
+        "type": "array",
+        "maxItems": 512,
+        "items": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "required": true
+            },
+            "name": {
+              "type": "string",
+              "required": true
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "rect",
+                "ellipse",
+                "text",
+                "note"
+              ],
+              "required": true
+            },
+            "x": {
+              "type": "number",
+              "min": -100000000.0,
+              "max": 100000000.0,
+              "required": true
+            },
+            "y": {
+              "type": "number",
+              "min": -100000000.0,
+              "max": 100000000.0,
+              "required": true
+            },
+            "width": {
+              "type": "number",
+              "min": 0,
+              "max": 4096,
+              "required": true
+            },
+            "height": {
+              "type": "number",
+              "min": 0,
+              "max": 4096,
+              "required": true
+            }
+          }
+        },
+        "required": true
+      }
+    },
+    "events": [
+      "ely:action",
+      "change"
+    ]
+  },
+  {
+    "name": "primitives/Raised",
+    "properties": {
+      "priority": {
+        "type": "integer",
+        "min": 0,
+        "max": 1024
+      }
+    },
+    "events": [],
+    "container": "stack"
+  }
+]

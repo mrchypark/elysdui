@@ -11,13 +11,16 @@ func TestRegistryValidationAndSnapshot(t *testing.T) {
 		return Definition{Name: "custom", Template: "leaf", Properties: map[string]Property{"text": {Type: String, Target: "Text", Default: "safe"}}}
 	}
 	tests := map[string]func(*Definition){
-		"unknown template": func(d *Definition) { d.Template = "missing" }, "multiple renderers": func(d *Definition) { d.Container = Stack },
-		"missing renderer": func(d *Definition) { d.Template = "" }, "unknown container": func(d *Definition) { d.Template = ""; d.Container = "iframe" },
+		"unknown template": func(d *Definition) { d.Template = "missing" }, "multiple renderers": func(d *Definition) { d.Component = "Switch"; d.Chapter = "forms" },
+		"renderer container":     func(d *Definition) { d.Container = Region },
+		"container without slot": func(d *Definition) { d.Container = Stack },
+		"missing renderer":       func(d *Definition) { d.Template = "" }, "unknown container": func(d *Definition) { d.Template = ""; d.Container = "iframe" },
 		"unknown family": func(d *Definition) { d.Family = "evil" }, "invalid name": func(d *Definition) { d.Name = "<bad>" },
 		"unknown component": func(d *Definition) { d.Template = ""; d.Component = "Missing" },
 		"wrong family":      func(d *Definition) { d.Template = ""; d.Component = "Switch"; d.Chapter = "forms"; d.Family = "data" },
 		"reserved prop":     func(d *Definition) { d.Properties["href"] = Property{Type: String} },
 		"reserved target":   func(d *Definition) { d.Properties["safe"] = Property{Type: String, Target: "Attrs"} },
+		"children target":   func(d *Definition) { d.Properties["safe"] = Property{Type: String, Target: nodeContentProp} },
 		"unknown type":      func(d *Definition) { d.Properties["safe"] = Property{Type: "html"} },
 		"duplicate target":  func(d *Definition) { d.Properties["safe"] = Property{Type: String, Target: "Text"} },
 		"invalid default":   func(d *Definition) { d.Properties["safe"] = Property{Type: Boolean, Default: "false"} },

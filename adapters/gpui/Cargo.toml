@@ -16,11 +16,12 @@ runtime_shaders = ["ely-gpui-component/runtime_shaders"]
 test-support = ["ely-gpui-component/test-support"]
 
 [dependencies]
-ely-gpui-component = { git = "https://github.com/mrchypark/Ely-GPUI-Components", rev = "7765dcffa1fc89dc2fcb4d3d4b4d88eb30c59ce2", default-features = false }
+gpui-kit = { version = "=1.0.0", default-features = false, features = ["component", "gpui-fast"] }
+ely-gpui-component = { git = "https://github.com/mrchypark/Ely-GPUI-Components", rev = "682909b88e1b939c5e383ee766c9f5fdd9b29482", default-features = false }
 base64 = "0.22"
 flate2 = "1"
-gpui = { package = "gpui-fast", version = "=0.1.20", default-features = false, features = ["stacker"] }
-gpui-liveplot = { git = "https://github.com/mrchypark/gpui-liveplot.git", rev = "18d72239f3aeed69a482433c071f4018e7333de8", features = ["gpui-fast", "gpui_component_theme"] }
+gpui = { package = "gpui-fast", version = "=0.1.23", default-features = false, features = ["stacker"] }
+gpui-liveplot = { git = "https://github.com/mrchypark/gpui-liveplot.git", rev = "eaa329d04611597bc2473c3d8c6d1c5d5e6047c9", features = ["gpui-fast", "gpui_component_theme"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 fixed_decimal = { version = "0.7.3", features = ["ryu"] }
 icu_calendar = { version = "2.4.0", features = ["compiled_data"] }
@@ -37,9 +38,9 @@ sha2 = "0.10"
 url = "2"
 
 [dev-dependencies]
-ely-gpui-component = { git = "https://github.com/mrchypark/Ely-GPUI-Components", rev = "7765dcffa1fc89dc2fcb4d3d4b4d88eb30c59ce2", default-features = false, features = ["test-support"] }
+ely-gpui-component = { git = "https://github.com/mrchypark/Ely-GPUI-Components", rev = "682909b88e1b939c5e383ee766c9f5fdd9b29482", default-features = false, features = ["test-support"] }
 
 [patch.crates-io]
-gpui-base = { path = "vendor/gpui-base" }
-gpui-fast = { git = "https://github.com/mrchypark/gpui-fast", rev = "b2358b4b117a8dc11eab0af7126ea42de9b8e949" }
-gpui-fast-macos = { git = "https://github.com/mrchypark/gpui-fast", rev = "b2358b4b117a8dc11eab0af7126ea42de9b8e949" }
+gpui-base = { git = "https://github.com/mrchypark/gpui-kit", rev = "c682f4ccc82eacb41ac22e20103def613f56259a" }
+gpui-fast = { git = "https://github.com/mrchypark/gpui-fast", rev = "c625ef1aee383cf2078e9d9464ad0ef7cd6f1792" }
+gpui-fast-macos = { git = "https://github.com/mrchypark/gpui-fast", rev = "c625ef1aee383cf2078e9d9464ad0ef7cd6f1792" }

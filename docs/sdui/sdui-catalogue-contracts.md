@@ -48,6 +48,17 @@ completion, documentation, or schema tooling. `CatalogueInfo()` returns coverage
 metadata. `RegisterCatalogue` validates the whole batch before installing it;
 a duplicate registration does not partially modify the registry.
 
+## Composition containers
+
+The generator records reviewed layout and card components as SDUI composition
+containers with `"container": "stack"`. These contracts accept `children` in
+both the web and GPUI renderers. A component without that manifest field is a
+leaf and rejects children. The web adapter renders compiled children inside its
+trusted template through an internal renderer entry that is absent from the
+generated property schema. GPUI consumes the manifest verbatim; adapter-specific
+contract metadata overrides are not permitted. See the
+[JSON contract and renderer boundaries](sdui-json-design.md).
+
 ## ContextMenu owner requests
 
 Only the exact `menus/ContextMenu` contract accepts `contextMode` and
@@ -233,6 +244,7 @@ not implement those external services or request browser permissions.
 The Go tests verify:
 
 - Exact reconciliation of 624 primaries, 1,313 names, 44 chapters, and 48 basics
+- Shared composition-container metadata in the generated web/GPUI manifest
 - All 2,159 generated cases decode, compile, and render through SDUI
 - Every one of the 1,361 names responds to a meaningful caller-data mutation;
   changing only the catalogue wrapper's `Disabled` flag does not count

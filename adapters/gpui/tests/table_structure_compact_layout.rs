@@ -6,11 +6,15 @@ use gpui::{
 };
 use serde_json::{Value, json};
 
-struct Host(Entity<CatalogueView>);
+struct Host(Entity<CatalogueView>, gpui::ScrollHandle);
 impl Render for Host {
     fn render(&mut self, _: &mut gpui::Window, _: &mut Context<Self>) -> impl IntoElement {
         gpui::div().id("test-scroll").debug_selector(|| "table-test-scroll".into())
-            .size_full().overflow_y_scroll().child(self.0.clone())
+            .size_full()
+            .overflow_y_scroll()
+            .track_scroll(&self.1)
+            // Match the iOS host: the scroll container measures a content div.
+            .child(gpui::div().w_full().flex_none().child(self.0.clone()))
     }
 }
 
@@ -67,7 +71,7 @@ fn table_structure_compact_touch_layout_keeps_controls_distinct_and_scrollable(
     ] {
         let (host, vcx) = cx.add_window_view(move |window, cx| {
             window.set_rem_size(px(rem));
-            Host(cx.new(|_| CatalogueView::new()))
+            Host(cx.new(|_| CatalogueView::new()), gpui::ScrollHandle::new())
         });
         let view = vcx.read_entity(&host, |host, _| host.0.clone());
         vcx.simulate_resize(size(px(width), px(844.)));
@@ -147,6 +151,10 @@ fn table_structure_compact_touch_layout_keeps_controls_distinct_and_scrollable(
             touch_phase: TouchPhase::Moved,
         });
         vcx.run_until_parked();
+        vcx.read_entity(&host, |host, _| {
+            assert_eq!(host.1.offset().y, -host.1.max_offset().y,
+                "scroll must reach the end at {width}px/{rem}px");
+        });
         let create = vcx
             .debug_bounds("table-structure-create-index")
             .expect("final Create index control");

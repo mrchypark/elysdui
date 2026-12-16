@@ -123,7 +123,7 @@ def main():
     if args.prepare_only:
         return
     command = ["rustup", "run", "1.100.1", "cargo", "test", "--manifest-path", str(suite / "Cargo.toml"),
-               "--target-dir", str(ROOT / "target"), "--offline", "-j1", "--lib"]
+               "--target-dir", os.environ.get("CARGO_TARGET_DIR", str(ROOT / "target")), "--offline", "-j1", "--lib"]
     environment = os.environ.copy()
     environment.setdefault("GPUI_A11Y_ACTIVE", "1")
     if args.risk_cases:
@@ -133,6 +133,16 @@ def main():
         command += ["--", "--test-threads=1"]
     result["command"] = command
     completed = subprocess.run(command, cwd=ROOT, env=environment)
+    if completed.returncode == 0 and not args.risk_cases:
+        audit = command[:command.index("--")] + [
+            "case_dispatch_coverage::catalogue_dispatch_audit_records_every_fixture",
+            "--", "--exact", "--ignored", "--test-threads=1"]
+        path = args.report.resolve().with_suffix(".dispatch.json")
+        environment["SDUI_DISPATCH_REPORT"] = str(path)
+        completed = subprocess.run(audit, cwd=ROOT, env=environment)
+        result.update(dispatchCommand=audit, dispatchReport=str(path))
+        if completed.returncode == 0 and not path.is_file():
+            raise RuntimeError("Dispatch audit did not write its report")
     result.update(status="passed" if completed.returncode == 0 else "failed", exitCode=completed.returncode,
                   temporaryLockSha256=sha(suite / "Cargo.lock"))
     args.report.write_text(json.dumps(result, indent=2) + "\n")

@@ -13,6 +13,16 @@ import (
 	"strings"
 )
 
+var sharedLayoutContainerComponents = map[string]bool{
+	"Stack": true, "HStack": true, "VStack": true, "SimpleGrid": true,
+	"Masonry": true, "Card": true, "Panel": true, "Section": true,
+	"Group": true, "Fieldset": true, "Frame": true, "Well": true,
+}
+
+var sharedBasicContainers = map[string]bool{
+	"basic/stack": true, "basic/grid": true, "basic/card": true,
+}
+
 // Build derives deterministic metadata and separate test-only caller values.
 func Build() (Manifest, []TestFixture, error) {
 	manifest := Manifest{Version: "1"}
@@ -69,11 +79,19 @@ func Build() (Manifest, []TestFixture, error) {
 			f.Props = gallery.SDUIAliasProps(f.Props, key)
 			inputs[key] = append(inputs[key], f)
 		}
-		contracts[key] = Contract{Name: key, Chapter: d.Chapter, Component: name, Primary: d.Name, Family: d.Family, Events: []string{"click", "change", "ely:action", "ely:change"}, SandboxHTML: d.Chapter == "misc" && (d.Name == "WebView" || d.Name == "IframeEmbed")}
+		container := ""
+		if d.Chapter == "layout" && sharedLayoutContainerComponents[name] {
+			container = "stack"
+		}
+		contracts[key] = Contract{Name: key, Container: container, Chapter: d.Chapter, Component: name, Primary: d.Name, Family: d.Family, Events: []string{"click", "change", "ely:action", "ely:change"}, SandboxHTML: d.Chapter == "misc" && (d.Name == "WebView" || d.Name == "IframeEmbed")}
 	}
 	for _, f := range BasicFixtures() {
 		inputs[f.Name] = append(inputs[f.Name], f)
-		contracts[f.Name] = Contract{Name: f.Name, Template: f.Template, Events: []string{"click", "change", "ely:action", "ely:change"}}
+		container := ""
+		if sharedBasicContainers[f.Name] {
+			container = "stack"
+		}
+		contracts[f.Name] = Contract{Name: f.Name, Container: container, Template: f.Template, Events: []string{"click", "change", "ely:action", "ely:change"}}
 	}
 	fixtures := []TestFixture{}
 	for _, key := range sortedKeys(contracts) {

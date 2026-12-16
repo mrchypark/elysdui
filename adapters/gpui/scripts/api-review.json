@@ -1,0 +1,1122 @@
+{
+  "ely_gpui_component::agent::registry::ToolRegistry": {
+    "status": "direct",
+    "contracts": [
+      "agent/ToolRegistry Panel"
+    ],
+    "files": [
+      "src/catalogue_ext/commerce_comms/agents.rs"
+    ],
+    "behavior": "query로 필터링. flat 고정, empty → empty_label, empty_when_filtered=false. disabled 적용. on_access → ely:change(name=tool-access,value=도구 ID,access), 이어서 ely:action(action=set-tool-access,toolId,access). access는 allow/ask/deny."
+  },
+  "ely_gpui_component::calendar::days::CalendarDays": {
+    "status": "direct",
+    "contracts": [
+      "calendar/CalendarDayView",
+      "calendar/CalendarWeekView"
+    ],
+    "files": [
+      "src/catalogue_ext/visual_finance/calendar.rs"
+    ],
+    "behavior": "1일/7일. timezone, overlayTimezone, now, disabled 적용. 이벤트 클릭 → click(키), 날짜 이동 → change(날짜), 생성과 크기 변경 → ely:action(create/start/end 또는 resize/key/end)."
+  },
+  "ely_gpui_component::canvas::tools::model::ToolLayer": {
+    "status": "direct",
+    "contracts": [
+      "canvas/ToolLayer"
+    ],
+    "files": [
+      "src/catalogue/native.rs"
+    ],
+    "behavior": "선택 → change(키 배열). 그리기·이동·크기 변경·연결·삭제·텍스트 수정 → ely:action. 도형 변경은 소유자가 반영한다."
+  },
+  "ely_gpui_component::charts::advanced::backend::view::PlotView": {
+    "status": "embedded",
+    "contracts": [
+      "charts/AdvancedChart"
+    ],
+    "files": [
+      "src/catalogue/advanced.rs"
+    ],
+    "behavior": "AdvancedChart가 내부 PlotView를 생성하고 갱신한다. 별도 서버 노드는 없다."
+  },
+  "ely_gpui_component::charts::advanced::element::AdvancedChart": {
+    "status": "direct",
+    "contracts": [
+      "charts/AdvancedChart"
+    ],
+    "files": [
+      "src/catalogue/advanced.rs"
+    ],
+    "behavior": "items 순서대로 y 값을 입력한다. 선택 → change(x), 커서·뷰포트 → ely:action. revision과 resetToken은 별도 갱신 신호다."
+  },
+  "ely_gpui_component::charts::contour::ContourChart": {
+    "status": "direct",
+    "contracts": [
+      "charts/ContourChart"
+    ],
+    "files": [
+      "src/catalogue/advanced.rs"
+    ],
+    "behavior": "points의 x, y로 밀도 등고선을 계산한다."
+  },
+  "ely_gpui_component::charts::difference::DifferenceChart": {
+    "status": "direct",
+    "contracts": [
+      "charts/DifferenceChart"
+    ],
+    "files": [
+      "src/catalogue/advanced.rs"
+    ],
+    "behavior": "각 label의 value와 baseline을 두 시리즈로 비교한다."
+  },
+  "ely_gpui_component::charts::geo::chart::GeoChart": {
+    "status": "direct",
+    "contracts": [
+      "charts/GeoChart"
+    ],
+    "files": [
+      "src/catalogue/advanced.rs"
+    ],
+    "behavior": "label, 경도, 위도, 값을 지리 좌표로 전달한다."
+  },
+  "ely_gpui_component::charts::hexbin::HexbinChart": {
+    "status": "direct",
+    "contracts": [
+      "charts/HexbinChart"
+    ],
+    "files": [
+      "src/catalogue/advanced.rs"
+    ],
+    "behavior": "points의 x, y를 육각형 구간으로 집계한다."
+  },
+  "ely_gpui_component::charts::hierarchy_tree::TreeChart": {
+    "status": "direct",
+    "contracts": [
+      "charts/TreeChart"
+    ],
+    "files": [
+      "src/catalogue/advanced.rs"
+    ],
+    "behavior": "slices의 label, value로 단일 계층 트리를 구성한다."
+  },
+  "ely_gpui_component::charts::horizon::chart::HorizonChart": {
+    "status": "direct",
+    "contracts": [
+      "charts/HorizonChart"
+    ],
+    "files": [
+      "src/catalogue/advanced.rs"
+    ],
+    "behavior": "items의 label과 value를 같은 순서로 한 계열에 전달한다."
+  },
+  "ely_gpui_component::charts::horizon::radial::RadialLineChart": {
+    "status": "direct",
+    "contracts": [
+      "charts/RadialLineChart"
+    ],
+    "files": [
+      "src/catalogue/advanced.rs"
+    ],
+    "behavior": "items의 label과 value를 같은 순서로 방사형 축에 전달한다."
+  },
+  "ely_gpui_component::charts::packing::CirclePacking": {
+    "status": "direct",
+    "contracts": [
+      "charts/CirclePacking"
+    ],
+    "files": [
+      "src/catalogue/advanced.rs"
+    ],
+    "behavior": "slices의 label, value로 원의 크기와 배치를 계산한다."
+  },
+  "ely_gpui_component::charts::polar::PolarChart": {
+    "status": "direct",
+    "contracts": [
+      "charts/PolarChart"
+    ],
+    "files": [
+      "src/catalogue/advanced.rs"
+    ],
+    "behavior": "각 slice를 이름과 음수가 아닌 값으로 전달한다."
+  },
+  "ely_gpui_component::charts::ridgeline::RidgelineChart": {
+    "status": "direct",
+    "contracts": [
+      "charts/RidgelineChart"
+    ],
+    "files": [
+      "src/catalogue/advanced.rs"
+    ],
+    "behavior": "그룹별 label과 values를 분포로 전달한다."
+  },
+  "ely_gpui_component::charts::surface::chart::SurfaceChart": {
+    "status": "direct",
+    "contracts": [
+      "charts/SurfaceChart"
+    ],
+    "files": [
+      "src/catalogue/advanced.rs"
+    ],
+    "behavior": "직사각형 grid를 행 우선으로 평탄화한다. 최소 크기는 2×2다."
+  },
+  "ely_gpui_component::charts::surface::sets::ParallelSetsChart": {
+    "status": "direct",
+    "contracts": [
+      "charts/ParallelSetsChart"
+    ],
+    "files": [
+      "src/catalogue/advanced.rs"
+    ],
+    "behavior": "리본의 path 길이는 dimensions 개수와 같아야 한다. count는 음수가 될 수 없다."
+  },
+  "ely_gpui_component::collab::annotate::AnnotatedText": {
+    "status": "direct",
+    "contracts": [
+      "collab/Annotation"
+    ],
+    "files": [
+      "src/catalogue_ext/commerce_comms/collaboration.rs"
+    ],
+    "behavior": "picked → change(선택 인덱스)."
+  },
+  "ely_gpui_component::collab::share::LinkAccess": {
+    "status": "direct",
+    "contracts": [
+      "collab/ShareDialog"
+    ],
+    "files": [
+      "src/catalogue_ext/commerce_comms/collaboration.rs"
+    ],
+    "behavior": "공유 주소와 공개 범위를 받아 역할 변경 → change(역할 문자열 또는 null)."
+  },
+  "ely_gpui_component::dashboard::status::HealthCheck": {
+    "status": "direct",
+    "contracts": [
+      "dashboard/HealthCheck"
+    ],
+    "files": [
+      "src/catalogue/native.rs"
+    ],
+    "behavior": "state를 Check로 변환한다. durationMs는 밀리초, ranAt과 now는 타임스탬프다."
+  },
+  "ely_gpui_component::feedback::result::ResultView": {
+    "status": "direct",
+    "contracts": [
+      "feedback/Result"
+    ],
+    "files": [
+      "src/catalogue_ext/remaining_aliases/workspace.rs"
+    ],
+    "behavior": "success/failure로 표시 상태를 선택. body와 actions를 표시하고 클릭 → ely:action(action 또는 value, 없으면 label)."
+  },
+  "ely_gpui_component::finance::renko::PointFigureChart": {
+    "status": "direct",
+    "contracts": [
+      "finance/PointFigureChart"
+    ],
+    "files": [
+      "src/catalogue/native.rs"
+    ],
+    "behavior": "candles의 시가·고가·저가·종가와 size, reversal, redUp을 사용한다."
+  },
+  "ely_gpui_component::finance::tape::DomLadder": {
+    "status": "direct",
+    "contracts": [
+      "finance/DomLadder"
+    ],
+    "files": [
+      "src/catalogue/native.rs"
+    ],
+    "behavior": "호가 선택 → ely:action({action:trade,side,price}). 주문을 실행하지 않는다."
+  },
+  "ely_gpui_component::forms::text::TextInput": {
+    "status": "direct",
+    "contracts": [
+      "forms/Input",
+      "basic/input"
+    ],
+    "files": [
+      "src/profile.rs",
+      "src/catalogue.rs",
+      "src/catalogue_ext/account_fields.rs",
+      "src/catalogue_ext/commerce_comms.rs",
+      "src/catalogue_ext/ui_foundations.rs",
+      "src/catalogue_ext/media_system.rs",
+      "src/catalogue_ext/remaining_aliases.rs",
+      "src/catalogue_ext/dev_workspace.rs",
+      "src/catalogue/tables.rs",
+      "src/catalogue_ext/ui_foundations/overlays.rs",
+      "src/catalogue_ext/media_system/generation.rs",
+      "src/catalogue_ext/media_system/theme.rs",
+      "src/catalogue_ext/media_system/misc.rs",
+      "src/catalogue_ext/media_system/settings.rs",
+      "src/catalogue_ext/remaining_aliases/accounts.rs"
+    ],
+    "behavior": "label, placeholder, masked, multi_line(3,8), UTF-16 길이 제한 적용. 값이 달라지면 change(문자열), 잠긴 키는 Submit 차단. readonly는 선택·복사는 허용하고 편집 차단. hidden/file/radio/checkbox/date는 별도 처리."
+  },
+  "ely_gpui_component::interaction::roving::RovingFocus": {
+    "status": "direct",
+    "contracts": [
+      "interaction/RovingFocus"
+    ],
+    "files": [
+      "src/catalogue/native.rs"
+    ],
+    "behavior": "vertical로 축을 지정한다. 항목 실행 → ely:action(value)."
+  },
+  "ely_gpui_component::interaction::touch_menu::TouchMenu": {
+    "status": "direct",
+    "contracts": [
+      "interaction/TouchMenu"
+    ],
+    "files": [
+      "src/catalogue/native.rs"
+    ],
+    "behavior": "longPress로 길게 누르기를 설정한다. 메뉴 선택 → ely:action(value)."
+  },
+  "ely_gpui_component::media::model::ModelViewer": {
+    "status": "direct",
+    "contracts": [
+      "media/3DModelViewer"
+    ],
+    "files": [
+      "src/catalogue_ext/remaining_aliases/layout_media.rs"
+    ],
+    "behavior": "ratio와 orbit 초기화. 비어 있지 않은 url → frame. on_orbit → change({yaw,pitch,distance})."
+  },
+  "ely_gpui_component::media::transcript::TranscriptView": {
+    "status": "direct",
+    "contracts": [
+      "media/TranscriptView"
+    ],
+    "files": [
+      "src/catalogue/native.rs"
+    ],
+    "behavior": "atMs와 단어 구간은 밀리초다. 탐색 → change(밀리초), 화자 교체 → ely:action(swap-speakers)."
+  },
+  "ely_gpui_component::messaging::mentions::MentionText": {
+    "status": "direct",
+    "contracts": [
+      "messaging/MentionText"
+    ],
+    "files": [
+      "src/catalogue/native.rs"
+    ],
+    "behavior": "멘션 클릭 → ely:action({action:mention,value:핸들}). @는 제외한다."
+  },
+  "ely_gpui_component::misc::flashcards::Flashcards": {
+    "status": "direct",
+    "contracts": [
+      "misc/Quiz"
+    ],
+    "files": [
+      "src/catalogue_ext/media_system/misc.rs"
+    ],
+    "behavior": "mode=flashcards일 때 items로 카드 구성. disabled 적용. 카드 전환 이벤트를 외부에 연결하지 않음."
+  },
+  "ely_gpui_component::navigation::bottom_bar::BottomNavBar": {
+    "status": "direct",
+    "contracts": [
+      "navigation/BottomNavBar"
+    ],
+    "files": [
+      "src/catalogue/native.rs"
+    ],
+    "behavior": "bottomInset은 논리 픽셀이다. 선택 → change(value), 다음 렌더에서 선택값을 사용한다."
+  },
+  "ely_gpui_component::onboarding::checklist::SetupChecklist": {
+    "status": "direct",
+    "contracts": [
+      "onboarding/Checklist"
+    ],
+    "files": [
+      "src/catalogue_ext/ui_foundations/overlays.rs"
+    ],
+    "behavior": "disabled 적용. 선택 → ely:action(키 문자열), on_dismiss → ely:action(\"dismiss\")."
+  },
+  "ely_gpui_component::overlays::delete_message::DeleteMessageDialog": {
+    "status": "direct",
+    "contracts": [
+      "overlays/DeleteMessageDialog"
+    ],
+    "files": [
+      "src/catalogue/native.rs"
+    ],
+    "behavior": "busy는 삭제를 차단한다. 닫기와 두 삭제 범위를 close, delete-for-me, delete-for-everyone으로 구별한다."
+  },
+  "ely_gpui_component::primitives::disclosure::Disclosure": {
+    "status": "direct",
+    "contracts": [
+      "primitives/Disclosure"
+    ],
+    "files": [
+      "src/catalogue/native.rs"
+    ],
+    "behavior": "open 상태를 표시한다. 자체 토글 콜백은 없다."
+  },
+  "ely_gpui_component::primitives::layer::Raised": {
+    "status": "direct",
+    "contracts": [
+      "primitives/Raised"
+    ],
+    "files": [
+      "src/catalogue/native.rs"
+    ],
+    "behavior": "raise로 자식을 올리고 priority로 순서를 설정한다."
+  },
+  "ely_gpui_component::settings::advanced::FeatureFlags": {
+    "status": "direct",
+    "contracts": [
+      "settings/FeatureFlags"
+    ],
+    "files": [
+      "src/catalogue/native.rs"
+    ],
+    "behavior": "key별 활성 상태를 유지하며 전환 시 전체 불리언 맵을 change로 보낸다."
+  },
+  "ely_gpui_component::settings::syntax::SyntaxThemePicker": {
+    "status": "direct",
+    "contracts": [
+      "theme/SyntaxThemes"
+    ],
+    "files": [
+      "src/catalogue_ext/media_system/theme.rs"
+    ],
+    "behavior": "ThemeImporter 분기에서 선택 → change(이름 문자열)."
+  },
+  "ely_gpui_component::shell::frame::ResizeBorder": {
+    "status": "direct",
+    "contracts": [
+      "shell/WindowResizeBorder"
+    ],
+    "files": [
+      "src/catalogue_ext/remaining_aliases/tools.rs"
+    ],
+    "behavior": "창 크기 조절용 네이티브 요소. SDUI 이벤트 연결 없음."
+  },
+  "ely_gpui_component::shell::vibrancy::Vibrancy": {
+    "status": "direct",
+    "contracts": [
+      "shell/Vibrancy"
+    ],
+    "files": [
+      "src/catalogue/native.rs"
+    ],
+    "behavior": "Ely Vibrancy에 자식 요소를 순서대로 전달한다."
+  },
+  "ely_gpui_component::shell::windows::Hosted": {
+    "status": "host",
+    "contracts": [],
+    "files": [
+      "src/catalogue/host.rs"
+    ],
+    "behavior": "호스트가 open_window에 초기화한 CatalogueView를 전달한다. 서버 노드로 창을 열지 않는다."
+  },
+  "ely_gpui_component::tooling::playground::Playground": {
+    "status": "direct",
+    "contracts": [
+      "tooling/PlaygroundPanel"
+    ],
+    "files": [
+      "src/catalogue_ext/remaining_aliases/tools.rs"
+    ],
+    "behavior": "첫 playground 또는 루트의 knobs를 사용한다. variant, size, disabled, loading을 반영한다. 미리보기 클릭 → ely:action({action:preview,settings})."
+  },
+  "ely_gpui_component::typography::fit::Ellipsis": {
+    "status": "direct",
+    "contracts": [
+      "typography/Truncate"
+    ],
+    "files": [
+      "src/catalogue_ext/remaining_aliases/tools.rs",
+      "src/catalogue_ext/remaining_aliases/workspace.rs"
+    ],
+    "behavior": "텍스트 말줄임 표시. 이벤트 연결 없음."
+  },
+  "gpui_component::attachment::Attachment": {
+    "status": "alternative",
+    "contracts": [
+      "chat/AttachmentChip",
+      "chat/FileMessage"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::attachment::AttachmentActions": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::attachment::AttachmentContent": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::attachment::AttachmentDescription": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::attachment::AttachmentGroup": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::attachment::AttachmentMedia": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::attachment::AttachmentTitle": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::breadcrumb::BreadcrumbItem": {
+    "status": "alternative",
+    "contracts": [
+      "basic/breadcrumb"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::bubble::Bubble": {
+    "status": "alternative",
+    "contracts": [
+      "chat/MessageBubble"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::bubble::BubbleContent": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::bubble::BubbleGroup": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::bubble::BubbleReactions": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::carousel::carousel::CarouselContent": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::carousel::carousel::CarouselItem": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::carousel::carousel::CarouselNext": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::carousel::carousel::CarouselPagination": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::carousel::carousel::CarouselPaginationItem": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::carousel::carousel::CarouselPrevious": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::color_picker::ColorSelect": {
+    "status": "alternative",
+    "contracts": [
+      "forms/ColorPicker"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::combobox::ComboboxState": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::command::command::Command": {
+    "status": "alternative",
+    "contracts": [
+      "chat/SlashCommandMenu",
+      "menus/SearchableMenu"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::command::state::CommandState": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::dialog::content::DialogContent": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::dialog::description::DialogDescription": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::dialog::footer::DialogAction": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::dialog::footer::DialogClose": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::dialog::footer::DialogFooter": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::dialog::header::DialogHeader": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::dialog::title::DialogTitle": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::diff::Diff": {
+    "status": "alternative",
+    "contracts": [
+      "documents/PageHistoryDiff",
+      "git/DiffViewer"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::dock::tab_panel::DragPanelPreview": {
+    "status": "host",
+    "contracts": [],
+    "files": [
+      "src/catalogue/host.rs"
+    ],
+    "behavior": "호스트가 dock_tabs로 화면을 탭에 배치한다. 실제 드래그 시 Kit가 미리보기를 생성한다."
+  },
+  "gpui_component::empty::Empty": {
+    "status": "alternative",
+    "contracts": [
+      "basic/empty-state",
+      "feedback/EmptyState"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::empty::EmptyContent": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::empty::EmptyDescription": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::empty::EmptyHeader": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::empty::EmptyMedia": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::empty::EmptyTitle": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::form::field::Field": {
+    "status": "alternative",
+    "contracts": [
+      "forms/Form",
+      "forms/FormField"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::group_box::GroupBox": {
+    "status": "alternative",
+    "contracts": [
+      "layout/Group"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::input::group::InputGroupAddon": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::input::group::InputGroupButton": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::input::group::InputGroupText": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::input::token::InputToken": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::inspector::DivInspector": {
+    "status": "host",
+    "contracts": [],
+    "files": [
+      "src/catalogue/host.rs"
+    ],
+    "behavior": "디버그 빌드에서만 호스트가 inspector를 생성한다."
+  },
+  "gpui_component::list::list::ListState": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::list::separator_item::ListSeparatorItem": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::live_region::LiveRegion": {
+    "status": "direct",
+    "contracts": [
+      "kit/LiveRegion"
+    ],
+    "files": [
+      "src/catalogue/native.rs"
+    ],
+    "behavior": "text를 알린다. assertive가 참이면 즉시 알림을 요청한다."
+  },
+  "gpui_component::marker::Marker": {
+    "status": "direct",
+    "contracts": [
+      "kit/Marker"
+    ],
+    "files": [
+      "src/catalogue/native.rs"
+    ],
+    "behavior": "text를 MarkerContent로 전달하고 loading 상태를 표시한다."
+  },
+  "gpui_component::marker::MarkerContent": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::marker::MarkerIcon": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::menu::app_menu_bar::AppMenuBar": {
+    "status": "direct",
+    "contracts": [
+      "kit/AppMenuBar"
+    ],
+    "files": [
+      "src/catalogue/native.rs"
+    ],
+    "behavior": "창의 메뉴 상태에 연결한다. 메뉴 정의는 호스트가 관리한다."
+  },
+  "gpui_component::menu::popup_menu::PopupMenu": {
+    "status": "alternative",
+    "contracts": [
+      "menus/DropdownMenu",
+      "menus/Menu"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::message::Message": {
+    "status": "alternative",
+    "contracts": [
+      "chat/MessageBubble"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::message::MessageContent": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::message::MessageGroup": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::message_scroller::MessageScroller": {
+    "status": "alternative",
+    "contracts": [
+      "chat/MessageList",
+      "chat/ScrollToBottomButton"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::notification::NotificationList": {
+    "status": "alternative",
+    "contracts": [
+      "feedback/Notification",
+      "feedback/NotificationCenter"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::plot::tooltip::CrossLine": {
+    "status": "direct",
+    "contracts": [
+      "kit/CrossLine"
+    ],
+    "files": [
+      "src/catalogue/native.rs"
+    ],
+    "behavior": "논리 픽셀 좌표와 가로·세로 범위를 두 축에 전달한다."
+  },
+  "gpui_component::plot::tooltip::Dot": {
+    "status": "direct",
+    "contracts": [
+      "kit/Dot"
+    ],
+    "files": [
+      "src/catalogue/native.rs"
+    ],
+    "behavior": "논리 픽셀 좌표와 선택적 size로 점을 표시한다."
+  },
+  "gpui_component::questionnaire::components::Questionnaire": {
+    "status": "alternative",
+    "contracts": [
+      "forms/Form"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::questionnaire::components::QuestionnaireActions": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::questionnaire::components::QuestionnaireChoice": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::questionnaire::components::QuestionnaireChoiceDescription": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::questionnaire::components::QuestionnaireChoices": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::questionnaire::components::QuestionnaireDescription": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::questionnaire::components::QuestionnaireError": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::questionnaire::components::QuestionnaireInput": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::questionnaire::components::QuestionnaireItem": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::questionnaire::components::QuestionnaireNext": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::questionnaire::components::QuestionnairePrevious": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::questionnaire::components::QuestionnaireProgress": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::questionnaire::components::QuestionnaireSkip": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::questionnaire::components::QuestionnaireSubmit": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::questionnaire::components::QuestionnaireTitle": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::scroll::scrollable::Scrollable": {
+    "status": "alternative",
+    "contracts": [
+      "layout/ScrollArea"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::searchable_list::item::SearchableListItemElement": {
+    "status": "alternative",
+    "contracts": [
+      "basic/selectable-list",
+      "lists/ListItem"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::select::Caret": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::select::SelectState": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::setting::settings::Settings": {
+    "status": "alternative",
+    "contracts": [
+      "editor/SettingsEditor"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::sidebar::SidebarToggleButton": {
+    "status": "alternative",
+    "contracts": [
+      "layout/Sidebar"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::sidebar::footer::SidebarFooter": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::sidebar::header::SidebarHeader": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::speech::button::SpeechButton": {
+    "status": "alternative",
+    "contracts": [
+      "chat/VoiceInputButton"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::speech::indicator::SpeechIndicator": {
+    "status": "alternative",
+    "contracts": [
+      "chat/VoiceInputButton"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::speech::waveform::SpeechWaveform": {
+    "status": "alternative",
+    "contracts": [
+      "chat/VoiceWaveform",
+      "media/AudioWaveform"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::stepper::item::StepperItem": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::tab::tab::Tab": {
+    "status": "alternative",
+    "contracts": [
+      "basic/tabs"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::table::state::TableState": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::table::table::TableBody": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::table::table::TableCaption": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::table::table::TableCell": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::table::table::TableFooter": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::table::table::TableHead": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::table::table::TableHeader": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::table::table::TableRow": {
+    "status": "part",
+    "contracts": [],
+    "files": [],
+    "behavior": "Kit 내부 구성 요소 또는 상태. 독립 SDUI 입력 경로 없음."
+  },
+  "gpui_component::text::compat::TextView": {
+    "status": "alternative",
+    "contracts": [
+      "chat/StreamingText",
+      "documents/RichTextEditor"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::time::date_picker::DatePickerState": {
+    "status": "direct",
+    "contracts": [
+      "kit/DatePickerState"
+    ],
+    "files": [
+      "src/catalogue/native.rs"
+    ],
+    "behavior": "날짜는 YYYY-MM-DD다. 사용자 선택 → change(날짜 또는 null). 초기화 시 이벤트를 보내지 않는다."
+  },
+  "gpui_component::time::time_field::TimeField": {
+    "status": "alternative",
+    "contracts": [
+      "forms/TimePicker"
+    ],
+    "files": [],
+    "behavior": "관련 SDUI 계약만 존재. Kit 빌더와 콜백의 동등성은 보장하지 않음."
+  },
+  "gpui_component::window_border::WindowBorder": {
+    "status": "direct",
+    "contracts": [
+      "kit/WindowBorder"
+    ],
+    "files": [
+      "src/catalogue/native.rs"
+    ],
+    "behavior": "자식 요소를 감싸고 shadowSize와 resizeHitSize를 논리 픽셀로 전달한다."
+  }
+}

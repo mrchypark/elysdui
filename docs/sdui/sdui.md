@@ -60,6 +60,9 @@ registry atomically. `Registry.Definitions()`, `CatalogueContracts()` and
 property graph and explicit exclusions; sharing a property name does not imply
 sharing its type. The production manifest contains no gallery fixture defaults.
 Rendering/payment/AI/device widgets does not implement their external services.
+The GPUI adapter embeds this manifest directly and uses the same version 1
+screen grammar. Shared contracts are not modified at adapter load time; see the
+[JSON contract and renderer boundaries](sdui-json-design.md).
 
 ## Run the example
 
@@ -145,8 +148,10 @@ the session bootstrap and state store before deployment.
   nullable values, defaults and semantic formats. Unknown nested keys fail
 - Bindings support legacy dotted paths and RFC 6901 pointers with arrays and
   escaped keys. `/@data`, `/@params` and `/@vars/<name>` make scopes explicit
-- `children` belong to structural containers. Named `slots` are allowed only
-  by a host definition and receive internally rendered child markup
+- `children` belong to the core structural containers and to reviewed catalogue
+  composition containers declared with `"container": "stack"` in the shared
+  manifest. Other components are leaves. Named `slots` are allowed only by a
+  declared contract and receive internally rendered child markup
 - `when` supports typed `eq`, `ne`, `exists`, `all`, `any` and `not` predicates
 - `repeat` supplies an array path, local variable and stable string/integer key.
   Duplicate/missing/invalid keys fail rendering; IDs remain stable on reorder
