@@ -1,0 +1,644 @@
+[
+  {
+    "version": "1",
+    "id": "native-dashboard-health-check",
+    "root": {
+      "id": "native-dashboard-health-check-root",
+      "type": "dashboard/HealthCheck",
+      "props": {
+        "label": "API",
+        "state": "passing",
+        "durationMs": 50
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-primitives-disclosure",
+    "root": {
+      "id": "native-primitives-disclosure-root",
+      "type": "primitives/Disclosure",
+      "props": {
+        "open": true
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-shell-vibrancy",
+    "root": {
+      "id": "native-shell-vibrancy-root",
+      "type": "shell/Vibrancy",
+      "props": {},
+      "children": [
+        {
+          "id": "content",
+          "type": "text",
+          "props": {
+            "text": "Project notes"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-messaging-mention-text",
+    "root": {
+      "id": "native-messaging-mention-text-root",
+      "type": "messaging/MentionText",
+      "props": {
+        "text": "Hello @sam"
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-navigation-bottom-nav-bar",
+    "root": {
+      "id": "native-navigation-bottom-nav-bar-root",
+      "type": "navigation/BottomNavBar",
+      "props": {
+        "value": "home",
+        "bottomInset": 12,
+        "items": [
+          {
+            "value": "home",
+            "label": "Home",
+            "icon": "house"
+          },
+          {
+            "value": "search",
+            "label": "Search",
+            "icon": "magnifying-glass"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-media-transcript-view",
+    "root": {
+      "id": "native-media-transcript-view-root",
+      "type": "media/TranscriptView",
+      "props": {
+        "atMs": 1250,
+        "turns": [
+          {
+            "role": "me",
+            "label": "Me",
+            "words": [
+              {
+                "text": "Hello",
+                "startMs": 1000,
+                "endMs": 1500
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-overlays-delete-message-dialog",
+    "root": {
+      "id": "native-overlays-delete-message-dialog-root",
+      "type": "overlays/DeleteMessageDialog",
+      "props": {
+        "busy": false,
+        "title": "Delete message",
+        "message": "Remove this message?",
+        "status": "Ready"
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-settings-feature-flags",
+    "root": {
+      "id": "native-settings-feature-flags-root",
+      "type": "settings/FeatureFlags",
+      "props": {
+        "items": [
+          {
+            "key": "new-nav",
+            "name": "New navigation",
+            "description": "Use the updated navigation.",
+            "on": true,
+            "stage": "beta"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-interaction-roving-focus",
+    "root": {
+      "id": "native-interaction-roving-focus-root",
+      "type": "interaction/RovingFocus",
+      "props": {
+        "vertical": true,
+        "items": [
+          {
+            "value": "one",
+            "label": "One"
+          },
+          {
+            "value": "two",
+            "label": "Two"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-interaction-touch-menu",
+    "root": {
+      "id": "native-interaction-touch-menu-root",
+      "type": "interaction/TouchMenu",
+      "props": {
+        "longPress": true,
+        "label": "Actions",
+        "items": [
+          {
+            "value": "open",
+            "label": "Open"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-finance-dom-ladder",
+    "root": {
+      "id": "native-finance-dom-ladder-root",
+      "type": "finance/DomLadder",
+      "props": {
+        "tick": 0.25,
+        "last": 10,
+        "bids": [
+          {
+            "price": 9.75,
+            "size": 10
+          }
+        ],
+        "asks": [
+          {
+            "price": 10.25,
+            "size": 10
+          }
+        ],
+        "redUp": false
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-finance-point-figure-chart",
+    "root": {
+      "id": "native-finance-point-figure-chart-root",
+      "type": "finance/PointFigureChart",
+      "props": {
+        "candles": [
+          {
+            "open": 10,
+            "high": 12,
+            "low": 9,
+            "close": 11
+          }
+        ],
+        "size": 1,
+        "reversal": 3,
+        "redUp": false
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-charts-advanced-chart",
+    "root": {
+      "id": "native-charts-advanced-chart-root",
+      "type": "charts/AdvancedChart",
+      "props": {
+        "items": [
+          {
+            "label": "A",
+            "value": 2
+          },
+          {
+            "label": "B",
+            "value": 4
+          },
+          {
+            "label": "C",
+            "value": 1
+          }
+        ],
+        "showLegend": true,
+        "showHover": true,
+        "selectedX": 1,
+        "revision": 1,
+        "resetToken": 0
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-charts-difference-chart",
+    "root": {
+      "id": "native-charts-difference-chart-root",
+      "type": "charts/DifferenceChart",
+      "props": {
+        "items": [
+          {
+            "label": "A",
+            "value": 2,
+            "baseline": 1
+          },
+          {
+            "label": "B",
+            "value": 1,
+            "baseline": 3
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-charts-horizon-chart",
+    "root": {
+      "id": "native-charts-horizon-chart-root",
+      "type": "charts/HorizonChart",
+      "props": {
+        "items": [
+          {
+            "label": "A",
+            "value": 2
+          },
+          {
+            "label": "B",
+            "value": 4
+          },
+          {
+            "label": "C",
+            "value": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-charts-radial-line-chart",
+    "root": {
+      "id": "native-charts-radial-line-chart-root",
+      "type": "charts/RadialLineChart",
+      "props": {
+        "items": [
+          {
+            "label": "A",
+            "value": 2
+          },
+          {
+            "label": "B",
+            "value": 4
+          },
+          {
+            "label": "C",
+            "value": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-charts-contour-chart",
+    "root": {
+      "id": "native-charts-contour-chart-root",
+      "type": "charts/ContourChart",
+      "props": {
+        "points": [
+          {
+            "x": 0,
+            "y": 1
+          },
+          {
+            "x": 1,
+            "y": 2
+          },
+          {
+            "x": 2,
+            "y": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-charts-hexbin-chart",
+    "root": {
+      "id": "native-charts-hexbin-chart-root",
+      "type": "charts/HexbinChart",
+      "props": {
+        "points": [
+          {
+            "x": 0,
+            "y": 1
+          },
+          {
+            "x": 1,
+            "y": 2
+          },
+          {
+            "x": 2,
+            "y": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-charts-geo-chart",
+    "root": {
+      "id": "native-charts-geo-chart-root",
+      "type": "charts/GeoChart",
+      "props": {
+        "points": [
+          {
+            "label": "Seoul",
+            "lon": 127,
+            "lat": 37,
+            "value": 4
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-charts-polar-chart",
+    "root": {
+      "id": "native-charts-polar-chart-root",
+      "type": "charts/PolarChart",
+      "props": {
+        "slices": [
+          {
+            "label": "One",
+            "value": 3
+          },
+          {
+            "label": "Two",
+            "value": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-charts-circle-packing",
+    "root": {
+      "id": "native-charts-circle-packing-root",
+      "type": "charts/CirclePacking",
+      "props": {
+        "slices": [
+          {
+            "label": "One",
+            "value": 3
+          },
+          {
+            "label": "Two",
+            "value": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-charts-tree-chart",
+    "root": {
+      "id": "native-charts-tree-chart-root",
+      "type": "charts/TreeChart",
+      "props": {
+        "slices": [
+          {
+            "label": "One",
+            "value": 3
+          },
+          {
+            "label": "Two",
+            "value": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-charts-ridgeline-chart",
+    "root": {
+      "id": "native-charts-ridgeline-chart-root",
+      "type": "charts/RidgelineChart",
+      "props": {
+        "groups": [
+          {
+            "label": "A",
+            "values": [
+              2,
+              4,
+              1
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-charts-surface-chart",
+    "root": {
+      "id": "native-charts-surface-chart-root",
+      "type": "charts/SurfaceChart",
+      "props": {
+        "grid": [
+          [
+            1,
+            3
+          ],
+          [
+            2,
+            4
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-charts-parallel-sets-chart",
+    "root": {
+      "id": "native-charts-parallel-sets-chart-root",
+      "type": "charts/ParallelSetsChart",
+      "props": {
+        "dimensions": [
+          "A",
+          "B"
+        ],
+        "ribbons": [
+          {
+            "path": [
+              "x",
+              "y"
+            ],
+            "count": 3
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-kit-live-region",
+    "root": {
+      "id": "native-kit-live-region-root",
+      "type": "kit/LiveRegion",
+      "props": {
+        "text": "Ready",
+        "assertive": true
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-kit-marker",
+    "root": {
+      "id": "native-kit-marker-root",
+      "type": "kit/Marker",
+      "props": {
+        "text": "Read",
+        "loading": false
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-kit-dot",
+    "root": {
+      "id": "native-kit-dot-root",
+      "type": "kit/Dot",
+      "props": {
+        "x": 30,
+        "y": 22,
+        "size": 12
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-kit-cross-line",
+    "root": {
+      "id": "native-kit-cross-line-root",
+      "type": "kit/CrossLine",
+      "props": {
+        "x": 15,
+        "y": 10,
+        "width": 60,
+        "height": 60
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-kit-window-border",
+    "root": {
+      "id": "native-kit-window-border-root",
+      "type": "kit/WindowBorder",
+      "props": {
+        "shadowSize": 8,
+        "resizeHitSize": 6
+      },
+      "children": [
+        {
+          "id": "content",
+          "type": "text",
+          "props": {
+            "text": "Project notes"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-kit-app-menu-bar",
+    "root": {
+      "id": "native-kit-app-menu-bar-root",
+      "type": "kit/AppMenuBar",
+      "props": {}
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-kit-date-picker-state",
+    "root": {
+      "id": "native-kit-date-picker-state-root",
+      "type": "kit/DatePickerState",
+      "props": {
+        "value": "2026-12-16"
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-canvas-tool-layer",
+    "root": {
+      "id": "native-canvas-tool-layer-root",
+      "type": "canvas/ToolLayer",
+      "props": {
+        "tool": "rect",
+        "zoom": 1,
+        "shapes": [
+          {
+            "key": "rect-1",
+            "name": "Rectangle",
+            "kind": "rect",
+            "x": 45,
+            "y": 45,
+            "width": 110,
+            "height": 68
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": "1",
+    "id": "native-primitives-raised",
+    "root": {
+      "id": "native-primitives-raised-root",
+      "type": "primitives/Raised",
+      "props": {
+        "priority": 2
+      },
+      "children": [
+        {
+          "id": "content",
+          "type": "text",
+          "props": {
+            "text": "Project notes"
+          }
+        }
+      ]
+    }
+  }
+]

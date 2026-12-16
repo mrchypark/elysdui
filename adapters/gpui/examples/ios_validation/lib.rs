@@ -69,6 +69,8 @@ unsafe extern "C" {
 
 #[derive(Deserialize)]
 struct Fixture {
+    #[serde(default)]
+    children: Vec<ScreenNode>,
     name: String,
     props: BTreeMap<String, Value>,
 }
@@ -300,7 +302,7 @@ fn fixture_screen(index: usize, fixture: &Fixture) -> Screen {
     let mut props = serde_json::to_value(&fixture.props).unwrap();
     resolve_fixture_media(&mut props);
     let node: ScreenNode =
-        serde_json::from_value(json!({"id":"fixture","type":fixture.name,"props":props}))
+        serde_json::from_value(json!({"id":"fixture","type":fixture.name,"props":props,"children":fixture.children}))
             .unwrap();
     serde_json::from_value(json!({"version":"1","id":format!("ios-fixture-{index}"),"root":{"id":"root","type":"basic/stack","children":[node]}})).unwrap()
 }
@@ -444,7 +446,7 @@ impl ValidationHost {
         self.layouts.borrow_mut().clear();
         let fixture = &self.fixtures[self.next_fixture];
         let screen = if let Some(props) = &self.review_props {
-            fixture_screen(self.next_fixture, &Fixture { name: fixture.name.clone(), props: props.clone() })
+            fixture_screen(self.next_fixture, &Fixture { children: fixture.children.clone(), name: fixture.name.clone(), props: props.clone() })
         } else {
             fixture_screen(self.next_fixture, fixture)
         };
@@ -705,6 +707,12 @@ fn open_window(cx: &mut App) {
     )
     .read_to_end(&mut raw)
     .unwrap();
+    // Load a new batch without rebuilding or restarting between cases.
+    if mode == "catalogue-review" && std::env::var("SDUI_NATIVE_CASES").as_deref() == Ok("1") {
+        let path = std::path::PathBuf::from(std::env::var_os("HOME").unwrap())
+            .join("Documents/native-cases.json");
+        raw = std::fs::read(path).expect("read native review cases");
+    }
     let fixtures: Vec<Fixture> = serde_json::from_slice(&raw).unwrap();
     let initial_fixture = if mode == "catalogue-review" {
         std::env::var("SDUI_FIXTURE_INDEX").ok().and_then(|value|value.parse::<usize>().ok())

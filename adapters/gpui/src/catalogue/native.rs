@@ -76,19 +76,30 @@ impl CatalogueView {
                 .content(kit::marker::MarkerContent::new().child(prop_str(node, "text")?))
                 .into_any_element(),
             "kit/Dot" => {
-                let mut dot = kit::plot::tooltip::Dot::new(gpui::point(pixel("x"), pixel("y")));
+                let mut dot = kit::plot::tooltip::Dot::new(gpui::point(pixel("x"), pixel("y")))
+                    .fill(cx.theme().colors.accent);
                 if p("size").is_number() {
                     dot = dot.size(pixel("size"));
                 }
-                dot.into_any_element()
-            }
-            "kit/CrossLine" => {
-                kit::plot::tooltip::CrossLine::new(gpui::point(pixel("x"), pixel("y")))
-                    .both()
-                    .span(0., pixel("height").into())
-                    .h_span(0., pixel("width").into())
+                let radius = px(p("size").as_f64().unwrap_or(6.) as f32 / 2.);
+                div()
+                    .relative()
+                    .w_full()
+                    .h(pixel("y") + radius)
+                    .child(dot)
                     .into_any_element()
             }
+            "kit/CrossLine" => div()
+                .relative()
+                .w(pixel("width"))
+                .h(pixel("height"))
+                .child(
+                    kit::plot::tooltip::CrossLine::new(gpui::point(pixel("x"), pixel("y")))
+                        .both()
+                        .span(0., pixel("height").into())
+                        .h_span(0., pixel("width").into()),
+                )
+                .into_any_element(),
             "kit/WindowBorder" => {
                 let mut border = kit::WindowBorder::new();
                 if p("shadowSize").is_number() {
@@ -184,12 +195,15 @@ impl CatalogueView {
                     .flatten()
                     .filter_map(Value::as_str)
                     .map(str::to_owned);
-                div()
-                    .child(
+                let shapes = shapes.collect::<Vec<_>>();
+                let viewport = Viewport::new(0., 0., p("zoom").as_f64().unwrap_or(1.) as f32);
+                div().relative().child(
+                    ely_gpui_component::canvas::InfiniteCanvas::new((id(), "plane"), viewport)
+                        .shapes(shapes.clone()).touch_pannable(false).layer(
                         ToolLayer::new(
                             id(),
                             tool,
-                            Viewport::new(0., 0., p("zoom").as_f64().unwrap_or(1.) as f32),
+                            viewport,
                             shapes,
                         )
                         .selected(selected)
@@ -230,7 +244,7 @@ impl CatalogueView {
                                 cx,
                             )
                         }),
-                    )
+                    ))
                     .w_full()
                     .h(px(320.))
                     .into_any_element()

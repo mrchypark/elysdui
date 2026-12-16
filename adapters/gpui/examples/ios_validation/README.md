@@ -121,3 +121,25 @@ The MCP session can lose its default state during long jobs. Its RPC limit is
 iPad batches. Keep result bundles and logs outside this source folder.
 
 Current test outcomes and verification limits are in [RESULTS.md](RESULTS.md).
+
+### Native component fast path
+
+Build the validation app and UI tests once for the simulator architecture
+(`ARCHS=arm64 ONLY_ACTIVE_ARCH=YES` on Apple Silicon). Use two dedicated,
+booted portrait simulators and a fresh output directory. Install Pillow
+in the Python environment used by this runner.
+
+```sh
+python3 rapid_native.py "$PRODUCTS/Debug-iphonesimulator/SDUIValidation.app" \
+    "$OUTPUT" "$PHONE_UDID" "$PAD_UDID" --actions
+```
+
+The runner checks the fixture inventory against the native contracts.
+Each simulator loads the batch once. A capture requires the requested
+component, a ready state and a matching marker in the actual screenshot.
+Review each PNG with its JSON state. This check establishes frame identity.
+It does not judge appearance. Use repeated `--case kit/Dot` and
+`--case canvas/ToolLayer` arguments for a focused visual rerun.
+The optional action suite always tests navigation, mentions, roving
+focus and the price ladder. It checks event values and saves post-tap
+screenshots in XCTest attachments. A skip fails the runner.

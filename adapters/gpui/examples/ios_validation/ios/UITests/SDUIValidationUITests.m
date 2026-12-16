@@ -4099,4 +4099,42 @@
     XCTAssertEqual(matches, 1U, @"rewind dispatches one raw caller key, never a synthetic index");
 }
 
+// The rapid runner provisions the batch in the simulator data container.
+- (void)testNativeBatchEventValues {
+    XCTSkipUnless([NSProcessInfo.processInfo.environment[@"SDUI_NATIVE_CASES"] boolValue],
+                  @"Requires the native fixture batch");
+    NSArray *cases = @[
+        @[@"navigation/BottomNavBar", @0.75, @24, @"change", @"search"],
+        @[@"messaging/MentionText", @68, @14, @"ely:action", @{@"action": @"mention", @"value": @"sam"}],
+        @[@"interaction/RovingFocus", @16, @42, @"ely:action", @"two"],
+        @[@"finance/DomLadder", @0.18, @247, @"ely:action", @{@"action": @"trade", @"price": @9.75, @"side": @"buy"}]
+    ];
+    for (NSArray *item in cases) {
+        [self launchWithEnvironment:@{@"SDUI_VALIDATION_MODE": @"catalogue-review",
+                                     @"SDUI_NATIVE_CASES": @"1", @"SDUI_FIXTURE_NAME": item[0]}];
+        NSDictionary *state = [self stateAfter:^BOOL(NSDictionary *s) {
+            return [s[@"fixture_name"] isEqual:item[0]] && s[@"bounds"][@"fixture"] != nil;
+        }];
+        XCTAssertEqualObjects(state[@"fixture_name"], item[0]);
+        NSDictionary *b = state[@"bounds"][@"fixture"];
+        CGFloat x = [item[1] doubleValue];
+        if (x < 1) x *= [b[@"width"] doubleValue];
+        XCUICoordinate *origin = [self.app coordinateWithNormalizedOffset:CGVectorMake(0, 0)];
+        [[origin coordinateWithOffset:CGVectorMake([b[@"x"] doubleValue] + x,
+            [b[@"y"] doubleValue] + [item[2] doubleValue])] tap];
+        NSDictionary *after = [self stateAfter:^BOOL(NSDictionary *s) {
+            return [s[@"events"] count] > 0;
+        }];
+        NSArray *events = after[@"events"];
+        XCTAssertEqual(events.count, 1U, @"%@", item[0]);
+        XCTAssertEqualObjects(events.lastObject[@"event"], item[3]);
+        XCTAssertEqualObjects(events.lastObject[@"value"], item[4]);
+        if ([item[3] isEqual:@"change"]) XCTAssertEqualObjects(after[@"values"][@"fixture"], item[4]);
+        XCTAttachment *screen = [XCTAttachment attachmentWithScreenshot:self.app.screenshot];
+        screen.name = item[0];
+        screen.lifetime = XCTAttachmentLifetimeKeepAlways;
+        [self addAttachment:screen];
+    }
+}
+
 @end

@@ -185,3 +185,19 @@ Other candidates come from properties. The behavior note applies to the
 type as a whole. A candidate still requires a check of the value, event
 payload and state transition. An empty list can indicate a constructor,
 an internal method or a renamed binding.
+
+For a fast local audit after changes to the renderer, run these commands
+from the GPUI adapter. Run the complete API check when dependencies change.
+
+```sh
+python3 -B scripts/check_review.py > /tmp/gpui-methods.jsonl
+python3 -B scripts/semantic_audit.py /tmp/gpui-methods.jsonl \
+  --test-log "$FRESH_RUST_TEST_LOG" --output /tmp/gpui-semantic.json
+```
+
+Use a successful log from the current checkout. Omit the log for a static
+report. The audit indexes source literals once. Literal candidates still
+need a behavioral check. Only explicitly mapped Rust paths, contracts
+and methods can receive a passing test status. This status covers the
+tested inputs only. Constructors and host or supporting types have
+separate categories.
