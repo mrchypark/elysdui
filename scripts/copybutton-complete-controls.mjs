@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import {mkdir, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -111,11 +112,31 @@ export async function verifyCopyCausalRun(capture, trusted, externalMode, readSc
 
 export async function runCopyControls(base) {
   assert.equal(process.env.CI, 'true', 'browser execution is restricted to CI');
+  // The source-owned schema guard runs once before any mode can spawn a browser.
+  execFileSync(process.execPath, ['scripts/copybutton-complete-evidence-test.mjs'], {cwd: base, env: process.env, stdio: 'inherit'});
+  const requested = Number.parseInt(process.env.COPYBUTTON_CONTROLS_CONCURRENCY || '', 10);
+  const concurrency = Number.isInteger(requested) && requested > 0 ? Math.min(requested, copyModes.length) : 1;
+  const runs = new Array(copyModes.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < copyModes.length) {
+      const index = next++;
+      const mode = copyModes[index];
+      try {
+        runs[index] = {ok: true, run: await runCopyEvidence(base, mode, {schemaGuard: false})};
+      } catch (error) {
+        runs[index] = {ok: false, mode, error};
+      }
+    }
+  };
+  await Promise.all(Array.from({length: concurrency}, worker));
   const results = [], failures = [], runTokens = new Set();
   let common = null;
-  for (const mode of copyModes) {
+  for (const [index, mode] of copyModes.entries()) {
     try {
-      const {status, receipt, report, invocation} = await runCopyEvidence(base, mode);
+      const modeRun = runs[index];
+      if (!modeRun?.ok) throw modeRun?.error || new Error('missing mode outcome: ' + mode);
+      const {status, receipt, report, invocation} = modeRun.run;
       // runCopyEvidence already validates exact current inputs, actual process
       // bytes, report, every PNG, and an independent after-child source rebuild.
       const current = Object.fromEntries(['revision','tree','dirty','sourceFiles','fixtures','toolchain','dependencyProof'].map(key => [key, invocation[key]]));

@@ -1,0 +1,171 @@
+name: Browser contracts and visual audits
+on:
+  pull_request:
+    paths:
+      - 'ui/gohtmx/**'
+      - 'adapters/gohtmx/**'
+      - 'sdui/**'
+      - 'internal/**'
+      - 'examples/**'
+      - 'cmd/**'
+      - 'contracts/**'
+      - 'site/**'
+      - 'scripts/**'
+      - '.github/actions/setup-playwright/**'
+      - '.github/workflows/browser.yml'
+      - 'package*.json'
+      - 'go.mod'
+      - 'go.sum'
+  push:
+    branches: [main]
+    paths:
+      - 'ui/gohtmx/**'
+      - 'adapters/gohtmx/**'
+      - 'sdui/**'
+      - 'internal/**'
+      - 'examples/**'
+      - 'cmd/**'
+      - 'contracts/**'
+      - 'site/**'
+      - 'scripts/**'
+      - '.github/actions/setup-playwright/**'
+      - '.github/workflows/browser.yml'
+      - 'package*.json'
+      - 'go.mod'
+      - 'go.sum'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: ./.github/actions/setup-playwright
+      - name: Browser chart, SDUI, map and interaction contracts
+        run: |
+          set -uo pipefail
+          status=0
+          step() { echo "::group::$*"; "$@" || status=1; echo "::endgroup::"; }
+          step node ui/gohtmx/tests/browser/timeseries-browser-test.mjs
+          step node ui/gohtmx/tests/browser/timeseries-link-browser-test.mjs
+          step node ui/gohtmx/tests/browser/scatter-browser-test.mjs
+          step node ui/gohtmx/tests/browser/ely-charts-browser-test.mjs
+          step node ui/gohtmx/tests/unit/native_trim_slider_test.mjs
+          step node ui/gohtmx/tests/unit/messaging_interactions_test.mjs
+          step node ui/gohtmx/tests/browser/family-assets-browser-test.mjs
+          step node adapters/gohtmx/tests/browser/sdui-browser-test.mjs
+          step node adapters/gohtmx/tests/browser/sdui-catalogue-browser-test.mjs
+          step node adapters/gohtmx/tests/browser/sdui-container-browser-test.mjs
+          step node adapters/gohtmx/tests/browser/sdui-playground-browser-test.mjs
+          step node ui/gohtmx/tests/browser/maps-tiles-browser-test.mjs
+          step node ui/gohtmx/tests/browser/maps-geojson-browser-test.mjs
+          step node ui/gohtmx/tests/browser/error-boundary-browser-test.mjs
+          step env ERROR_BOUNDARY_NEGATIVE_CONTROL=optimistic-retry node ui/gohtmx/tests/browser/error-boundary-browser-test.mjs
+          step node ui/gohtmx/tests/browser/form-contracts-browser-test.mjs
+          step node ui/gohtmx/tests/browser/project-charts-browser-test.mjs
+          step node adapters/gohtmx/tests/browser/menu-empty-submenu-browser-test.mjs
+          step env MENU_EMPTY_NEGATIVE_CONTROL=template-truthiness node adapters/gohtmx/tests/browser/menu-empty-submenu-browser-test.mjs
+          step env MENU_EMPTY_NEGATIVE_CONTROL=focus-fallback node adapters/gohtmx/tests/browser/menu-empty-submenu-browser-test.mjs
+          step env MENU_EMPTY_NEGATIVE_CONTROL=focus-return node adapters/gohtmx/tests/browser/menu-empty-submenu-browser-test.mjs
+          step env MENU_EMPTY_NEGATIVE_CONTROL=panel-navigation node adapters/gohtmx/tests/browser/menu-empty-submenu-browser-test.mjs
+          step env MENU_EMPTY_NEGATIVE_CONTROL=panel-confirm node adapters/gohtmx/tests/browser/menu-empty-submenu-browser-test.mjs
+          step env MENU_EMPTY_NEGATIVE_CONTROL=cleanup node adapters/gohtmx/tests/browser/menu-empty-submenu-browser-test.mjs
+          step node ui/gohtmx/tests/browser/context-owner-requests-browser-test.mjs
+          step node scripts/context-owner-browser-controls.mjs
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-contract-evidence
+          path: |
+            test-results/contracts/
+            test-results/gallery/
+          if-no-files-found: error
+  gallery-live:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: ./.github/actions/setup-playwright
+      - run: node ui/gohtmx/tests/browser/gallery-browser-test.mjs
+      - run: node scripts/verify-gallery-evidence.mjs live
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gallery-browser-evidence
+          path: test-results/gallery/
+          if-no-files-found: error
+  visual-audits:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: ./.github/actions/setup-playwright
+      - run: npm run test:visual-audits
+        env:
+          RUN_ACTION_CAMERA_BROWSER: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-audit-evidence
+          path: |
+            test-results/svg-repair/
+            test-results/visual-audit-bounds/
+            test-results/action-camera/
+            test-results/visual-state-audit-dialog-layout-*/
+            test-results/data-tree-layout/
+            test-results/data-heatmap-contrast/
+            test-results/data-pixel-layout/
+          if-no-files-found: warn
+  visual-workspace:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: ./.github/actions/setup-playwright
+      - run: npm run test:visual-workspace
+        env:
+          RUN_ACTION_CAMERA_BROWSER: '1'
+      - run: node ui/gohtmx/tests/browser/native-issue-regressions-browser-test.mjs
+        env:
+          RUN_ACTION_CAMERA_BROWSER: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-workspace-evidence
+          path: |
+            test-results/workspace-communication-recovery/
+            test-results/native-issue-regressions/
+          if-no-files-found: warn

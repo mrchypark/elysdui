@@ -10,6 +10,7 @@ on:
       - 'internal/httpencoding/**'
       - 'scripts/copybutton-complete-*.mjs'
       - 'docs/gohtmx/copybutton-complete-contract.md'
+      - '.github/actions/setup-playwright/**'
       - '.github/workflows/copybutton-complete.yml'
       - 'go.mod'
       - 'go.sum'
@@ -22,6 +23,7 @@ on:
       - 'internal/httpencoding/**'
       - 'scripts/copybutton-complete-*.mjs'
       - 'docs/gohtmx/copybutton-complete-contract.md'
+      - '.github/actions/setup-playwright/**'
       - '.github/workflows/copybutton-complete.yml'
       - 'go.mod'
       - 'go.sum'
@@ -32,9 +34,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
-  copybutton-complete:
+  schema:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
+    env:
+      COPY_SCHEMA_WORKERS: '4'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -45,7 +49,6 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
       - name: Check source-owned fixture and evidence schema
         run: |
           go test ./ui/gohtmx/tests/fixtures/copybutton-complete
@@ -54,13 +57,28 @@ jobs:
           node scripts/copybutton-complete-controls-test.mjs
       - name: Copy helper coverage
         run: node ui/gohtmx/tests/unit/copy_feedback_test.mjs
+  copybutton-complete:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      COPYBUTTON_CONTROLS_CONCURRENCY: '3'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: ./.github/actions/setup-playwright
       - name: Retained browser coverage and two negative controls
         run: |
           node ui/gohtmx/tests/browser/copy-contracts-browser-test.mjs
           COPY_NEGATIVE_CONTROL=optimistic-failure node ui/gohtmx/tests/browser/copy-contracts-browser-test.mjs
           COPY_NEGATIVE_CONTROL=duplicate-action node ui/gohtmx/tests/browser/copy-contracts-browser-test.mjs
       - name: Complete desired contract and seven exact causal controls
-        if: always()
         run: node scripts/copybutton-complete-controls.mjs
       - uses: actions/upload-artifact@v4
         if: always()

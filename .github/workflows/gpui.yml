@@ -6,10 +6,21 @@ on:
       - "adapters/gohtmx/catalogue_manifest.json.gz"
       - "adapters/gohtmx/testdata/catalogue_fixtures.json.gz"
       - '.github/workflows/gpui.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'adapters/gpui/**'
+      - "adapters/gohtmx/catalogue_manifest.json.gz"
+      - "adapters/gohtmx/testdata/catalogue_fixtures.json.gz"
+      - '.github/workflows/gpui.yml'
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
-  renderer:
+  host-tests:
     runs-on: macos-15-intel
     defaults:
       run:
@@ -20,9 +31,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install 1.100.1 --profile minimal
+      - run: rustup default 1.100.1
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "adapters/gpui -> target"
       - run: rustup run 1.100.1 cargo fetch --locked
       - run: rustup run 1.100.1 cargo fetch --locked --manifest-path examples/ios_validation/Cargo.toml
       - run: rustup run 1.100.1 cargo test --locked --lib
       - run: python3 examples/ios_validation/run_rust_validation.py --report "$RUNNER_TEMP/gpui.json"
+  api-audit:
+    runs-on: macos-15-intel
+    defaults:
+      run:
+        working-directory: adapters/gpui
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - run: rustup default 1.100.1
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "adapters/gpui -> target"
+      - run: rustup run 1.100.1 cargo fetch --locked
       - run: sh scripts/check_api.sh
       - run: python3 -B scripts/run_semantic_audit.py --output-dir "$RUNNER_TEMP/semantic-audit"
