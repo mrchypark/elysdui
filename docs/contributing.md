@@ -2,7 +2,7 @@
 
 These commands are for a repository checkout. Consumers follow
 [getting started](gohtmx/getting-started.md) and do not need the Node toolchain.
-Use Go 1.26.x and Node 24 to match [.github/workflows/test.yml](../.github/workflows/test.yml).
+Use Go 1.27.4 and Node 24 to match [.github/workflows/test.yml](../.github/workflows/test.yml).
 Check the actual workflow filename if it changes; CI is authoritative.
 
 ## Source map
