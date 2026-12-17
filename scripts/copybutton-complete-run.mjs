@@ -129,12 +129,13 @@ async function captureBrowser(base, environment, output) {
   }
 }
 
-export async function runCopyEvidence(base, externalMode = 'control') {
+export async function runCopyEvidence(base, externalMode = 'control', {schemaGuard = true} = {}) {
+  assert.equal(typeof schemaGuard, 'boolean', 'schema guard option must be boolean');
   const mode = copyMode(externalMode);
   // This guard runs before schema execution, Go builds, output replacement and
   // any browser/server spawn. Importing this module never runs the workflow.
   assert.equal(process.env.CI, 'true', 'browser execution is restricted to CI');
-  execFileSync(process.execPath, ['scripts/copybutton-complete-evidence-test.mjs'], {cwd: base, env: process.env, stdio: 'inherit'});
+  if (schemaGuard) execFileSync(process.execPath, ['scripts/copybutton-complete-evidence-test.mjs'], {cwd: base, env: process.env, stdio: 'inherit'});
   const trusted = await loadTrusted(base, mode);
   const runToken = randomUUID(), invocation = {...trusted, runToken};
   const output = join(base, copyOutputPath(mode));

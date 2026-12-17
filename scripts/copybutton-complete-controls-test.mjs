@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import {execFile} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
+import {availableParallelism} from 'node:os';
 import {join, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {promisify} from 'node:util';
 import {buildCopySchemaFixture} from './copybutton-complete-evidence-test.mjs';
 import {testCopyTimerObserver} from './copybutton-complete-timers-test.mjs';
 import {copyCases} from '../ui/gohtmx/tests/browser/copybutton-complete-cases.mjs';
@@ -151,7 +154,7 @@ export async function corruptCopyCausalEvidence({report, trusted, capture, readS
   return {mode, accepted: accepted.outcome, screenshotCount: accepted.screenshotEvidence.screenshots, rejectedCorruptions: rejected};
 }
 
-export async function testCopyCausalSchema() {
+async function verifyStaticSchema() {
   assert.throws(() => copyMode('foreign')); assert.throws(() => copyMode(''));
   const transformations = [];
   for (const mode of copyModes.slice(1)) {
@@ -168,12 +171,63 @@ export async function testCopyCausalSchema() {
   assert.equal(blockedCase.raw.log.filter(row => row.type === 'animation' && row.event === 'animationstart').length, 1, 'original first-cycle start survives blocked replay');
   assert.equal(blockedCase.raw.log.filter(row => row.type === 'clipboard-settle' && row.outcome === 'resolve').length, 1, 'blocked replay has no fresh resolved write');
   for (const suffix of ['rotation-animation','motion-duration','motion-runs','cubic-ease-out']) assert.equal(blockedCase.oracles.find(oracle => oracle.id === 'repeat-lockout.replayed.' + suffix).pass, false, 'old first-cycle start cannot certify fresh replay ' + suffix);
+  return transformations;
+}
+
+const schemaClassification = 'synthetic schema/process/PNG examples only; no browser or production behavior credit';
+
+async function runSchemaMode(mode) {
+  return corruptCopyCausalEvidence(await syntheticFixture(mode), mode);
+}
+
+function logSchemaMode(mode, result) {
+  console.log(JSON.stringify({copybuttonSyntheticCausalMode: mode, rejectedCorruptions: result.rejectedCorruptions}));
+}
+
+export async function testCopyCausalSchema() {
+  const transformations = await verifyStaticSchema();
   const modes = [];
   for (const mode of copyModes) {
-    modes.push(await corruptCopyCausalEvidence(await syntheticFixture(mode), mode));
-    console.log(JSON.stringify({copybuttonSyntheticCausalMode: mode, rejectedCorruptions: modes.at(-1).rejectedCorruptions}));
+    const result = await runSchemaMode(mode);
+    modes.push(result);
+    logSchemaMode(mode, result);
   }
-  return {sourceOnly: true, classification: 'synthetic schema/process/PNG examples only; no browser or production behavior credit', modes, transformations, timerObserver: testCopyTimerObserver()};
+  return {sourceOnly: true, classification: schemaClassification, modes, transformations, timerObserver: testCopyTimerObserver()};
+}
+
+function schemaWorkers() {
+  const requested = Number.parseInt(process.env.COPY_SCHEMA_WORKERS || '', 10);
+  if (Number.isInteger(requested) && requested > 0) return Math.min(requested, copyModes.length);
+  return Math.max(1, Math.min(4, availableParallelism(), copyModes.length));
+}
+
+async function testCopyCausalSchemaInWorkers(concurrency) {
+  const transformations = await verifyStaticSchema();
+  const execFileAsync = promisify(execFile);
+  const outcomes = new Array(copyModes.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < copyModes.length) {
+      const index = next++;
+      const mode = copyModes[index];
+      try {
+        const {stdout} = await execFileAsync(process.execPath, [fileURLToPath(import.meta.url), '--schema-mode', mode], {maxBuffer: 64 * 1024 * 1024});
+        const lines = stdout.trim().split('\n');
+        outcomes[index] = {ok: true, result: JSON.parse(lines[lines.length - 1])};
+      } catch (error) {
+        outcomes[index] = {ok: false, error};
+      }
+    }
+  };
+  await Promise.all(Array.from({length: Math.min(concurrency, copyModes.length)}, worker));
+  const modes = [];
+  for (const [index, mode] of copyModes.entries()) {
+    const outcome = outcomes[index];
+    if (!outcome?.ok) throw outcome?.error || new Error('missing schema mode outcome: ' + mode);
+    modes.push(outcome.result);
+    logSchemaMode(mode, outcome.result);
+  }
+  return {sourceOnly: true, classification: schemaClassification, modes, transformations, timerObserver: testCopyTimerObserver()};
 }
 
 // Replays actual downloaded CI artifacts with independent current-source inputs.
@@ -191,6 +245,17 @@ export async function testActualCopyCausalArtifacts(directory, mode) {
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
-  if (args.length) { assert.equal(args.length, 4); assert.equal(args[0], '--artifacts'); assert.equal(args[2], '--mode'); console.log(JSON.stringify(await testActualCopyCausalArtifacts(resolve(args[1]), args[3]))); }
-  else console.log(JSON.stringify(await testCopyCausalSchema()));
+  try {
+    if (args.length === 2 && args[0] === '--schema-mode') {
+      console.log(JSON.stringify(await runSchemaMode(copyMode(args[1]))));
+    } else if (args.length) {
+      assert.equal(args.length, 4); assert.equal(args[0], '--artifacts'); assert.equal(args[2], '--mode');
+      console.log(JSON.stringify(await testActualCopyCausalArtifacts(resolve(args[1]), args[3])));
+    } else {
+      console.log(JSON.stringify(await testCopyCausalSchemaInWorkers(schemaWorkers())));
+    }
+  } catch (error) {
+    console.error(error.stack || error);
+    process.exitCode = 1;
+  }
 }

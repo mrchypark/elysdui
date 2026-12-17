@@ -58,7 +58,7 @@ assert(harness.includes('response.arrayBuffer()') && harness.includes('response.
 assert(harness.includes('report.browserVersion = browser.version()') && harness.includes('report.toolchain ='), 'browser and toolchain identities must be recorded');
 assert(harness.includes('check.change-host-action-observer-order') && harness.includes("pointerLog.timeline.push({kind: 'hosts'"), 'chronological order needs a shared timeline');
 assert(harness.includes("['go', 'list', '-deps'"), 'standalone dependency proof must be recorded');
-const workflow = readFileSync('.github/workflows/menu-pointer-selection.yml', 'utf8');
+const workflow = readFileSync('.github/workflows/htmx-contracts.yml', 'utf8');
 const focusSwap = readFileSync('ui/gohtmx/tests/browser/menu-pointer-focus-swap-browser-test.mjs', 'utf8');
 parse(focusSwap, {ecmaVersion: 'latest', sourceType: 'module'});
 assert(focusSwap.includes('htmx.swap(focusSwapContext)') && focusSwap.includes("['root-innerHTML', 'row-outerHTML']"));
@@ -87,6 +87,6 @@ for (const corrupt of [
 ]) { const report = structuredClone(validatorFixture); corrupt(report); assert(!evaluateFocusSwapControl(report, expectedError).kill, 'unrelated or incomplete failure must not count as a guard-removal kill'); }
 console.log('continuation-guard: exact error/prefix/postcondition validator rejects 10 corrupt records; browser kill unverified');
 for (const name of Object.keys(menuPointerControls)) assert(workflow.includes(`MENU_POINTER_MUTATION=${name} node ui/gohtmx/tests/browser/menu-pointer-selection-browser-test.mjs`), `${name}: focused CI must run the exact control`);
-assert(workflow.includes('fail-fast: false') && workflow.includes('surface: [qualified, chapter, sdui]'));
+assert(workflow.includes('for surface in qualified chapter sdui; do') && workflow.includes('MENU_POINTER_SURFACE="$surface"'));
 assert(!/^\s*continue-on-error:/.test(workflow), 'baseline workflow may not suppress failure');
 console.log('Menu pointer test-source audit passed; no browser or behavior proof claimed.');

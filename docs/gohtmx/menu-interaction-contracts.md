@@ -175,7 +175,7 @@ SDUI rendering, including label/icon input, child depth, nested family ownership
 empty/all-disabled panels, callback ordering, and real HTMX replacement. Six
 alias cases cover SubMenu, DropdownMenu, OverflowMenu, CheckboxMenuItem,
 RadioMenuItem, and ContextMenu; this does not grant whole-host parity. Its
-[focused workflow](../../.github/workflows/menu-pointer-selection.yml) also runs
+[focused workflow](../../.github/workflows/htmx-contracts.yml) also runs
 six exact-source controls per surface: leaf transfer, late disabled guard,
 fractional-delta filtering, stationary exposure, radio scope, and cleanup.
 Reports retain trusted input, observed/expected oracles, source/transport hashes,

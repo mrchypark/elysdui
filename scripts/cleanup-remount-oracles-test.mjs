@@ -9,7 +9,7 @@ const base = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path, base), 'utf8');
 const source = await read('ui/gohtmx/assets/ely-api-interaction.js');
 const runner = await read('ui/gohtmx/tests/browser/cleanup-remount-browser-test.mjs');
-const workflow = await read('.github/workflows/cleanup-remount.yml');
+const workflow = await read('.github/workflows/htmx-contracts.yml');
 const original = await read('ui/gohtmx/tests/browser/diagnostics/cleanup-remount-original.mjs');
 const runnerAST = parse(runner, {ecmaVersion: 'latest', sourceType: 'module'});
 parse(original, {ecmaVersion: 'latest', sourceType: 'module'});
@@ -30,7 +30,7 @@ assert(runner.includes("assert.equal(report.dirty, '', 'browser evidence require
 assert(runner.includes("old.remove()") && runner.includes('await settle()') && runner.includes('htmx.ajax('));
 assert(!/new (?:CustomEvent|Event)\(['"]htmx:/.test(runner), 'no fabricated HTMX event');
 assert(!/new MutationObserver|\.prune\(|\.stop\(|htmx\.timeout\s*=/.test(runner), 'no substitute lifecycle implementation or timer');
-assert(workflow.includes('group: [desired, controls]') && workflow.includes('surface: [standalone, catalogue]') && workflow.includes('fail-fast: false'));
+assert(workflow.includes('for surface in standalone catalogue; do') && workflow.includes('CLEANUP_REMOUNT_GROUP=desired') && workflow.includes('CLEANUP_REMOUNT_GROUP=controls'));
 assert(!/^\s*continue-on-error:/m.test(workflow), 'desired failures may not be suppressed');
 console.log('Cleanup/remount syntax, oracle inventory and exact one-anchor intervention audit passed. Browser behavior unverified.');
 

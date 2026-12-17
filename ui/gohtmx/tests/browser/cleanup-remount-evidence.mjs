@@ -18,7 +18,7 @@ export const cleanupRemountSourcePaths = [
   'adapters/gohtmx/tests/fixtures/context-owner-requests/main.go', 'ui/gohtmx/tests/fixtures/contextfixture/fixture.go',
   'ui/gohtmx/tests/fixtures/contextfixture/verify.go', 'ui/gohtmx/templates/ely-api-interaction.html', 'ui/gohtmx/menu.go',
   'ui/gohtmx/ui.go', 'ui/gohtmx/component.go', 'adapters/gohtmx/catalogue_manifest.json.gz', 'adapters/gohtmx/render.go',
-  'adapters/gohtmx/formats.go', 'package-lock.json', '.github/workflows/cleanup-remount.yml',
+  'adapters/gohtmx/formats.go', 'package-lock.json', '.github/workflows/htmx-contracts.yml',
   'scripts/cleanup-remount-oracles-test.mjs', 'ui/gohtmx/tests/browser/diagnostics/cleanup-remount-original.mjs',
 ];
 const receivedPaths = ['/assets/ely-api.js', '/assets/ely-api-interaction.js', '/assets/ely-api-interaction-entry.js', '/assets/htmx.min.js', '/assets/app.css', '/assets/ely-api.css', '/assets/ely-api-interaction.css', '/fragment'];

@@ -36,7 +36,7 @@ export const searchableSourcePaths = [
   'ui/gohtmx/component.go', 'ui/gohtmx/menu.go', 'ui/gohtmx/components.json',
   'adapters/gohtmx/catalogue_manifest.json.gz', 'adapters/gohtmx/render.go',
   'adapters/gohtmx/formats.go', 'ui/gohtmx/tests/unit/interaction_menu_test.mjs',
-  'package.json', 'package-lock.json', '.github/workflows/searchable-menu-confirmation.yml',
+  'package.json', 'package-lock.json', '.github/workflows/htmx-contracts.yml',
 ];
 export const requiredBrowserPaths = ['/', '/assets/app.css', '/assets/ely-api.css', '/assets/ely-api-interaction.css', '/assets/htmx.min.js', '/assets/ely-api-interaction-entry.js', '/assets/ely-api.js', '/assets/ely-api-interaction.js'];
 const keyProjection = event => ({type: event.type, key: event.key, trusted: event.isTrusted, ctrl: event.ctrlKey, alt: event.altKey, meta: event.metaKey, shift: event.shiftKey});

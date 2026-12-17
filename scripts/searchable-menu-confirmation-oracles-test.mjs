@@ -7,7 +7,7 @@ import {searchableCases, searchableErrors, searchableSourcePaths} from '../ui/go
 const base = new URL('../', import.meta.url), read = path => readFile(new URL(path, base), 'utf8');
 const runner = await read('ui/gohtmx/tests/browser/searchable-menu-confirmation-browser-test.mjs');
 const wrapper = await read('scripts/searchable-menu-confirmation-run.mjs');
-const workflow = await read('.github/workflows/searchable-menu-confirmation.yml');
+const workflow = await read('.github/workflows/htmx-contracts.yml');
 for (const path of searchableSourcePaths.filter(path => path.endsWith('.mjs'))) parse(await read(path), {ecmaVersion: 'latest', sourceType: 'module'});
 assert.equal(new Set(searchableCases('all')).size, 15);
 assert(runner.includes("process.env.CI, 'true'") && wrapper.includes("process.env.CI, 'true'"));
@@ -21,11 +21,12 @@ assert(runner.includes("await page.goto(origin + '/')") && runner.includes('awai
 assert(runner.includes("await htmx.ajax('GET', '/fragment'"));
 assert(!/new (?:CustomEvent|Event|KeyboardEvent)\(['"](?:htmx:|key)/.test(runner));
 assert(!/page\.route|dispatchEvent|\.prune\(|\.stop\(/.test(runner), 'no request substitution or synthetic key/lifecycle dispatch');
-assert(workflow.includes('surface: [qualified, chapter, sdui]') && workflow.includes('group: [desired, controls, lifecycle]') && workflow.includes('fail-fast: false'));
+assert(workflow.includes('for surface in qualified chapter sdui; do') && workflow.includes('for group in desired controls lifecycle; do'));
+assert(workflow.includes('SEARCHABLE_MENU_SURFACE="$surface" SEARCHABLE_MENU_GROUP="$group" node scripts/searchable-menu-confirmation-run.mjs'));
 assert(!/^\s*continue-on-error:/m.test(workflow));
 const controls = await read('scripts/searchable-menu-confirmation-browser-controls.mjs');
 assert(controls.includes("process.env.CI, 'true'") && controls.includes('randomUUID()'));
-assert(workflow.includes('repair-causal-controls:') && workflow.includes('node scripts/searchable-menu-confirmation-browser-controls.mjs'));
+assert(workflow.includes('searchable-repair-controls:') && workflow.includes('node scripts/searchable-menu-confirmation-browser-controls.mjs'));
 assert(runner.includes('current.raw.replacementSetup') && runner.includes("await page.keyboard.type('Alpha')"));
 console.log('SearchableMenu unchanged case inventory, native-input runner syntax, byte-bound controls and CI isolation checked; no browser was launched.');
 

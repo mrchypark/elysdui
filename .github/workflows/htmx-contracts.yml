@@ -1,0 +1,297 @@
+name: HTMX contract suites
+on:
+  pull_request:
+    paths:
+      - 'ui/gohtmx/**'
+      - 'adapters/gohtmx/**'
+      - 'sdui/**'
+      - 'internal/**'
+      - 'examples/**'
+      - 'cmd/**'
+      - 'contracts/**'
+      - 'scripts/**'
+      - '.github/actions/setup-playwright/**'
+      - '.github/workflows/htmx-contracts.yml'
+      - 'package*.json'
+      - 'go.mod'
+      - 'go.sum'
+  push:
+    branches: [main]
+    paths:
+      - 'ui/gohtmx/**'
+      - 'adapters/gohtmx/**'
+      - 'sdui/**'
+      - 'internal/**'
+      - 'examples/**'
+      - 'cmd/**'
+      - 'contracts/**'
+      - 'scripts/**'
+      - '.github/actions/setup-playwright/**'
+      - '.github/workflows/htmx-contracts.yml'
+      - 'package*.json'
+      - 'go.mod'
+      - 'go.sum'
+  workflow_dispatch:
+    inputs:
+      causal:
+        description: 'Also run the close-elision diagnostic (real nonzero failure is retained)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  browser-contracts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: ./.github/actions/setup-playwright
+      - name: Browser contract matrices
+        run: |
+          set -uo pipefail
+          status=0
+          step() { echo "::group::$*"; "$@" || status=1; echo "::endgroup::"; }
+          # Family lifecycle
+          step node ui/gohtmx/tests/browser/family-lifecycle-browser-test.mjs
+          step env LIFECYCLE_NEGATIVE_CONTROL=stale-refs node ui/gohtmx/tests/browser/family-lifecycle-browser-test.mjs
+          step env LIFECYCLE_NEGATIVE_CONTROL=stale-results node ui/gohtmx/tests/browser/family-lifecycle-browser-test.mjs
+          # Menu alias
+          step node adapters/gohtmx/tests/browser/menu-alias-contracts-browser-test.mjs
+          step env MENU_ALIAS_NEGATIVE_CONTROL=radio-default node adapters/gohtmx/tests/browser/menu-alias-contracts-browser-test.mjs
+          step env MENU_ALIAS_NEGATIVE_CONTROL=overflow-default node adapters/gohtmx/tests/browser/menu-alias-contracts-browser-test.mjs
+          # Menu interaction
+          step node ui/gohtmx/tests/browser/menu-contracts-browser-test.mjs
+          step env MENU_NEGATIVE_CONTROL=native-focus node ui/gohtmx/tests/browser/menu-contracts-browser-test.mjs
+          step env MENU_NEGATIVE_CONTROL=outside-focus node ui/gohtmx/tests/browser/menu-contracts-browser-test.mjs
+          step env MENU_NEGATIVE_CONTROL=stationary-hover node ui/gohtmx/tests/browser/menu-contracts-browser-test.mjs
+          step env MENU_NEGATIVE_CONTROL=radio-scope node ui/gohtmx/tests/browser/menu-contracts-browser-test.mjs
+          step env MENU_NEGATIVE_CONTROL=action-order node ui/gohtmx/tests/browser/menu-contracts-browser-test.mjs
+          step env MENU_NEGATIVE_CONTROL=context-focus node ui/gohtmx/tests/browser/menu-contracts-browser-test.mjs
+          step env MENU_NEGATIVE_CONTROL=placement node ui/gohtmx/tests/browser/menu-contracts-browser-test.mjs
+          step env MENU_NEGATIVE_CONTROL=cleanup node ui/gohtmx/tests/browser/menu-contracts-browser-test.mjs
+          # Navigation selection
+          step node ui/gohtmx/tests/browser/navigation-contracts-browser-test.mjs
+          step env NAVIGATION_NEGATIVE_CONTROL=aria-controls node ui/gohtmx/tests/browser/navigation-contracts-browser-test.mjs
+          step env NAVIGATION_NEGATIVE_CONTROL=aria-labelledby node ui/gohtmx/tests/browser/navigation-contracts-browser-test.mjs
+          step env NAVIGATION_NEGATIVE_CONTROL=disabled-panel node ui/gohtmx/tests/browser/navigation-contracts-browser-test.mjs
+          step env NAVIGATION_NEGATIVE_CONTROL=repeat-radio node ui/gohtmx/tests/browser/navigation-contracts-browser-test.mjs
+          step env NAVIGATION_NEGATIVE_CONTROL=selection-payload node ui/gohtmx/tests/browser/navigation-contracts-browser-test.mjs
+          step env NAVIGATION_NEGATIVE_CONTROL=radio-keyboard node ui/gohtmx/tests/browser/navigation-contracts-browser-test.mjs
+          # Overlay focus
+          step node ui/gohtmx/tests/browser/overlay-contracts-browser-test.mjs
+          # Selection and virtual table
+          step node ui/gohtmx/tests/browser/controls-swap-browser-test.mjs
+          step node ui/gohtmx/tests/browser/form-selection-browser-test.mjs
+          step node ui/gohtmx/tests/browser/virtual-table-browser-test.mjs
+          step env VIRTUAL_TABLE_NEGATIVE_CONTROL=sticky-heading node ui/gohtmx/tests/browser/virtual-table-browser-test.mjs
+          step env VIRTUAL_TABLE_NEGATIVE_CONTROL=unbounded node ui/gohtmx/tests/browser/virtual-table-browser-test.mjs
+          step env VIRTUAL_TABLE_NEGATIVE_CONTROL=spacer node ui/gohtmx/tests/browser/virtual-table-browser-test.mjs
+          step env VIRTUAL_TABLE_NEGATIVE_CONTROL=cleanup node ui/gohtmx/tests/browser/virtual-table-browser-test.mjs
+          # Table functional
+          step node ui/gohtmx/tests/browser/table-contracts-browser-test.mjs
+          step env TABLE_NEGATIVE_CONTROL=sort-index node ui/gohtmx/tests/browser/table-contracts-browser-test.mjs
+          step env TABLE_NEGATIVE_CONTROL=mixed-selection node ui/gohtmx/tests/browser/table-contracts-browser-test.mjs
+          step env TABLE_NEGATIVE_CONTROL=restore-order node ui/gohtmx/tests/browser/table-contracts-browser-test.mjs
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: htmx-browser-contract-evidence
+          path: test-results/contracts/
+          if-no-files-found: error
+  menu-pointer-selection:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: ./.github/actions/setup-playwright
+      - name: Menu pointer selection across surfaces
+        run: |
+          set -uo pipefail
+          status=0
+          step() { echo "::group::$*"; "$@" || status=1; echo "::endgroup::"; }
+          for surface in qualified chapter sdui; do
+            export MENU_POINTER_SURFACE="$surface"
+            step node ui/gohtmx/tests/browser/menu-pointer-selection-browser-test.mjs
+            step env MENU_POINTER_MUTATION=leaf-transfer node ui/gohtmx/tests/browser/menu-pointer-selection-browser-test.mjs
+            step env MENU_POINTER_MUTATION=disabled-late-guard node ui/gohtmx/tests/browser/menu-pointer-selection-browser-test.mjs
+            step env MENU_POINTER_MUTATION=fractional-delta-filter node ui/gohtmx/tests/browser/menu-pointer-selection-browser-test.mjs
+            step env MENU_POINTER_MUTATION=stationary-over node ui/gohtmx/tests/browser/menu-pointer-selection-browser-test.mjs
+            step env MENU_POINTER_MUTATION=radio-scope node ui/gohtmx/tests/browser/menu-pointer-selection-browser-test.mjs
+            step env MENU_POINTER_MUTATION=cleanup-close node ui/gohtmx/tests/browser/menu-pointer-selection-browser-test.mjs
+            step node ui/gohtmx/tests/browser/menu-pointer-focus-swap-browser-test.mjs
+            step env MENU_POINTER_FOCUS_MUTATION=continuation-guard node ui/gohtmx/tests/browser/menu-pointer-focus-swap-browser-test.mjs
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: menu-pointer-selection-evidence
+          path: |
+            test-results/contracts/menu-pointer-selection-*.json
+            test-results/contracts/menu-pointer-focus-swap-*.json
+            test-results/contracts/menu-pointer-fixtures/
+          if-no-files-found: error
+  searchable-menu:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: ./.github/actions/setup-playwright
+      - name: SearchableMenu confirmation groups
+        run: |
+          set -uo pipefail
+          status=0
+          step() { echo "::group::$*"; "$@" || status=1; echo "::endgroup::"; }
+          for surface in qualified chapter sdui; do
+            for group in desired controls lifecycle; do
+              step env SEARCHABLE_MENU_SURFACE="$surface" SEARCHABLE_MENU_GROUP="$group" node scripts/searchable-menu-confirmation-run.mjs
+            done
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: searchable-menu-evidence
+          path: test-results/contracts/
+          if-no-files-found: error
+  searchable-repair-controls:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: ./.github/actions/setup-playwright
+      - name: SearchableMenu causal repair controls
+        run: |
+          set -uo pipefail
+          status=0
+          step() { echo "::group::$*"; "$@" || status=1; echo "::endgroup::"; }
+          for surface in qualified chapter sdui; do
+            step env SEARCHABLE_MENU_SURFACE="$surface" node scripts/searchable-menu-confirmation-browser-controls.mjs
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: searchable-menu-repair-controls-evidence
+          path: test-results/contracts/
+          if-no-files-found: error
+  cleanup-desired:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: ./.github/actions/setup-playwright
+      - name: Cleanup remount desired groups
+        run: |
+          set -uo pipefail
+          status=0
+          step() { echo "::group::$*"; "$@" || status=1; echo "::endgroup::"; }
+          for surface in standalone catalogue; do
+            step env CLEANUP_REMOUNT_SURFACE="$surface" CLEANUP_REMOUNT_GROUP=desired node ui/gohtmx/tests/browser/cleanup-remount-browser-test.mjs
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cleanup-remount-desired-evidence
+          path: test-results/contracts/
+          if-no-files-found: error
+  cleanup-controls:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: ./.github/actions/setup-playwright
+      - name: Cleanup remount control groups and causal controls
+        run: |
+          set -uo pipefail
+          status=0
+          step() { echo "::group::$*"; "$@" || status=1; echo "::endgroup::"; }
+          for surface in standalone catalogue; do
+            step env CLEANUP_REMOUNT_SURFACE="$surface" CLEANUP_REMOUNT_GROUP=controls node ui/gohtmx/tests/browser/cleanup-remount-browser-test.mjs
+            step env CLEANUP_REMOUNT_SURFACE="$surface" node scripts/cleanup-remount-browser-controls.mjs
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cleanup-remount-controls-evidence
+          path: test-results/contracts/
+          if-no-files-found: error
+  causal-diagnostic:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.causal }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        surface: [standalone, catalogue]
+    env:
+      CLEANUP_REMOUNT_SURFACE: ${{ matrix.surface }}
+      CLEANUP_REMOUNT_GROUP: all
+      CLEANUP_REMOUNT_MUTATION: elide-close
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: ./.github/actions/setup-playwright
+      - run: node ui/gohtmx/tests/browser/cleanup-remount-browser-test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cleanup-remount-${{ matrix.surface }}-causal
+          path: |
+            test-results/contracts/cleanup-remount-*.json
+            test-results/contracts/cleanup-remount-fixtures/
+          if-no-files-found: error

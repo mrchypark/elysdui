@@ -126,7 +126,7 @@ CLEANUP_REMOUNT_SURFACE=catalogue CLEANUP_REMOUNT_GROUP=desired node ui/gohtmx/t
 CLEANUP_REMOUNT_SURFACE=catalogue CLEANUP_REMOUNT_GROUP=controls node ui/gohtmx/tests/browser/cleanup-remount-browser-test.mjs
 ```
 
-The [focused workflow](../../.github/workflows/cleanup-remount.yml) separates safe
+The [focused workflow](../../.github/workflows/htmx-contracts.yml) separates safe
 controls from desired cases in independent non-fail-fast jobs, so failing desired
 behavior cannot skip safe controls. No failure suppression or expected-red
 success mode exists. Workflow dispatch with `causal=true` additionally runs the

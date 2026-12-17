@@ -32,47 +32,6 @@ jobs:
       - run: npm test
       - run: npm run build:css
       - run: git diff --exit-code ui/gohtmx/assets/app.css
-  browser:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.26.x'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:messaging
-      - run: npm run test:browser
-      - run: npm run test:visual-regressions
-        env:
-          RUN_ACTION_CAMERA_BROWSER: '1'
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: visual-regression-evidence
-          path: |
-            test-results/svg-repair/
-            test-results/visual-audit-bounds/
-            test-results/action-camera/
-            test-results/visual-state-audit-dialog-layout-*/
-            test-results/data-tree-layout/
-            test-results/data-heatmap-contrast/
-            test-results/data-pixel-layout/
-            test-results/workspace-communication-recovery/
-            test-results/native-issue-regressions/
-          if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: gallery-browser-evidence
-          path: |
-            test-results/gallery/
-            test-results/contracts/
-          if-no-files-found: error
   static-pages:
     runs-on: ubuntu-24.04
     steps:
@@ -88,7 +47,7 @@ jobs:
       - run: node scripts/sdui-static-unit-test.mjs
       - run: bash scripts/build-pages.sh dist /elysdui/
       - run: go run ./cmd/check-doc-links -pages dist
-      - run: npx playwright install --with-deps chromium
+      - uses: ./.github/actions/setup-playwright
       - run: node adapters/gohtmx/tests/browser/sdui-static-browser-test.mjs
       - run: GALLERY_STATIC=1 node ui/gohtmx/tests/browser/gallery-browser-test.mjs
       - run: node scripts/verify-gallery-evidence.mjs static
