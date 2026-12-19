@@ -670,22 +670,38 @@
 [data-ely-family='workspace'] [data-ws-network-inspector][data-ws-source='true'] [data-ws-network-select]{min-height:20px;padding:0;border:0;background:transparent;font-size:11px}
 [data-ely-family='workspace'] [data-ws-network-inspector][data-ws-source='true'] [data-ws-waterfall]{display:block}
 @media(max-width:700px){[data-ely-family='workspace'] :is([data-ws-completions],[data-ws-search-panel],[data-ws-problems],[data-ws-debug-console],[data-ws-breakpoints],[data-ws-changes])[data-ws-source='true'],[data-ely-family='workspace'] :is([data-ws-navigation],[data-ws-ref-lists]){grid-template-columns:minmax(0,1fr)}[data-ely-family='workspace'] :is([data-ws-output-panel],[data-ws-extensions]),[data-ely-family='workspace'] [data-ws-breakpoints][data-ws-source='true']>.ely-workspace__debug-stack{grid-column:1;grid-row:auto}[data-ely-family='workspace'] [data-ws-source='true'] .ely-workspace__variables-layout{grid-template-columns:minmax(0,1fr)}[data-ely-family='workspace'] [data-ws-commit-list] button{grid-template-columns:minmax(0,1fr) 50px}[data-ely-family='workspace'] [data-ws-commit-list] button>:is(small,time){display:none}}
-[data-ws-ansi-tone='0']{color:#202020}
-[data-ws-ansi-tone='1']{color:#cc7771}
-[data-ws-ansi-tone='2']{color:#75b798}
-[data-ws-ansi-tone='3']{color:#d5b878}
-[data-ws-ansi-tone='4']{color:#81a4cd}
-[data-ws-ansi-tone='5']{color:#b898c8}
-[data-ws-ansi-tone='6']{color:#78bab3}
-[data-ws-ansi-tone='7']{color:#d0d0d0}
-[data-ws-ansi-tone='8']{color:#747474}
-[data-ws-ansi-tone='9']{color:#ef9a94}
-[data-ws-ansi-tone='10']{color:#9fd7b8}
-[data-ws-ansi-tone='11']{color:#f2d598}
-[data-ws-ansi-tone='12']{color:#a4c7f0}
-[data-ws-ansi-tone='13']{color:#d5b9e8}
-[data-ws-ansi-tone='14']{color:#9cddd6}
-[data-ws-ansi-tone='15']{color:#fff}
+[data-ws-ansi-tone='0']{color:#181613}
+[data-ws-ansi-tone='1']{color:#a34942}
+[data-ws-ansi-tone='2']{color:#287c42}
+[data-ws-ansi-tone='3']{color:#8c5f00}
+[data-ws-ansi-tone='4']{color:#346aac}
+[data-ws-ansi-tone='5']{color:#875093}
+[data-ws-ansi-tone='6']{color:#007c84}
+[data-ws-ansi-tone='7']{color:#acaaa8}
+[data-ws-ansi-tone='8']{color:#605d5a}
+[data-ws-ansi-tone='9']{color:#bd6158}
+[data-ws-ansi-tone='10']{color:#439458}
+[data-ws-ansi-tone='11']{color:#a57710}
+[data-ws-ansi-tone='12']{color:#4c82c6}
+[data-ws-ansi-tone='13']{color:#a067ac}
+[data-ws-ansi-tone='14']{color:#00959c}
+[data-ws-ansi-tone='15']{color:#cccac8}
+:root[data-theme='dark'] [data-ws-ansi-tone='0']{color:#3f3f3f}
+:root[data-theme='dark'] [data-ws-ansi-tone='1']{color:#e1897f}
+:root[data-theme='dark'] [data-ws-ansi-tone='2']{color:#6fb880}
+:root[data-theme='dark'] [data-ws-ansi-tone='3']{color:#c99d4e}
+:root[data-theme='dark'] [data-ws-ansi-tone='4']{color:#74a7e8}
+:root[data-theme='dark'] [data-ws-ansi-tone='5']{color:#c38ecf}
+:root[data-theme='dark'] [data-ws-ansi-tone='6']{color:#35b9c0}
+:root[data-theme='dark'] [data-ws-ansi-tone='7']{color:#afadab}
+:root[data-theme='dark'] [data-ws-ansi-tone='8']{color:#5c5a58}
+:root[data-theme='dark'] [data-ws-ansi-tone='9']{color:#fda297}
+:root[data-theme='dark'] [data-ws-ansi-tone='10']{color:#89d298}
+:root[data-theme='dark'] [data-ws-ansi-tone='11']{color:#e3b667}
+:root[data-theme='dark'] [data-ws-ansi-tone='12']{color:#8dc1ff}
+:root[data-theme='dark'] [data-ws-ansi-tone='13']{color:#dda7ea}
+:root[data-theme='dark'] [data-ws-ansi-tone='14']{color:#56d3da}
+:root[data-theme='dark'] [data-ws-ansi-tone='15']{color:#f3f1f0}
 [data-ely-family='workspace'] [data-ws-trash]{grid-template-columns:minmax(0,1fr);min-width:0}
 [data-ely-family='workspace'] [data-ws-trash] .ely-workspace__trash-head{flex-wrap:wrap}
 [data-ely-family='workspace'] [data-ws-trash-item]{flex-wrap:wrap}

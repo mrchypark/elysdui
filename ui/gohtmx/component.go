@@ -106,11 +106,36 @@ func ComponentDefinitions() ([]ComponentDefinition, error) {
 }
 
 var extensionComponents = map[string]ComponentDefinition{
-	"navigation/BottomNavBar":     {Chapter: "navigation", Name: "BottomNavBar", Family: "interaction", Template: "ely-api-navigation", Aliases: []string{"BottomBar"}},
-	"navigation/BottomBar":        {Chapter: "navigation", Name: "BottomNavBar", Family: "interaction", Template: "ely-api-navigation", Aliases: []string{"BottomBar"}},
+	"navigation/BottomNavBar":      {Chapter: "navigation", Name: "BottomNavBar", Family: "interaction", Template: "ely-api-navigation", Aliases: []string{"BottomBar"}},
+	"navigation/BottomBar":         {Chapter: "navigation", Name: "BottomNavBar", Family: "interaction", Template: "ely-api-navigation", Aliases: []string{"BottomBar"}},
 	"overlays/DeleteMessageDialog": {Chapter: "overlays", Name: "DeleteMessageDialog", Family: "interaction", Template: "ely-api-overlays"},
-	"media/MediaTranscript":       {Chapter: "media", Name: "MediaTranscript", Family: "native", Template: "ely-api-media"},
-	"layout/PullToRefresh":        {Chapter: "layout", Name: "PullToRefresh", Family: "foundation", Template: "ely-api-layout"},
+	"media/MediaTranscript":        {Chapter: "media", Name: "MediaTranscript", Family: "native", Template: "ely-api-media"},
+	"layout/PullToRefresh":         {Chapter: "layout", Name: "PullToRefresh", Family: "foundation", Template: "ely-api-layout"},
+	// Dashboard aliases matching upstream stories.json.
+	"dashboard/MapView":    {Chapter: "maps", Name: "MapView", Family: "forms", Template: "ely-api-maps"},
+	"dashboard/GeoHeatmap": {Chapter: "maps", Name: "GeoHeatmap", Family: "forms", Template: "ely-api-maps"},
+	"dashboard/WorldMap":   {Chapter: "maps", Name: "WorldMap", Family: "forms", Template: "ely-api-maps"},
+	// Standalone JS chart modules wired into ely-api-chart-geometry.
+	"charts/CirclePacking":     {Chapter: "charts", Name: "CirclePacking", Family: "data", Template: "ely-api-chart"},
+	"charts/ContourChart":      {Chapter: "charts", Name: "ContourChart", Family: "data", Template: "ely-api-chart"},
+	"charts/DifferenceChart":   {Chapter: "charts", Name: "DifferenceChart", Family: "data", Template: "ely-api-chart"},
+	"charts/HexbinChart":       {Chapter: "charts", Name: "HexbinChart", Family: "data", Template: "ely-api-chart"},
+	"charts/HorizonChart":      {Chapter: "charts", Name: "HorizonChart", Family: "data", Template: "ely-api-chart"},
+	"charts/Log":               {Chapter: "charts", Name: "Log", Family: "data", Template: "ely-api-chart"},
+	"charts/ParallelSetsChart": {Chapter: "charts", Name: "ParallelSetsChart", Family: "data", Template: "ely-api-chart"},
+	"charts/RadialLineChart":   {Chapter: "charts", Name: "RadialLineChart", Family: "data", Template: "ely-api-chart"},
+	"charts/RidgelineChart":    {Chapter: "charts", Name: "RidgelineChart", Family: "data", Template: "ely-api-chart"},
+	"charts/SurfaceChart":      {Chapter: "charts", Name: "SurfaceChart", Family: "data", Template: "ely-api-chart"},
+	"charts/Symlog":            {Chapter: "charts", Name: "Symlog", Family: "data", Template: "ely-api-chart"},
+	// Additional upstream chart components.
+	"charts/AdvancedChart": {Chapter: "charts", Name: "AdvancedChart", Family: "data", Template: "ely-api-chart"},
+	"charts/Curves":        {Chapter: "charts", Name: "Curves", Family: "data", Template: "ely-api-chart"},
+	"charts/GeoChart":      {Chapter: "charts", Name: "GeoChart", Family: "data", Template: "ely-api-chart"},
+	"charts/PolarChart":    {Chapter: "charts", Name: "PolarChart", Family: "data", Template: "ely-api-chart"},
+	"charts/Streamgraph":   {Chapter: "charts", Name: "Streamgraph", Family: "data", Template: "ely-api-chart"},
+	"charts/Symbols":       {Chapter: "charts", Name: "Symbols", Family: "data", Template: "ely-api-chart"},
+	"charts/TreeChart":     {Chapter: "charts", Name: "TreeChart", Family: "data", Template: "ely-api-chart"},
+	"charts/Voronoi":       {Chapter: "charts", Name: "Voronoi", Family: "data", Template: "ely-api-chart"},
 }
 
 func ResolveComponent(chapter, name string) (ComponentDefinition, error) {

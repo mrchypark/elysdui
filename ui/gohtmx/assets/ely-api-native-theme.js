@@ -266,9 +266,9 @@ export function formatLocaleNumber(value, locale, decimals = 2) {
 }
 
 export function formatLocaleDate(value, locale, timeZone = 'UTC') {
-  // These seven source locales have explicit CLDR short-date patterns.
+  // These eight source locales have explicit CLDR short-date patterns.
   const fields=Object.fromEntries(new Intl.DateTimeFormat('en-US',{year:'numeric',month:'numeric',day:'numeric',timeZone}).formatToParts(new Date(value)).map(part=>[part.type,part.value]));
   const {year:y,month:m,day:d}=fields,mm=m.padStart(2,'0'),dd=d.padStart(2,'0');
-  const formats={'en-US':`${m}/${d}/${y.slice(-2)}`,'en-GB':`${dd}/${mm}/${y}`,'de-DE':`${dd}.${mm}.${y.slice(-2)}`,'fr-FR':`${dd}/${mm}/${y}`,'ja-JP':`${y}/${mm}/${dd}`,'zh-CN':`${y}/${m}/${d}`,'he-IL':`${d}.${m}.${y}`};
+  const formats={'en-US':`${m}/${d}/${y.slice(-2)}`,'en-GB':`${dd}/${mm}/${y}`,'de-DE':`${dd}.${mm}.${y.slice(-2)}`,'fr-FR':`${dd}/${mm}/${y}`,'ja-JP':`${y}/${mm}/${dd}`,'ko-KR':`${y}. ${m}. ${d}.`,'zh-CN':`${y}/${m}/${d}`,'he-IL':`${d}.${m}.${y}`};
   return formats[locale]||new Intl.DateTimeFormat(locale,{dateStyle:'short',timeZone}).format(new Date(value));
 }
