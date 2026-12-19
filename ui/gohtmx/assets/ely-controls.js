@@ -610,8 +610,10 @@
     });
     const tabletShellQuery = window.matchMedia?.('(max-width: 68rem)');
     const mobileShellQuery = window.matchMedia?.('(max-width: 48rem)');
-    const collapseNarrowShells = () => {
+    const collapseNarrowShells = (force = false) => {
       document.querySelectorAll('[data-ui-component="app-shell"]').forEach(shell => {
+        if (!force && shell.dataset.uiShellInitialized === 'true') return;
+        shell.dataset.uiShellInitialized = 'true';
         if (mobileShellQuery?.matches && shell.getAttribute('data-has-sidebar') === 'true' && shell.getAttribute('data-sidebar-collapsed') !== 'true') {
           shell.setAttribute('data-sidebar-collapsed', 'true');
           syncShellToggles(shell, 'sidebar', true);
@@ -622,12 +624,12 @@
         }
       });
     };
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', collapseNarrowShells, { once: true });
-    else collapseNarrowShells();
-    mobileShellQuery?.addEventListener?.('change', collapseNarrowShells);
-    tabletShellQuery?.addEventListener?.('change', collapseNarrowShells);
-    document.addEventListener('htmx:after:swap', collapseNarrowShells);
-    document.addEventListener('htmx:afterSwap', collapseNarrowShells);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => collapseNarrowShells(true), { once: true });
+    else collapseNarrowShells(true);
+    mobileShellQuery?.addEventListener?.('change', () => collapseNarrowShells(true));
+    tabletShellQuery?.addEventListener?.('change', () => collapseNarrowShells(true));
+    document.addEventListener('htmx:after:swap', () => collapseNarrowShells(false));
+    document.addEventListener('htmx:afterSwap', () => collapseNarrowShells(false));
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && (tabletShellQuery?.matches || mobileShellQuery?.matches)) {
         document.querySelectorAll('[data-ui-component="app-shell"]').forEach(shell => {
