@@ -56,23 +56,34 @@
 @layer ely.theme {
   :root {
     color-scheme: light;
-    --surface: #FFFFFF; --border: #82807D; --accent-hover: #302D2B; --accent-tint: #F2F0ED; --on-accent: #FCFAF7; --focus: #3772BB;
+    --surface: #FFFFFF; --overlay: #FFFFFF; --border: #82807D; --border-strong: #CCCAC8; --accent-hover: #302D2B; --accent-tint: #F2F0ED; --color-active: #E9E7E5; --on-accent: #FCFAF7; --on-media: #FFFFFF; --focus: #3772BB;
+    --color-link: #2863AB; --color-info: #2E69B2; --color-info-subtle: #EBF4FF; --fg-subtle: #696764; --fg-disabled: #ACAAA8;
+    --selection: #3772BB33; --backdrop: #18161352; --media-backdrop: #0E0D0BF8; --shimmer: #FFFFFFB3; --glass: #FCFAF7B8; --tooltip-bg: #181613; --tooltip-fg: #FCFAF7;
     --draft: #605D5A; --draft-tint: #F6F4F1; --approved: #267B4C; --approved-tint: #E7F9EC; --warning: #A25F12; --warning-tint: #FEF2DD; --error: #BA3E38; --error-tint: #FFEFEC;
+    --radius-sm: 4px; --radius-md: 6px; --radius-lg: 8px; --radius-xl: 12px;
+    --motion-fast: 120ms; --motion-base: 200ms; --motion-slow: 320ms; --motion-theme: 280ms; --motion-nudge: 4px;
+    --color-chart-1: #5182C1; --color-chart-2: #009589; --color-chart-3: #AA732B; --color-chart-4: #B8636B; --color-chart-5: #8572BB; --color-chart-6: #539156; --color-chart-7: #B66946; --color-chart-8: #138DB1;
   }
 }
 @layer theme {
   :root[data-theme='dark'] {
     color-scheme: dark;
-    --color-paper: #252525; --surface: #2C2C2C; --color-ink: #F3F1F0; --color-muted: #C4C2C0; --color-line: #3F3F3F; --border: #858380;
-    --color-accent: #F3F1F0; --accent-hover: #D9D7D5; --accent-tint: #383838; --on-accent: #252525; --focus: #69A1E8;
+    --color-paper: #252525; --surface: #2C2C2C; --overlay: #323232; --color-ink: #F3F1F0; --color-muted: #C4C2C0; --color-line: #3F3F3F; --border: #858380; --border-strong: #555555;
+    --color-accent: #F3F1F0; --accent-hover: #D9D7D5; --accent-tint: #383838; --color-active: #3F3F3F; --on-accent: #252525; --focus: #69A1E8;
+    --color-link: #7EB1F3; --color-info: #77ABEC; --color-info-subtle: #19273A; --fg-subtle: #ACAAA8; --fg-disabled: #5C5A58;
+    --selection: #69A1E84D; --backdrop: #00000080; --media-backdrop: #000000F8; --shimmer: #FFFFFF10; --glass: #252525B8; --tooltip-bg: #4A4A4A; --tooltip-fg: #F3F1F0;
     --draft: #C4C2C0; --draft-tint: #202020; --approved: #6BBC89; --approved-tint: #182C1F; --warning: #E8B45E; --warning-tint: #342611; --error: #E5756E; --error-tint: #3A1D1B;
+    --color-chart-1: #79A7E2; --color-chart-2: #4EB9AD; --color-chart-3: #CD995C; --color-chart-4: #DC8A90; --color-chart-5: #A998DD; --color-chart-6: #7CB57D; --color-chart-7: #D9906F; --color-chart-8: #56B2D4;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme='light']) {
       color-scheme: dark;
-      --color-paper: #252525; --surface: #2C2C2C; --color-ink: #F3F1F0; --color-muted: #C4C2C0; --color-line: #3F3F3F; --border: #858380;
-      --color-accent: #F3F1F0; --accent-hover: #D9D7D5; --accent-tint: #383838; --on-accent: #252525; --focus: #69A1E8;
+      --color-paper: #252525; --surface: #2C2C2C; --overlay: #323232; --color-ink: #F3F1F0; --color-muted: #C4C2C0; --color-line: #3F3F3F; --border: #858380; --border-strong: #555555;
+      --color-accent: #F3F1F0; --accent-hover: #D9D7D5; --accent-tint: #383838; --color-active: #3F3F3F; --on-accent: #252525; --focus: #69A1E8;
+      --color-link: #7EB1F3; --color-info: #77ABEC; --color-info-subtle: #19273A; --fg-subtle: #ACAAA8; --fg-disabled: #5C5A58;
+      --selection: #69A1E84D; --backdrop: #00000080; --media-backdrop: #000000F8; --shimmer: #FFFFFF10; --glass: #252525B8; --tooltip-bg: #4A4A4A; --tooltip-fg: #F3F1F0;
       --draft: #C4C2C0; --draft-tint: #202020; --approved: #6BBC89; --approved-tint: #182C1F; --warning: #E8B45E; --warning-tint: #342611; --error: #E5756E; --error-tint: #3A1D1B;
+      --color-chart-1: #79A7E2; --color-chart-2: #4EB9AD; --color-chart-3: #CD995C; --color-chart-4: #DC8A90; --color-chart-5: #A998DD; --color-chart-6: #7CB57D; --color-chart-7: #D9906F; --color-chart-8: #56B2D4;
     }
   }
 }
@@ -144,7 +155,7 @@
     .header-nav { order: 3; flex-basis: 100%; gap: 1rem; font-size: .8rem; }
     .account { gap: .6rem; }
   }
-  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
 }
 
 /* Keep the imported shadcn controls on the shared Ely styling above utility classes. */

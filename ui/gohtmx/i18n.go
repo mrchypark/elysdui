@@ -92,9 +92,99 @@ var koreanLabels = map[string]string{
 		"next_month":          "다음 달",
 }
 
+var chineseLabels = map[string]string{
+	"close":               "关闭",
+	"close_inspector":     "关闭检查器",
+	"cancel":              "取消",
+	"required":            "必填",
+	"optional":            "可选",
+	"no_rows":             "暂无数据",
+	"filter_rows":         "筛选行",
+	"columns":             "列",
+	"visible_columns":     "可见列",
+	"density":             "密度",
+	"clear":               "清除",
+	"clear_value":         "清除值",
+	"clear_signature":     "清除签名",
+	"zero_strokes":        "0笔",
+	"type_signature":      "输入签名",
+	"show":                "显示",
+	"show_password":       "显示密码",
+	"remove":              "移除",
+	"remove_pair":         "移除项",
+	"add":                 "添加",
+	"browse":              "浏览",
+	"drop_files_here":     "将文件拖放到此处",
+	"drop_file_here":      "将文件拖放到此处",
+	"refresh":             "刷新",
+	"acknowledge":         "确认",
+	"acknowledged":        "已确认",
+	"resolved":            "已解决",
+	"firing":              "告警中",
+	"pause":               "暂停",
+	"search":              "搜索",
+	"search_rows":         "搜索行",
+	"filter":              "筛选",
+	"status":              "状态",
+	"all_statuses":        "全部状态",
+	"export":              "导出",
+	"trend":               "趋势",
+	"drag_to_dismiss":     "拖动以关闭",
+	"drawer":              "抽屉",
+	"notifications":       "通知",
+	"delete_message":      "删除此消息？",
+	"delete_for_me":       "仅对我删除",
+	"delete_for_everyone": "对所有人删除",
+	"role":                "角色",
+	"account":             "账户",
+	"joined":              "加入日期",
+	"mention":             "提及",
+	"map_canvas_hint":     "拖动平移，点击加减按钮缩放。",
+	"close_map_popup":     "关闭地图弹窗",
+	"map_controls":        "地图控件",
+	"copy_coordinates":    "复制坐标",
+	"copied":              "已复制",
+	"copy_unavailable":    "无法复制",
+	"select_date":         "选择日期",
+	"interactive_map":     "交互式地图",
+	"high":                "高",
+	"map_value_legend":    "地图数值图例",
+	"low":                 "低",
+	"locate_denied":       "无法获取当前位置。",
+	"locate_me":           "定位我",
+	"locate_unsupported":  "此浏览器不支持定位。",
+	"map":                 "地图",
+	"no_data":             "无数据",
+	"map_overlays":        "地图叠加层",
+	"reset":               "重置",
+	"raster_map_tiles":    "栅格地图瓦片",
+	"world_map_alt":       "基于公开 Natural Earth 数据的世界地图",
+	"zoom_in":             "放大",
+	"zoom_out":            "缩小",
+	"previous":            "上一页",
+	"next":                "下一页",
+	"pagination":          "分页导航",
+	"steps":               "步骤",
+	"completed":           "已完成",
+	"current":             "当前",
+	"pending":             "待处理",
+	"navigation":          "导航",
+	"exclude":             "排除",
+	"before":              "变更前",
+	"after":               "变更后",
+	"breadcrumb":          "面包屑导航",
+	"prev_month":          "上个月",
+	"next_month":          "下个月",
+}
+
 // KoreanLabels returns a copy of the built-in Korean translation bundle for ui/gohtmx templates.
 func KoreanLabels() map[string]string {
 	return maps.Clone(koreanLabels)
+}
+
+// ChineseLabels returns a copy of the built-in Simplified Chinese translation bundle for ui/gohtmx templates.
+func ChineseLabels() map[string]string {
+	return maps.Clone(chineseLabels)
 }
 
 func localeLabelsRef(locale string) map[string]string {
@@ -102,10 +192,13 @@ func localeLabelsRef(locale string) map[string]string {
 	if norm == "ko" || strings.HasPrefix(norm, "ko-") || strings.HasPrefix(norm, "ko_") {
 		return koreanLabels
 	}
+	if norm == "zh" || strings.HasPrefix(norm, "zh-") || strings.HasPrefix(norm, "zh_") {
+		return chineseLabels
+	}
 	return nil
 }
 
-// LocaleLabels returns the built-in translation bundle for locale (currently "ko" / "ko-*").
+// LocaleLabels returns the built-in translation bundle for locale ("ko" / "ko-*" and "zh" / "zh-*").
 func LocaleLabels(locale string) map[string]string {
 	return maps.Clone(localeLabelsRef(locale))
 }
