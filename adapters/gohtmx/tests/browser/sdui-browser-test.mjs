@@ -52,7 +52,7 @@ try {
     try { return (await fetch(origin)).ok; } catch { return false; }
   }, `Go example did not start: ${output}`, 60_000);
   checkpoint('Go server ready; launch Chromium');
-  browser = await chromium.launch();
+  browser = await chromium.launch({...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {})});
   const context = await browser.newContext({viewport: {width: 1100, height: 1000}, serviceWorkers: 'block'});
   page = await context.newPage();
   page.on('pageerror', error => errors.push(String(error)));

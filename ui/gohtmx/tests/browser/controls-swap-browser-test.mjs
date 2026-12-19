@@ -36,7 +36,7 @@ try {
     server.once('error', reject);
     server.listen(0, '127.0.0.1', resolve);
   });
-  browser = await chromium.launch();
+  browser = await chromium.launch({...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {})});
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(String(error)));

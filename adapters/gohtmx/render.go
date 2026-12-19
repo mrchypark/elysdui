@@ -140,6 +140,9 @@ func (p *Plan) RenderRegion(w io.Writer, id string, ctx RenderContext) error {
 	if w == nil {
 		return fmt.Errorf("sdui: rendering requires a writer")
 	}
+	if err := validateEndpoint(ctx.Endpoint); err != nil {
+		return err
+	}
 	nodes, err := p.core.ResolveRegion(id, sdui.ResolveContext{Data: ctx.Data})
 	if err != nil {
 		return err

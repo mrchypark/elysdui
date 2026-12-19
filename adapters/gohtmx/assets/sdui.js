@@ -342,6 +342,12 @@
       // No await after the last sequence/identity check: a superseded response
       // must never replace a newer region, even if fetch ignores abort().
       if (target.isConnected === false) return;
+      // Notify cleanup listeners on the target (bubbling to document) and each
+      // descendant before detaching so observers, timers, and charts dispose.
+      dispatch(target, new CustomEvent('htmx:beforeCleanupElement', {bubbles: true}));
+      for (const node of all(target, '*')) {
+        dispatch(node, new CustomEvent('htmx:beforeCleanupElement', {bubbles: false}));
+      }
       try {
         Element.prototype.replaceWith.call(target, region);
         window.htmx?.process?.(region);
