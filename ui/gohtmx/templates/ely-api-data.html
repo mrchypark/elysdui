@@ -31,6 +31,14 @@
 {{else if eq .Kind "DrawingTools"}}<polyline class="ely-data__line" points="{{.Points}}"/>{{range .Drawings}}<path class="ely-data__drawing" d="{{.Path}}"/>{{end}}
 {{else if eq .Kind "DepthChart"}}<path class="ely-data__bid" d="{{.BidPath}}"/><path class="ely-data__ask" d="{{.AskPath}}"/>
 {{else if eq .Kind "OptionChain"}}<path class="ely-data__line" d="{{.PayoffPath}}"/>
+{{else if eq .Kind "CirclePacking"}}{{range .Nodes}}<circle class="ely-data__tile" cx="{{.X}}" cy="{{.Y}}" r="{{.R}}"><title>{{.Label}}</title></circle>{{end}}
+{{else if or (eq .Kind "ContourChart") (eq .Kind "Streamgraph") (eq .Kind "RidgelineChart") (eq .Kind "DifferenceChart") (eq .Kind "HorizonChart") (eq .Kind "RadialLineChart") (eq .Kind "SurfaceChart") (eq .Kind "Curves") (eq .Kind "AdvancedChart")}}{{if .GridPath}}<path class="ely-data__grid" d="{{.GridPath}}"/>{{end}}{{range .Paths}}<path class="ely-data__area" d="{{.Path}}"><title>{{.Label}}</title></path>{{end}}{{if .Points}}<polyline class="ely-data__line" points="{{.Points}}"/>{{end}}
+{{else if or (eq .Kind "HexbinChart") (eq .Kind "Voronoi") (eq .Kind "GeoChart")}}{{range .Segments}}<path class="ely-data__tile" d="{{.Path}}"><title>{{.Label}}</title></path>{{end}}{{range .Points}}<circle class="ely-data__point" cx="{{.X}}" cy="{{.Y}}" r="{{or .R 2.5}}"><title>{{.Label}}</title></circle>{{end}}
+{{else if eq .Kind "ParallelSetsChart"}}{{range .Links}}<path class="ely-data__flow" d="{{.Path}}"><title>{{.Label}}</title></path>{{end}}{{range .Nodes}}<rect class="ely-data__node" x="{{.X}}" y="{{.Y}}" width="{{.Width}}" height="{{.Height}}"/><text x="{{.X}}" y="{{.LabelY}}">{{.Label}}</text>{{end}}
+{{else if eq .Kind "PolarChart"}}{{if .GridPoints}}<polygon class="ely-data__radar-grid" points="{{.GridPoints}}"/>{{end}}{{range .Segments}}<path class="ely-data__segment" d="{{.Path}}"><title>{{.Label}}</title></path>{{end}}{{if .Points}}<polyline class="ely-data__line" points="{{.Points}}"/>{{end}}
+{{else if eq .Kind "TreeChart"}}{{range .Edges}}<line class="ely-data__edge" x1="{{.X1}}" y1="{{.Y1}}" x2="{{.X2}}" y2="{{.Y2}}"/>{{end}}{{range .Nodes}}<circle class="ely-data__point" cx="{{.X}}" cy="{{.Y}}" r="{{or .R 4}}"/><text x="{{.LabelX}}" y="{{.LabelY}}">{{.Label}}</text>{{end}}
+{{else if eq .Kind "Symbols"}}{{range .Paths}}<path class="ely-data__point" d="{{.Path}}"><title>{{.Label}}</title></path>{{end}}
+{{else if or (eq .Kind "Log") (eq .Kind "Symlog")}}{{if .GridPath}}<path class="ely-data__grid" d="{{.GridPath}}"/>{{end}}<polyline class="ely-data__line" points="{{.Points}}"/>
 {{else}}<polyline class="ely-data__line" points="{{.Points}}"/>{{end}}
 {{end}}
 {{define "ely-api-data"}}
