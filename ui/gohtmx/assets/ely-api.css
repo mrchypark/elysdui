@@ -20,7 +20,7 @@
 [data-ely-family]{opacity:1;transition:opacity .24s cubic-bezier(.22,1,.36,1),transform .26s cubic-bezier(.22,1,.36,1)}
 @starting-style{[data-ely-family]{opacity:0}}
 @media(prefers-reduced-motion:no-preference){@starting-style{[data-ely-family]{transform:translateY(6px)}}[data-ely-family] :where(button:not([data-slot])){transition:background-color .16s ease,border-color .16s ease,color .16s ease,transform .14s cubic-bezier(.22,1,.36,1)}[data-ely-family] :where(button:not([data-slot]):hover:not(:disabled)){background:var(--accent-tint);border-color:var(--border)}[data-ely-family] :where(button:not([data-slot])):active:not(:disabled){transform:scale(.985)}[data-ely-family] details[open]>:not(summary){transition:opacity .2s ease,transform .22s cubic-bezier(.22,1,.36,1);@starting-style{opacity:0;transform:translateY(-4px)}}}
-@media(prefers-reduced-motion:reduce){[data-ely-family]{transition-duration:.12s}[data-ely-family] :where(button:not([data-slot])){transition:background-color .12s ease,border-color .12s ease,color .12s ease}}
+@media(prefers-reduced-motion:reduce){[data-ely-family]{transition-duration:.01ms}[data-ely-family] :where(button:not([data-slot])){transition-duration:.01ms}}
 [data-ely-family] :is(dialog,[popover]){opacity:0;transition-property:opacity,transform,display,overlay;transition-duration:.24s;transition-timing-function:cubic-bezier(.22,1,.36,1);transition-behavior:allow-discrete}
 @media(prefers-reduced-motion:no-preference){[data-ely-family] :is(dialog,[popover]){transform:scale(.96) translateY(4px)}}
 [data-ely-family] :is(dialog[open],[popover]:is(:popover-open,.\:popover-open)){opacity:1;@starting-style{opacity:0}}
@@ -30,6 +30,7 @@
 [data-ely-family] dialog::backdrop{background-color:rgb(24 22 19 / 0);transition-property:background-color,display,overlay;transition-duration:.24s;transition-timing-function:ease-out;transition-behavior:allow-discrete}
 [data-ely-family] dialog[open]::backdrop{background-color:rgb(24 22 19 / .38);@starting-style{background-color:rgb(24 22 19 / 0)}}
 [data-ely-family] dialog[open][data-ely-closing]::backdrop{background-color:rgb(24 22 19 / 0)}
-@media(prefers-reduced-motion:reduce){[data-ely-family] :is(dialog,[popover]),[data-ely-family] dialog::backdrop{transition-duration:.1s}}
+@media(prefers-reduced-motion:reduce){[data-ely-family] :is(dialog,[popover]),[data-ely-family] dialog::backdrop{transition-duration:.01ms}}
 
 [data-ely-family] :where(button:not([data-slot]),[role=button],[role=tab],summary){min-block-size:max(24px,var(--ely-control-height,24px))}
+[data-touch-mode='true'] :where(button,[role=button],[role=tab],[role=menuitem],[role=option],summary,input:not([type='hidden']):not([type='checkbox']):not([type='radio']),select,[data-slot='button']){min-inline-size:3rem;min-block-size:3rem}
