@@ -3,7 +3,7 @@
 .ui-calendar{inline-size:100%;min-inline-size:0}.ui-calendar>*{min-inline-size:0}.ui-calendar-value{display:grid;gap:.5rem}.ui-calendar-days{grid-template-columns:repeat(7,minmax(0,1fr))}.ui-calendar[data-ui-component] .ui-calendar-days [data-slot='button']:not(.native-preview *){inline-size:100%;min-height:2.25rem;padding:.4rem 0;white-space:nowrap}
 .ui-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.ui-code{white-space:pre-wrap;overflow-wrap:anywhere;font-family:'JetBrains Mono',monospace;font-size:.8rem;border:1px solid var(--color-line);border-radius:.5rem;padding:1rem;display:block;max-width:100%;min-width:0}@media(max-width:42rem){.ui-grid{grid-template-columns:1fr}}
 .ui-grid>*{min-inline-size:0;max-inline-size:100%}
-:root{--sidebar:var(--surface)}
+@layer ely.theme{:root{--sidebar:var(--surface)}}
 [data-ui-component="app-shell"].ely-app-shell{display:grid;gap:0;align-content:stretch;min-block-size:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"header" "main" "footer";background:var(--color-paper);color:var(--color-ink)}
 .ely-app-shell[data-has-sidebar="true"]:not([data-sidebar-collapsed="true"]){grid-template-columns:var(--ely-shell-sidebar-w,15rem) minmax(0,1fr);grid-template-areas:"header header" "sidebar main" "footer footer"}
 .ely-app-shell[data-has-inspector="true"]:not([data-inspector-collapsed="true"]){grid-template-columns:minmax(0,1fr) var(--ely-shell-inspector-w,20rem);grid-template-areas:"header header" "main inspector" "footer footer"}
