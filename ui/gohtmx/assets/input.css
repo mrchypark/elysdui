@@ -1,4 +1,14 @@
 @import 'tailwindcss';
+@custom-variant dark {
+  &:where([data-theme='dark'], [data-theme='dark'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:not([data-theme='light'], [data-theme='light'] *)) {
+      @slot;
+    }
+  }
+}
 /* Vendored JavaScript and GPUI Rust are not web utility sources. */
 @source not './uPlot.esm.js';
 @source not './echarts.esm.min.js';
