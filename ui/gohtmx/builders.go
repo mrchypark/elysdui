@@ -94,7 +94,7 @@ type ToastStackArgs struct {
 // TableArgs configures the "table" template.
 type TableArgs struct {
 	ID, Class, WrapClass, Caption, EmptyLabel string
-	Compact                                   bool
+	Compact, GhostHighlight                   bool
 	Columns                                   []TableColumn
 	Rows                                      []TableRow
 	Attrs                                     map[string]string
@@ -514,6 +514,35 @@ type ActionBarArgs struct {
 	ID, Class, Summary, Note, Content     string
 	Leading, Trailing, Actions, Body      template.HTML
 	Attrs                                 map[string]string
+}
+
+// PageContainerArgs configures the "page-container" layout template.
+type PageContainerArgs struct {
+	ID, Class, Width, Content string
+	Body                      template.HTML
+	Attrs                     map[string]string
+}
+
+// PageHeaderArgs configures the "page-header" layout template.
+type PageHeaderArgs struct {
+	ID, Class, Title             string
+	Badge, Meta, Actions, Tabs   template.HTML
+	Attrs                        map[string]string
+}
+
+// FilterBarArgs configures the "filter-bar" layout template.
+type FilterBarArgs struct {
+	ID, Class, Action, Method, AriaLabel string
+	Body, Actions                        template.HTML
+	Attrs                                map[string]string
+}
+
+// FormGridArgs configures the "form-grid" layout template.
+type FormGridArgs struct {
+	ID, Class, Layout string
+	Columns           int
+	Body, Actions     template.HTML
+	Attrs             map[string]string
 }
 
 // NavTreeItem configures a navigation item in NavTreeArgs.

@@ -83,11 +83,12 @@ func tableColumnInfo(v any) TableColumn {
 
 // TableCell configures a table cell with either plain escaped Text or trusted Body HTML.
 type TableCell struct {
-	Text    string
-	Body    template.HTML
-	Colspan int
-	Class   string
-	Attrs   map[string]string
+	Text       string
+	Body       template.HTML
+	Colspan    int
+	Class      string
+	GhostState string
+	Attrs      map[string]string
 }
 
 // TableSubrow configures an optional full-width detail row beneath a table row.
@@ -102,11 +103,28 @@ type TableSubrow struct {
 
 // TableRow configures a table body row.
 type TableRow struct {
-	ID     string
-	Class  string
-	Attrs  map[string]string
-	Cells  []any
-	Subrow *TableSubrow
+	ID       string
+	Class    string
+	GhostRow string
+	Attrs    map[string]string
+	Cells    []any
+	Subrow   *TableSubrow
+}
+
+func tableRowGhost(v any) string {
+	switch row := v.(type) {
+	case TableRow:
+		return row.GhostRow
+	case *TableRow:
+		if row != nil {
+			return row.GhostRow
+		}
+	case map[string]any:
+		if s, ok := row["GhostRow"].(string); ok {
+			return s
+		}
+	}
+	return ""
 }
 
 func tableCellInfo(v any) TableCell {
@@ -143,6 +161,9 @@ func tableCellInfo(v any) TableCell {
 		}
 		if s, ok := cell["Class"].(string); ok {
 			out.Class = s
+		}
+		if s, ok := cell["GhostState"].(string); ok {
+			out.GhostState = s
 		}
 		if a := mapStringAttrs(cell["Attrs"]); len(a) > 0 {
 			out.Attrs = a
@@ -577,7 +598,7 @@ func translateLabel(data any, prop, key, fallback string) string {
 
 func Funcs() template.FuncMap {
 	return template.FuncMap{
-		"qrSVG": qrSVG, "barcodeSVG": barcodeSVG, "markdownHTML": markdownHTML, "tableCell": tableCellInfo, "tableColumn": tableColumnInfo, "datalistOption": datalistOptionInfo,
+		"qrSVG": qrSVG, "barcodeSVG": barcodeSVG, "markdownHTML": markdownHTML, "tableCell": tableCellInfo, "tableColumn": tableColumnInfo, "tableRowGhost": tableRowGhost, "datalistOption": datalistOptionInfo,
 		"attrs": buildAttrs, "slot": renderSlot, "openTag": openContainerTag, "closeTag": closeContainerTag, "openHeading": openHeadingTag, "closeHeading": closeHeadingTag,
 		"brandThemeStyle": BrandThemeStyle, "brandThemeCSS": BrandThemeCSS,
 		"tabLabel": func(label, badge any) template.HTML {

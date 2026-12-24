@@ -28,15 +28,24 @@ type ThemeTokens struct {
 	WarningTint  string
 	Error        string
 	ErrorTint    string
-	ShadowSm     string
-	ShadowMd     string
+	ShadowSm        string
+	ShadowMd        string
+	NavActiveBg     string
+	NavActiveFg     string
+	NavActiveWeight string
 }
 
-// BrandPalette pairs light and dark ThemeTokens under a named preset.
+// BrandPalette pairs light and dark ThemeTokens under a named preset, with
+// optional shared typography and border-radius tokens emitted on :root.
 type BrandPalette struct {
-	Name  string
-	Light ThemeTokens
-	Dark  ThemeTokens
+	Name     string
+	FontSans string
+	FontMono string
+	RadiusSm string
+	RadiusMd string
+	RadiusLg string
+	Light    ThemeTokens
+	Dark     ThemeTokens
 }
 
 // BrandGreenPalette returns the built-in green brand light/dark palette preset.
@@ -159,8 +168,64 @@ func BrandPreset(name string) (BrandPalette, bool) {
 	}
 }
 
+func safeCSSTokenValue(raw string) (string, bool) {
+	v := strings.TrimSpace(raw)
+	if v == "" {
+		return "", false
+	}
+	lower := strings.ToLower(v)
+	if strings.ContainsAny(v, "{};<>\\\r\n\x00") ||
+		strings.Contains(v, "/*") ||
+		strings.Contains(v, "*/") ||
+		strings.Contains(lower, "url(") ||
+		strings.Contains(lower, "expression(") ||
+		strings.Contains(lower, "image-set(") ||
+		strings.Contains(lower, "image(") ||
+		strings.Contains(lower, "cross-fade(") ||
+		strings.Contains(lower, "@import") {
+		return "", false
+	}
+	var inSingle, inDouble bool
+	parenDepth := 0
+	for i := 0; i < len(v); i++ {
+		switch v[i] {
+		case '\'':
+			if !inDouble {
+				inSingle = !inSingle
+			}
+		case '"':
+			if !inSingle {
+				inDouble = !inDouble
+			}
+		case '(':
+			if !inSingle && !inDouble {
+				parenDepth++
+			}
+		case ')':
+			if !inSingle && !inDouble {
+				parenDepth--
+				if parenDepth < 0 {
+					return "", false
+				}
+			}
+		}
+	}
+	if inSingle || inDouble || parenDepth != 0 {
+		return "", false
+	}
+	return v, true
+}
+
+func emitTokenPairs(b *strings.Builder, pairs [][2]string) {
+	for _, p := range pairs {
+		if v, ok := safeCSSTokenValue(p[1]); ok {
+			fmt.Fprintf(b, "%s:%s;", p[0], v)
+		}
+	}
+}
+
 func emitTokenLines(b *strings.Builder, t ThemeTokens) {
-	pairs := [][2]string{
+	emitTokenPairs(b, [][2]string{
 		{"--color-paper", t.Paper},
 		{"--surface", t.Surface},
 		{"--sidebar", t.Sidebar},
@@ -183,28 +248,32 @@ func emitTokenLines(b *strings.Builder, t ThemeTokens) {
 		{"--error-tint", t.ErrorTint},
 		{"--shadow-sm", t.ShadowSm},
 		{"--shadow-md", t.ShadowMd},
-	}
-	for _, p := range pairs {
-		if v := strings.TrimSpace(p[1]); v != "" {
-			lower := strings.ToLower(v)
-			if strings.ContainsAny(v, "{};<>\\\r\n") || strings.Contains(v, "/*") || strings.Contains(v, "*/") || strings.Contains(lower, "url(") {
-				continue
-			}
-			fmt.Fprintf(b, "%s:%s;", p[0], v)
-		}
-	}
-	if strings.TrimSpace(t.Line) != "" {
-		if strings.TrimSpace(t.Border) == "" {
+		{"--nav-active-bg", t.NavActiveBg},
+		{"--nav-active-fg", t.NavActiveFg},
+		{"--nav-active-weight", t.NavActiveWeight},
+	})
+	if _, lineOK := safeCSSTokenValue(t.Line); lineOK {
+		if _, borderOK := safeCSSTokenValue(t.Border); !borderOK {
 			b.WriteString("--border:var(--color-line);")
 		}
 		b.WriteString("--line:var(--color-line);")
 	}
-	if strings.TrimSpace(t.Ink) != "" {
+	if _, ok := safeCSSTokenValue(t.Ink); ok {
 		b.WriteString("--ink:var(--color-ink);")
 	}
-	if strings.TrimSpace(t.Paper) != "" {
+	if _, ok := safeCSSTokenValue(t.Paper); ok {
 		b.WriteString("--paper:var(--color-paper);")
 	}
+}
+
+func emitSharedBrandLines(b *strings.Builder, p BrandPalette) {
+	emitTokenPairs(b, [][2]string{
+		{"--font-sans", p.FontSans},
+		{"--font-mono", p.FontMono},
+		{"--radius-sm", p.RadiusSm},
+		{"--radius-md", p.RadiusMd},
+		{"--radius-lg", p.RadiusLg},
+	})
 }
 
 // BrandThemeCSS renders :root, :root[data-theme='dark'], and prefers-color-scheme:dark
@@ -212,6 +281,7 @@ func emitTokenLines(b *strings.Builder, t ThemeTokens) {
 func BrandThemeCSS(p BrandPalette) template.CSS {
 	var b strings.Builder
 	var lightBuf, darkBuf strings.Builder
+	emitSharedBrandLines(&lightBuf, p)
 	emitTokenLines(&lightBuf, p.Light)
 	emitTokenLines(&darkBuf, p.Dark)
 	if lightBuf.Len() > 0 {
