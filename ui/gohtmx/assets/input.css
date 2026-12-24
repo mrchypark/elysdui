@@ -92,7 +92,7 @@
   dialog { margin: auto; }
   html { background: var(--color-paper); color: var(--color-ink); scrollbar-gutter: stable; scroll-padding-top: 2rem; }
   html:lang(ko) { word-break: keep-all; overflow-wrap: anywhere; }
-  body { min-width: 320px; margin: 0; font-family: 'Inter', 'Pretendard', system-ui, sans-serif; font-weight: 400; line-height: 1.625; }
+  body { min-width: 320px; margin: 0; font-family: var(--font-sans, 'Inter', 'Pretendard', system-ui, sans-serif); font-weight: 400; line-height: 1.625; }
   h1, h2, h3, legend, .wordmark { font-weight: 800; letter-spacing: -.045em; text-wrap: balance; }
   h1, h2, h3 { overflow-wrap: anywhere; }
   h2 { font-size: 1.5rem; line-height: 1.25; margin: 0 0 1rem; }
@@ -101,7 +101,7 @@
   button, input, select, textarea { font: inherit; }
   button { touch-action: manipulation; }
   textarea { resize: vertical; }
-  code, time { font-family: 'JetBrains Mono', 'Pretendard', monospace; font-size: .85em; overflow-wrap: anywhere; }
+  code, time { font-family: var(--font-mono, 'JetBrains Mono', 'Pretendard', monospace); font-size: .85em; overflow-wrap: anywhere; }
   :focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
   [hidden] { display: none !important; }
 }
@@ -135,7 +135,7 @@
   .theme-toggle:hover { background: var(--accent-tint); }
   .theme-toggle svg { width: 1.1rem; height: 1.1rem; stroke: currentColor; fill: none; stroke-width: 1.5; }
   .page { padding: clamp(3rem, 6vw, 6rem) 0 6rem; }
-  .eyebrow { color: var(--color-muted); font-family: 'JetBrains Mono', 'Pretendard', monospace; font-size: .73rem; font-weight: 400; letter-spacing: .06em; margin: 0 0 1rem; }
+  .eyebrow { color: var(--color-muted); font-family: var(--font-mono, 'JetBrains Mono', 'Pretendard', monospace); font-size: .73rem; font-weight: 400; letter-spacing: .06em; margin: 0 0 1rem; }
   .lede { color: var(--color-muted); font-size: clamp(1.05rem, 1.6vw, 1.25rem); font-weight: 300; line-height: 1.6; max-width: 40rem; margin: 0; }
   .note, .muted { color: var(--color-muted); }
   .note { font-size: .9rem; }

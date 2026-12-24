@@ -44,6 +44,10 @@ impl CatalogueView {
                 | "basic/studio-layout"
                 | "basic/graph"
                 | "basic/node-graph"
+                | "basic/page-container"
+                | "basic/page-header"
+                | "basic/filter-bar"
+                | "basic/form-grid"
         ) {
             return None;
         }
@@ -623,6 +627,68 @@ impl CatalogueView {
                     .header(CardHeader::new(title))
                     .child(body)
                     .into_any_element()
+            }
+            "basic/page-container" => {
+                let mut col = v_stack().gap_4().w_full();
+                for slot in ["body", "content"] {
+                    if let Some(items) = node.slots.get(slot) {
+                        for child in items {
+                            col = col.child(self.render_node(child, &eid, window, cx, view));
+                        }
+                    }
+                }
+                for child in &node.children {
+                    col = col.child(self.render_node(child, &eid, window, cx, view));
+                }
+                col.into_any_element()
+            }
+            "basic/page-header" => {
+                let mut col = v_stack().gap_2().w_full();
+                let title = best_title(node);
+                if !title.is_empty() {
+                    col = col.child(CardHeader::new(title));
+                }
+                for slot in ["badge", "meta", "actions", "tabs"] {
+                    if let Some(items) = node.slots.get(slot) {
+                        let mut row = h_stack().flex_wrap().gap_2();
+                        for child in items {
+                            row = row.child(self.render_node(child, &eid, window, cx, view));
+                        }
+                        col = col.child(row);
+                    }
+                }
+                for child in &node.children {
+                    col = col.child(self.render_node(child, &eid, window, cx, view));
+                }
+                col.into_any_element()
+            }
+            "basic/filter-bar" => {
+                let mut row = h_stack().flex_wrap().gap_2().w_full();
+                for slot in ["body", "actions"] {
+                    if let Some(items) = node.slots.get(slot) {
+                        for child in items {
+                            row = row.child(self.render_node(child, &eid, window, cx, view));
+                        }
+                    }
+                }
+                for child in &node.children {
+                    row = row.child(self.render_node(child, &eid, window, cx, view));
+                }
+                row.into_any_element()
+            }
+            "basic/form-grid" => {
+                let mut col = v_stack().gap_3().w_full();
+                for slot in ["body", "actions"] {
+                    if let Some(items) = node.slots.get(slot) {
+                        for child in items {
+                            col = col.child(self.render_node(child, &eid, window, cx, view));
+                        }
+                    }
+                }
+                for child in &node.children {
+                    col = col.child(self.render_node(child, &eid, window, cx, view));
+                }
+                col.into_any_element()
             }
             _ => return None,
         };
