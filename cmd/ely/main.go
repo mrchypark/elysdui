@@ -1,4 +1,6 @@
-// Command ely exports templates/assets and validates or describes SDUI screens.
+// Command ely exports templates/assets, inspects gohtmx components/templates,
+// diagnoses consumer projects, validates themes, swizzles single templates,
+// and validates or describes SDUI screens.
 package main
 
 import (
@@ -11,15 +13,41 @@ import (
 	ui "github.com/mrchypark/elysdui/ui/gohtmx"
 )
 
+const cliUsage = `usage:
+  ely search <query> [--json] [--limit N]
+  ely component [--list | <name>] [--json] [--detail brief|compact|full]
+  ely template <list | show <name> | scaffold <name> -out <file>> [--json] [-force]
+  ely doctor [dir] [--json] [-strict] [-preset ely|green] [-theme-file palette.json]
+  ely swizzle <template-name> [-dir ./ui/overrides] [-force] [--json]
+  ely theme <check | presets> [-preset ely|green] [-file palette.json] [--json]
+  ely export -dir ./ely-ui (destination must not exist)
+`
+
 func main() {
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "sdui", "validate", "schema", "catalog":
 			os.Exit(runSDUI(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+		case "search":
+			os.Exit(runSearch(os.Args[2:], os.Stdout, os.Stderr))
+		case "component":
+			os.Exit(runComponent(os.Args[2:], os.Stdout, os.Stderr))
+		case "template":
+			os.Exit(runTemplate(os.Args[2:], os.Stdout, os.Stderr))
+		case "doctor":
+			os.Exit(runDoctor(os.Args[2:], os.Stdout, os.Stderr))
+		case "swizzle":
+			os.Exit(runSwizzle(os.Args[2:], os.Stdout, os.Stderr))
+		case "theme":
+			os.Exit(runTheme(os.Args[2:], os.Stdout, os.Stderr))
+		case "-h", "--help", "help":
+			fmt.Fprint(os.Stdout, cliUsage)
+			fmt.Fprint(os.Stdout, sduiUsage)
+			os.Exit(0)
 		}
 	}
 	if len(os.Args) < 2 || os.Args[1] != "export" {
-		fmt.Fprintln(os.Stderr, "usage: ely export -dir ./ely-ui (destination must not exist)")
+		fmt.Fprint(os.Stderr, cliUsage)
 		fmt.Fprint(os.Stderr, sduiUsage)
 		os.Exit(2)
 	}

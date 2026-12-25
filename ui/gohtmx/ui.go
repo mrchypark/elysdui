@@ -111,6 +111,92 @@ type TableRow struct {
 	Subrow   *TableSubrow
 }
 
+func positiveInt(v any) int {
+	switch n := v.(type) {
+	case int:
+		if n > 0 {
+			return n
+		}
+	case int64:
+		if n > 0 {
+			return int(n)
+		}
+	case float64:
+		if n > 0 {
+			return int(n)
+		}
+	case string:
+		if parsed, err := strconv.Atoi(strings.TrimSpace(n)); err == nil && parsed > 0 {
+			return parsed
+		}
+	}
+	return 0
+}
+
+type avatarGroupData struct {
+	Items    []any
+	Overflow int
+}
+
+func avatarGroupView(v any) avatarGroupData {
+	var rawItems []any
+	var maxItems, overflow int
+	switch g := v.(type) {
+	case AvatarGroupArgs:
+		rawItems = make([]any, len(g.Items))
+		for i := range g.Items {
+			rawItems[i] = g.Items[i]
+		}
+		maxItems = positiveInt(g.Max)
+		overflow = positiveInt(g.Overflow)
+	case *AvatarGroupArgs:
+		if g != nil {
+			return avatarGroupView(*g)
+		}
+	case map[string]any:
+		maxItems = positiveInt(g["Max"])
+		overflow = positiveInt(g["Overflow"])
+		switch items := g["Items"].(type) {
+		case []AvatarArgs:
+			rawItems = make([]any, len(items))
+			for i := range items {
+				rawItems[i] = items[i]
+			}
+		case []any:
+			rawItems = items
+		case []map[string]any:
+			rawItems = make([]any, len(items))
+			for i := range items {
+				rawItems[i] = items[i]
+			}
+		}
+	}
+	if maxItems > 0 && len(rawItems) > maxItems {
+		overflow += len(rawItems) - maxItems
+		rawItems = rawItems[:maxItems]
+	}
+	return avatarGroupData{Items: rawItems, Overflow: overflow}
+}
+
+func optBadge(v any) string {
+	switch opt := v.(type) {
+	case Option:
+		return opt.Note
+	case *Option:
+		if opt != nil {
+			return opt.Note
+		}
+	case map[string]any:
+		if s, ok := opt["Badge"].(string); ok && s != "" {
+			return s
+		}
+		if s, ok := opt["Note"].(string); ok {
+			return s
+		}
+	}
+	return ""
+}
+
 func tableRowGhost(v any) string {
 	switch row := v.(type) {
 	case TableRow:
@@ -598,7 +684,7 @@ func translateLabel(data any, prop, key, fallback string) string {
 
 func Funcs() template.FuncMap {
 	return template.FuncMap{
-		"qrSVG": qrSVG, "barcodeSVG": barcodeSVG, "markdownHTML": markdownHTML, "tableCell": tableCellInfo, "tableColumn": tableColumnInfo, "tableRowGhost": tableRowGhost, "datalistOption": datalistOptionInfo,
+		"qrSVG": qrSVG, "barcodeSVG": barcodeSVG, "markdownHTML": markdownHTML, "tableCell": tableCellInfo, "tableColumn": tableColumnInfo, "tableRowGhost": tableRowGhost, "datalistOption": datalistOptionInfo, "avatarGroup": avatarGroupView, "optBadge": optBadge, "posInt": positiveInt,
 		"attrs": buildAttrs, "slot": renderSlot, "openTag": openContainerTag, "closeTag": closeContainerTag, "openHeading": openHeadingTag, "closeHeading": closeHeadingTag,
 		"brandThemeStyle": BrandThemeStyle, "brandThemeCSS": BrandThemeCSS,
 		"tabLabel": func(label, badge any) template.HTML {
@@ -682,6 +768,7 @@ func Funcs() template.FuncMap {
 		},
 		"list":              func(v ...any) []any { return v },
 		"add":               func(a, b int) int { return a + b },
+		"sub":               func(a, b int) int { return a - b },
 		"tr":                translateLabel,
 		"join":              joinStrings,
 		"menuHasItems":      menuHasItems,

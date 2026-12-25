@@ -8,44 +8,44 @@ import (
 
 // ThemeTokens defines semantic CSS custom properties for a light or dark theme mode.
 type ThemeTokens struct {
-	Paper        string
-	Surface      string
-	Sidebar      string
-	Ink          string
-	Muted        string
-	Line         string
-	Border       string
-	Accent       string
-	AccentHover  string
-	AccentTint   string
-	OnAccent     string
-	Focus        string
-	Draft        string
-	DraftTint    string
-	Approved     string
-	ApprovedTint string
-	Warning      string
-	WarningTint  string
-	Error        string
-	ErrorTint    string
-	ShadowSm        string
-	ShadowMd        string
-	NavActiveBg     string
-	NavActiveFg     string
-	NavActiveWeight string
+	Paper           string `json:"paper,omitempty"`
+	Surface         string `json:"surface,omitempty"`
+	Sidebar         string `json:"sidebar,omitempty"`
+	Ink             string `json:"ink,omitempty"`
+	Muted           string `json:"muted,omitempty"`
+	Line            string `json:"line,omitempty"`
+	Border          string `json:"border,omitempty"`
+	Accent          string `json:"accent,omitempty"`
+	AccentHover     string `json:"accentHover,omitempty"`
+	AccentTint      string `json:"accentTint,omitempty"`
+	OnAccent        string `json:"onAccent,omitempty"`
+	Focus           string `json:"focus,omitempty"`
+	Draft           string `json:"draft,omitempty"`
+	DraftTint       string `json:"draftTint,omitempty"`
+	Approved        string `json:"approved,omitempty"`
+	ApprovedTint    string `json:"approvedTint,omitempty"`
+	Warning         string `json:"warning,omitempty"`
+	WarningTint     string `json:"warningTint,omitempty"`
+	Error           string `json:"error,omitempty"`
+	ErrorTint       string `json:"errorTint,omitempty"`
+	ShadowSm        string `json:"shadowSm,omitempty"`
+	ShadowMd        string `json:"shadowMd,omitempty"`
+	NavActiveBg     string `json:"navActiveBg,omitempty"`
+	NavActiveFg     string `json:"navActiveFg,omitempty"`
+	NavActiveWeight string `json:"navActiveWeight,omitempty"`
 }
 
 // BrandPalette pairs light and dark ThemeTokens under a named preset, with
 // optional shared typography and border-radius tokens emitted on :root.
 type BrandPalette struct {
-	Name     string
-	FontSans string
-	FontMono string
-	RadiusSm string
-	RadiusMd string
-	RadiusLg string
-	Light    ThemeTokens
-	Dark     ThemeTokens
+	Name     string      `json:"name,omitempty"`
+	FontSans string      `json:"fontSans,omitempty"`
+	FontMono string      `json:"fontMono,omitempty"`
+	RadiusSm string      `json:"radiusSm,omitempty"`
+	RadiusMd string      `json:"radiusMd,omitempty"`
+	RadiusLg string      `json:"radiusLg,omitempty"`
+	Light    ThemeTokens `json:"light,omitempty"`
+	Dark     ThemeTokens `json:"dark,omitempty"`
 }
 
 // BrandGreenPalette returns the built-in green brand light/dark palette preset.
@@ -59,6 +59,7 @@ func BrandGreenPalette() BrandPalette {
 			Ink:          "#132019",
 			Muted:        "#52635a",
 			Line:         "#d7e3dc",
+			Border:       "#6b7d73",
 			Accent:       "#15803d",
 			AccentHover:  "#166534",
 			AccentTint:   "#e6f4ea",
@@ -66,7 +67,7 @@ func BrandGreenPalette() BrandPalette {
 			Focus:        "#15803d",
 			Draft:        "#52635a",
 			DraftTint:    "#eef4f0",
-			Approved:     "#15803d",
+			Approved:     "#147538",
 			ApprovedTint: "#e6f4ea",
 			Warning:      "#a25f12",
 			WarningTint:  "#fef2dd",
@@ -82,6 +83,7 @@ func BrandGreenPalette() BrandPalette {
 			Ink:          "#ebf4ee",
 			Muted:        "#97aba0",
 			Line:         "#25362c",
+			Border:       "#6e8478",
 			Accent:       "#4ade80",
 			AccentHover:  "#22c55e",
 			AccentTint:   "rgba(74, 222, 128, 0.14)",
@@ -154,6 +156,11 @@ func BrandElyPalette() BrandPalette {
 			ShadowMd:     "0 8px 24px rgba(0, 0, 0, 0.48)",
 		},
 	}
+}
+
+// BrandPresetNames returns the supported built-in BrandPalette preset names.
+func BrandPresetNames() []string {
+	return []string{"ely", "green"}
 }
 
 // BrandPreset returns a built-in BrandPalette by name ("ely" or "green").

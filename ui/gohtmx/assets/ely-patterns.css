@@ -128,7 +128,52 @@
 @media (pointer:coarse){
   .ui-filter-bar :is(button,select,input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),[data-slot="button"]){min-block-size:2.75rem}
 }
+[data-ui-component="banner"].ui-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.625rem 1rem;padding:.625rem 1rem;border:1px solid var(--color-line,#e1dfdd);border-radius:var(--radius-md,.5rem);background:var(--surface,#fff);color:var(--color-ink,#181613);font-size:.875rem;line-height:1.45}
+.ui-banner[data-tone="info"]{border-color:var(--focus,#3772bb);background:color-mix(in srgb,var(--focus,#3772bb) 10%,var(--surface,#fff));color:var(--color-ink,#181613)}
+.ui-banner[data-tone="warning"]{border-color:var(--warning,#a25f12);background:var(--warning-tint,#fef2dd);color:var(--warning,#a25f12)}
+.ui-banner[data-tone="error"],.ui-banner[data-tone="destructive"],.ui-banner[data-tone="danger"]{border-color:var(--error,#ba3e38);background:var(--error-tint,#ffefec);color:var(--error,#ba3e38)}
+.ui-banner[data-tone="success"],.ui-banner[data-tone="approved"]{border-color:var(--approved,#267b4c);background:var(--approved-tint,#e7f9ec);color:var(--approved,#267b4c)}
+.ui-banner__body{display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem .5rem;flex:1 1 16rem;min-inline-size:0}
+.ui-banner__title{font-weight:600}
+.ui-banner__content{min-inline-size:0}
+.ui-banner__actions{display:flex;flex-wrap:wrap;align-items:center;gap:.375rem;flex:none}
+[data-ui-component="banner"] .ui-banner__close{flex:none;border:0;background:transparent;color:inherit;cursor:pointer;padding:.25rem .375rem;min-height:0;border-radius:var(--radius-sm,.25rem);font-size:1rem;line-height:1;opacity:.75}
+[data-ui-component="banner"] .ui-banner__close:hover{opacity:1;background:color-mix(in srgb,currentColor 10%,transparent)}
+.ui-button-group{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.375rem;max-inline-size:100%}
+.ui-button-group[data-orientation="vertical"]{flex-direction:column;align-items:stretch}
+.ui-button-group[data-orientation="vertical"]>:is([data-slot="button"],button,a){align-self:stretch;inline-size:100%}
+.ui-button-group[data-attached="true"]{gap:0;flex-wrap:nowrap;overflow-x:auto}
+.ui-button-group[data-attached="true"]>:is([data-slot="button"],button,a){position:relative;border-radius:0}
+.ui-button-group[data-attached="true"]:not([data-orientation="vertical"])>:is([data-slot="button"],button,a):first-child{border-start-start-radius:var(--ely-control-radius,.375rem);border-end-start-radius:var(--ely-control-radius,.375rem)}
+.ui-button-group[data-attached="true"]:not([data-orientation="vertical"])>:is([data-slot="button"],button,a):last-child{border-start-end-radius:var(--ely-control-radius,.375rem);border-end-end-radius:var(--ely-control-radius,.375rem)}
+.ui-button-group[data-attached="true"]:not([data-orientation="vertical"])>:is([data-slot="button"],button,a)+:is([data-slot="button"],button,a){margin-inline-start:-1px}
+.ui-button-group[data-attached="true"][data-orientation="vertical"]>:is([data-slot="button"],button,a):first-child{border-start-start-radius:var(--ely-control-radius,.375rem);border-start-end-radius:var(--ely-control-radius,.375rem)}
+.ui-button-group[data-attached="true"][data-orientation="vertical"]>:is([data-slot="button"],button,a):last-child{border-end-start-radius:var(--ely-control-radius,.375rem);border-end-end-radius:var(--ely-control-radius,.375rem)}
+.ui-button-group[data-attached="true"][data-orientation="vertical"]>:is([data-slot="button"],button,a)+:is([data-slot="button"],button,a){margin-block-start:-1px}
+.ui-button-group[data-attached="true"]>:is([data-slot="button"],button,a):is(:hover,:focus-visible){z-index:1}
+.ui-avatar-group{display:inline-flex;align-items:center}
+.ui-avatar-group>.ui-avatar{box-sizing:content-box;border:2px solid var(--surface,#fff)}
+.ui-avatar-group>.ui-avatar:not(:first-child){margin-inline-start:-.625rem}
+.ui-avatar-group[data-size="sm"]>.ui-avatar{inline-size:1.75rem;block-size:1.75rem;font-size:.6875rem}
+.ui-avatar-group[data-size="lg"]>.ui-avatar{inline-size:3rem;block-size:3rem;font-size:.9375rem}
+.ui-avatar-group__overflow{background:var(--draft-tint,#f6f4f1);color:var(--color-muted,#605d5a);font-size:.75rem;font-weight:600}
+.ui-status-dot{display:inline-flex;align-items:center;gap:.375rem;font-size:.8125rem;line-height:1.25;color:var(--color-ink,#181613)}
+.ui-status-dot__mark{display:inline-block;inline-size:.5rem;block-size:.5rem;border-radius:9999px;background:var(--border,#82807d);flex:none}
+.ui-status-dot[data-status="online"] .ui-status-dot__mark,.ui-status-dot[data-status="active"] .ui-status-dot__mark,.ui-status-dot[data-status="healthy"] .ui-status-dot__mark,.ui-status-dot[data-status="success"] .ui-status-dot__mark{background:var(--approved,#267b4c)}
+.ui-status-dot[data-status="away"] .ui-status-dot__mark,.ui-status-dot[data-status="warning"] .ui-status-dot__mark,.ui-status-dot[data-status="degraded"] .ui-status-dot__mark{background:var(--warning,#a25f12)}
+.ui-status-dot[data-status="busy"] .ui-status-dot__mark,.ui-status-dot[data-status="error"] .ui-status-dot__mark,.ui-status-dot[data-status="dnd"] .ui-status-dot__mark{background:var(--error,#ba3e38)}
+.ui-status-dot[data-status="info"] .ui-status-dot__mark,.ui-status-dot[data-status="syncing"] .ui-status-dot__mark{background:var(--focus,#3772bb)}
+.ui-status-dot[data-pulse="true"] .ui-status-dot__mark{animation:ui-status-pulse 1.8s ease-in-out infinite}
+@keyframes ui-status-pulse{0%,100%{opacity:1}50%{opacity:.4}}
+@media (pointer:coarse){
+  [data-ui-component="banner"] .ui-banner__close{min-inline-size:2.75rem;min-block-size:2.75rem;display:inline-flex;align-items:center;justify-content:center}
+}
+@media (prefers-reduced-motion:reduce){
+  .ui-status-dot[data-pulse="true"] .ui-status-dot__mark{animation:none}
+}
 @media (forced-colors:active){
   .ui-table td[data-ghost-state]{outline:2px dashed Highlight}
   .ui-table tr[data-ghost-row="insert"]>td:first-child{border-inline-start:3px solid Highlight}
+  [data-ui-component="banner"].ui-banner,[data-ui-component="banner"].ui-banner[data-tone]{border:1px solid CanvasText}
+  .ui-status-dot__mark{forced-color-adjust:none;outline:1px solid CanvasText}
 }
