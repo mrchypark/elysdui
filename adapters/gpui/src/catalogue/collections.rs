@@ -48,6 +48,16 @@ impl CatalogueView {
                 | "basic/page-header"
                 | "basic/filter-bar"
                 | "basic/form-grid"
+                | "basic/alert-dialog"
+                | "basic/banner"
+                | "basic/button-group"
+                | "basic/input-group"
+                | "basic/segmented-control"
+                | "basic/selectable-card"
+                | "basic/selectable-card-group"
+                | "basic/spinner"
+                | "basic/avatar-group"
+                | "basic/status-dot"
         ) {
             return None;
         }
@@ -689,6 +699,199 @@ impl CatalogueView {
                     col = col.child(self.render_node(child, &eid, window, cx, view));
                 }
                 col.into_any_element()
+            }
+            "basic/alert-dialog" | "basic/banner" => {
+                let title = non_empty_or(
+                    &best_title(node),
+                    if kind == "basic/banner" {
+                        "Banner"
+                    } else {
+                        "Confirm"
+                    },
+                );
+                let mut card = Card::new().header(CardHeader::new(title));
+                for key in ["description", "content"] {
+                    if let Some(text) = node.props.get(key).and_then(Value::as_str) {
+                        if !text.is_empty() {
+                            card = card.child(Caption::new(text.to_owned()));
+                        }
+                    }
+                }
+                for slot in ["body", "actions", "footer"] {
+                    if let Some(items) = node.slots.get(slot) {
+                        for child in items {
+                            card = card.child(self.render_node(child, &eid, window, cx, view));
+                        }
+                    }
+                }
+                for child in &node.children {
+                    card = card.child(self.render_node(child, &eid, window, cx, view));
+                }
+                card.into_any_element()
+            }
+            "basic/button-group" => {
+                let mut row = h_stack().flex_wrap().gap_2();
+                if let Some(items) = node.slots.get("body") {
+                    for child in items {
+                        row = row.child(self.render_node(child, &eid, window, cx, view));
+                    }
+                }
+                for child in &node.children {
+                    row = row.child(self.render_node(child, &eid, window, cx, view));
+                }
+                row.into_any_element()
+            }
+            "basic/input-group" => {
+                let mut row = h_stack().flex_wrap().gap_2();
+                if let Some(prefix) = node.props.get("prefix").and_then(Value::as_str) {
+                    if !prefix.is_empty() {
+                        row = row.child(Caption::new(prefix.to_owned()));
+                    }
+                }
+                for slot in ["leading", "body", "trailing"] {
+                    if let Some(items) = node.slots.get(slot) {
+                        for child in items {
+                            row = row.child(self.render_node(child, &eid, window, cx, view));
+                        }
+                    }
+                }
+                if let Some(content) = node.props.get("content").and_then(Value::as_str) {
+                    if !content.is_empty() {
+                        row = row.child(Caption::new(content.to_owned()));
+                    }
+                }
+                for child in &node.children {
+                    row = row.child(self.render_node(child, &eid, window, cx, view));
+                }
+                if let Some(suffix) = node.props.get("suffix").and_then(Value::as_str) {
+                    if !suffix.is_empty() {
+                        row = row.child(Caption::new(suffix.to_owned()));
+                    }
+                }
+                row.into_any_element()
+            }
+            "basic/segmented-control" => {
+                let mut row = h_stack().flex_wrap().gap_1();
+                if let Some(opts) = node.props.get("options").and_then(Value::as_array) {
+                    for (idx, opt) in opts.iter().enumerate() {
+                        let lbl = opt
+                            .get("label")
+                            .or_else(|| opt.get("value"))
+                            .and_then(Value::as_str)
+                            .unwrap_or("Option");
+                        row = row.child(Tag::new(
+                            SharedString::from(format!("{eid}-seg-{idx}")),
+                            lbl.to_owned(),
+                        ));
+                    }
+                }
+                for child in &node.children {
+                    row = row.child(self.render_node(child, &eid, window, cx, view));
+                }
+                row.into_any_element()
+            }
+            "basic/avatar-group" => {
+                let mut row = h_stack().flex_wrap().gap_1();
+                let max_items = node
+                    .props
+                    .get("max")
+                    .and_then(Value::as_u64)
+                    .map(|v| v as usize)
+                    .unwrap_or(0);
+                let mut overflow = node
+                    .props
+                    .get("overflow")
+                    .and_then(Value::as_u64)
+                    .map(|v| v as usize)
+                    .unwrap_or(0);
+                if let Some(items) = node.props.get("items").and_then(Value::as_array) {
+                    let take = if max_items > 0 && items.len() > max_items {
+                        overflow += items.len() - max_items;
+                        max_items
+                    } else {
+                        items.len()
+                    };
+                    for (idx, item) in items.iter().take(take).enumerate() {
+                        let lbl = item
+                            .get("text")
+                            .or_else(|| item.get("label"))
+                            .and_then(Value::as_str)
+                            .unwrap_or("?");
+                        row = row.child(Tag::new(
+                            SharedString::from(format!("{eid}-av-{idx}")),
+                            lbl.to_owned(),
+                        ));
+                    }
+                }
+                if overflow > 0 {
+                    row = row.child(Tag::new(
+                        SharedString::from(format!("{eid}-av-overflow")),
+                        format!("+{overflow}"),
+                    ));
+                }
+                for child in &node.children {
+                    row = row.child(self.render_node(child, &eid, window, cx, view));
+                }
+                row.into_any_element()
+            }
+            "basic/selectable-card" | "basic/selectable-card-group" => {
+                let mut col = v_stack().gap_2().w_full();
+                let title = best_title(node);
+                if !title.is_empty() {
+                    col = col.child(CardHeader::new(title));
+                }
+                if let Some(desc) = node.props.get("description").and_then(Value::as_str) {
+                    if !desc.is_empty() {
+                        col = col.child(Caption::new(desc.to_owned()));
+                    }
+                }
+                if let Some(opts) = node.props.get("options").and_then(Value::as_array) {
+                    for opt in opts {
+                        let lbl = opt
+                            .get("label")
+                            .or_else(|| opt.get("value"))
+                            .and_then(Value::as_str)
+                            .unwrap_or("Option");
+                        let mut card = Card::new().header(CardHeader::new(lbl.to_owned()));
+                        if let Some(d) = opt.get("description").and_then(Value::as_str) {
+                            if !d.is_empty() {
+                                card = card.child(Caption::new(d.to_owned()));
+                            }
+                        }
+                        col = col.child(card);
+                    }
+                }
+                if let Some(items) = node.slots.get("body") {
+                    for child in items {
+                        col = col.child(self.render_node(child, &eid, window, cx, view));
+                    }
+                }
+                for child in &node.children {
+                    col = col.child(self.render_node(child, &eid, window, cx, view));
+                }
+                col.into_any_element()
+            }
+            "basic/spinner" => {
+                let mut row = h_stack().gap_2().child(Spinner::new());
+                let lbl = best_label(node);
+                if !lbl.is_empty() {
+                    row = row.child(Caption::new(lbl));
+                }
+                row.into_any_element()
+            }
+            "basic/status-dot" => {
+                let status = node
+                    .props
+                    .get("status")
+                    .and_then(Value::as_str)
+                    .unwrap_or("offline");
+                let lbl = best_label(node);
+                let text = if lbl.is_empty() {
+                    status.to_owned()
+                } else {
+                    format!("{lbl} ({status})")
+                };
+                Tag::new(eid, text).into_any_element()
             }
             _ => return None,
         };

@@ -9,7 +9,7 @@ import (
 func TestBrandThemeAliasesAndOSDarkMode(t *testing.T) {
 	css := string(BrandThemeCSS(BrandGreenPalette()))
 	for _, want := range []string{
-		"--border:var(--color-line);",
+		"--border:#6b7d73;",
 		"--line:var(--color-line);",
 		"--ink:var(--color-ink);",
 		"--paper:var(--color-paper);",
@@ -18,6 +18,10 @@ func TestBrandThemeAliasesAndOSDarkMode(t *testing.T) {
 		if !strings.Contains(css, want) {
 			t.Errorf("BrandThemeCSS missing %q:\n%s", want, css)
 		}
+	}
+	fallbackCSS := string(BrandThemeCSS(BrandPalette{Light: ThemeTokens{Line: "#767676"}}))
+	if !strings.Contains(fallbackCSS, "--border:var(--color-line);") {
+		t.Errorf("BrandThemeCSS missing --border fallback when Border omitted:\n%s", fallbackCSS)
 	}
 }
 

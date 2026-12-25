@@ -545,6 +545,92 @@ type FormGridArgs struct {
 	Attrs             map[string]string
 }
 
+// AlertDialogArgs configures the "alert-dialog" confirmation modal template.
+type AlertDialogArgs struct {
+	ID, Class, Label, Title, Description, Size    string
+	CancelLabel, ConfirmLabel, ConfirmVariant     string
+	FormAction, FormMethod, Content               string
+	Body, Actions, Footer                         template.HTML
+	HiddenFields, FormAttrs                       map[string]string
+	ConfirmAttrs, CancelAttrs, Attrs              map[string]string
+	Locale                                        string
+	I18n, Labels                                  map[string]string
+}
+
+// BannerArgs configures the "banner" full-width status/announcement bar pattern.
+type BannerArgs struct {
+	ID, Class, Title, Variant, Tone, CloseLabel, Content string
+	Body, Actions                                        template.HTML
+	Urgent, Dismissible                                  bool
+	Attrs                                                map[string]string
+	Locale                                               string
+	I18n, Labels                                         map[string]string
+}
+
+// ButtonGroupArgs configures the "button-group" horizontal or vertical action cluster.
+type ButtonGroupArgs struct {
+	ID, Class, Label, AriaLabel, Orientation, Content string
+	Attached                                          bool
+	Body                                              template.HTML
+	Attrs                                             map[string]string
+}
+
+// InputGroupArgs configures the "input-group" prefix/suffix addon wrapper.
+type InputGroupArgs struct {
+	ID, Class, Prefix, Suffix, AriaLabel, Content string
+	Leading, Body, Trailing                       template.HTML
+	Attrs                                         map[string]string
+}
+
+// SegmentedControlArgs configures the "segmented-control" single-choice segmented bar.
+type SegmentedControlArgs struct {
+	ID, Class, Name, Value, AriaLabel, Size string
+	Options                                 []Option
+	Required, Disabled, FullWidth           bool
+	Attrs                                   map[string]string
+}
+
+// SelectableCardArgs configures a single "selectable-card" radio or checkbox choice card.
+type SelectableCardArgs struct {
+	ID, Class, Name, Value, Type, Label, Description, Badge string
+	Body                                                    template.HTML
+	Checked, Required, Disabled                             bool
+	Attrs                                                   map[string]string
+}
+
+// SelectableCardGroupArgs configures the "selectable-card-group" card selection grid.
+type SelectableCardGroupArgs struct {
+	ID, Class, Name, Value, Type, AriaLabel string
+	Columns                                 int
+	Options                                 []Option
+	Required, Disabled                      bool
+	Body                                    template.HTML
+	Attrs                                   map[string]string
+}
+
+// SpinnerArgs configures the "spinner" inline or status loading indicator.
+type SpinnerArgs struct {
+	ID, Class, Size, Label, AriaLabel string
+	Inline                            bool
+	Attrs                             map[string]string
+}
+
+// AvatarGroupArgs configures the "avatar-group" stacked avatars with optional overflow count.
+type AvatarGroupArgs struct {
+	ID, Class, Label, AriaLabel, Size string
+	Max, Overflow                     int
+	Items                             []AvatarArgs
+	Body                              template.HTML
+	Attrs                             map[string]string
+}
+
+// StatusDotArgs configures the "status-dot" presence or health indicator dot.
+type StatusDotArgs struct {
+	ID, Class, Status, Label, AriaLabel string
+	Pulse                               bool
+	Attrs                               map[string]string
+}
+
 // NavTreeItem configures a navigation item in NavTreeArgs.
 type NavTreeItem struct {
 	ID, Class, Label, Href, Count string

@@ -107,8 +107,8 @@
 {{define "tabs"}}
 <div id="{{.ID}}" data-ui-component="tabs"{{if .Class}} class="{{.Class}}"{{end}}{{if .Variant}} data-variant="{{.Variant}}"{{end}}{{if .PersistKey}} data-ui-tabs-persist="{{.PersistKey}}"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
   {{if .Label}}<p id="{{.ID}}-label" class="ely-control-label">{{.Label}}</p>{{end}}
-  <div role="tablist"{{if .Label}} aria-labelledby="{{.ID}}-label"{{end}}>{{range $i, $item := .Items}}{{$selected := or (eq $item.Value $.Value) (and (not $.Value) (eq $i 0))}}{{$badge := or $item.Badge $item.Count}}{{if $item.Href}}{{$attrs := dict}}{{if $selected}}{{$attrs = withProps $attrs "aria-current" "page"}}{{end}}{{range $k, $v := $item.Attrs}}{{$attrs = withProps $attrs $k $v}}{{end}}{{template "button" (dict "ID" (printf "%s-tab-%d" $.ID $i) "Variant" "ghost" "Href" $item.Href "Label" $item.Label "Body" (tabLabel $item.Label $badge) "Class" $item.Class "Disabled" (or $.Disabled $item.Disabled) "AriaDisabled" $item.AriaDisabled "Attrs" $attrs)}}{{else}}{{$attrs := dict "data-ui-tab" "true" "aria-controls" (printf "%s-panel-%d" $.ID $i) "aria-selected" (printf "%t" $selected)}}{{if $item.Value}}{{$attrs = withProps $attrs "data-ui-tab-value" $item.Value}}{{end}}{{range $k, $v := $item.Attrs}}{{$attrs = withProps $attrs $k $v}}{{end}}{{template "button" (dict "ID" (printf "%s-tab-%d" $.ID $i) "Type" "button" "Variant" "ghost" "Role" "tab" "Label" $item.Label "Body" (tabLabel $item.Label $badge) "Class" $item.Class "Disabled" (or $.Disabled $item.Disabled) "AriaDisabled" $item.AriaDisabled "Attrs" $attrs)}}{{end}}{{end}}</div>
-  {{range $i, $item := .Items}}{{if or (not $item.Href) $item.Content $item.PanelAttrs}}<section id="{{$.ID}}-panel-{{$i}}" role="tabpanel" aria-labelledby="{{$.ID}}-tab-{{$i}}" data-ui-tab-panel{{if $item.PanelClass}} class="{{$item.PanelClass}}"{{end}}{{if not (or (eq $item.Value $.Value) (and (not $.Value) (eq $i 0)))}} hidden{{end}}{{range $k, $v := $item.PanelAttrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{$item.Content}}</section>{{end}}{{end}}
+  <div role="tablist"{{if .Label}} aria-labelledby="{{.ID}}-label"{{end}}>{{range $i, $item := .Items}}{{$selected := or (and $.Value (eq $item.Value $.Value)) (and (not $.Value) (eq $i 0))}}{{$badge := or $item.Badge $item.Count}}{{if $item.Href}}{{$attrs := dict}}{{if $selected}}{{$attrs = withProps $attrs "aria-current" "page"}}{{end}}{{range $k, $v := $item.Attrs}}{{$attrs = withProps $attrs $k $v}}{{end}}{{template "button" (dict "ID" (printf "%s-tab-%d" $.ID $i) "Variant" "ghost" "Href" $item.Href "Label" $item.Label "Body" (tabLabel $item.Label $badge) "Class" $item.Class "Disabled" (or $.Disabled $item.Disabled) "AriaDisabled" $item.AriaDisabled "Attrs" $attrs)}}{{else}}{{$attrs := dict "data-ui-tab" "true" "aria-controls" (printf "%s-panel-%d" $.ID $i) "aria-selected" (printf "%t" $selected)}}{{if $item.Value}}{{$attrs = withProps $attrs "data-ui-tab-value" $item.Value}}{{end}}{{range $k, $v := $item.Attrs}}{{$attrs = withProps $attrs $k $v}}{{end}}{{template "button" (dict "ID" (printf "%s-tab-%d" $.ID $i) "Type" "button" "Variant" "ghost" "Role" "tab" "Label" $item.Label "Body" (tabLabel $item.Label $badge) "Class" $item.Class "Disabled" (or $.Disabled $item.Disabled) "AriaDisabled" $item.AriaDisabled "Attrs" $attrs)}}{{end}}{{end}}</div>
+  {{range $i, $item := .Items}}{{if or (not $item.Href) $item.Content $item.PanelAttrs}}<section id="{{$.ID}}-panel-{{$i}}" role="tabpanel" aria-labelledby="{{$.ID}}-tab-{{$i}}" data-ui-tab-panel{{if $item.PanelClass}} class="{{$item.PanelClass}}"{{end}}{{if not (or (and $.Value (eq $item.Value $.Value)) (and (not $.Value) (eq $i 0)))}} hidden{{end}}{{range $k, $v := $item.PanelAttrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{$item.Content}}</section>{{end}}{{end}}
 </div>
 {{end}}
 
@@ -140,4 +140,45 @@
 {{- else -}}
 <span {{attrs . "ui-skeleton"}} aria-hidden="true"{{if .Variant}} data-variant="{{.Variant}}"{{end}}{{if or .Width .Height}} style="{{if .Width}}inline-size:{{.Width}};{{end}}{{if .Height}}block-size:{{.Height}};{{end}}"{{end}}></span>
 {{- end -}}
+{{end}}
+
+{{define "alert-dialog"}}
+{{- $desc := or .Description .Content -}}
+<dialog{{if .ID}} id="{{.ID}}"{{end}} data-ui-component="alert-dialog" role="alertdialog" aria-modal="true" closedby="closerequest" class="ui-alert-dialog{{if .Class}} {{.Class}}{{end}}"{{if .Size}} data-size="{{.Size}}"{{end}}{{if .Label}} aria-label="{{.Label}}"{{else if and .ID .Title}} aria-labelledby="{{.ID}}-title"{{end}}{{if and .ID $desc}} aria-describedby="{{.ID}}-desc"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
+  {{if .Title}}<h2{{if .ID}} id="{{.ID}}-title"{{end}} class="ui-alert-dialog__title">{{.Title}}</h2>{{end}}
+  {{if $desc}}<p{{if .ID}} id="{{.ID}}-desc"{{end}} class="ui-alert-dialog__desc">{{$desc}}</p>{{end}}
+  {{if .Body}}{{.Body}}{{end}}
+  {{if .Footer}}<footer class="ui-alert-dialog__footer">{{.Footer}}</footer>{{else}}<footer class="ui-alert-dialog__footer">{{if .Actions}}{{.Actions}}{{else}}<form method="dialog">{{template "button" (dict "Type" "submit" "Variant" "outline" "Label" (tr . "CancelLabel" "cancel" "Cancel") "Attrs" .CancelAttrs)}}</form>{{if .FormAction}}<form action="{{.FormAction}}" method="{{or .FormMethod "post"}}"{{range $k, $v := .FormAttrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>{{range $k, $v := .HiddenFields}}<input type="hidden" name="{{$k}}" value="{{$v}}">{{end}}{{template "button" (dict "Type" "submit" "Variant" (or .ConfirmVariant "destructive") "Label" (tr . "ConfirmLabel" "confirm" "Confirm") "Attrs" .ConfirmAttrs)}}</form>{{else}}{{template "button" (dict "Type" "button" "Variant" (or .ConfirmVariant "destructive") "Label" (tr . "ConfirmLabel" "confirm" "Confirm") "Attrs" .ConfirmAttrs)}}{{end}}{{end}}</footer>{{end}}
+</dialog>
+{{end}}
+
+{{define "input-group"}}
+<div {{attrs . "ui-input-group"}} data-ui-component="input-group"{{if .AriaLabel}} role="group" aria-label="{{.AriaLabel}}"{{end}}>
+  {{if or .Leading .Prefix}}<span class="ui-input-group__addon ui-input-group__addon--start">{{if .Leading}}{{.Leading}}{{else}}{{.Prefix}}{{end}}</span>{{end}}
+  <div class="ui-input-group__control">{{if .Body}}{{.Body}}{{else}}{{.Content}}{{end}}</div>
+  {{if or .Trailing .Suffix}}<span class="ui-input-group__addon ui-input-group__addon--end">{{if .Trailing}}{{.Trailing}}{{else}}{{.Suffix}}{{end}}</span>{{end}}
+</div>
+{{end}}
+
+{{define "segmented-control"}}
+<div {{attrs . "ui-segmented"}} data-ui-component="segmented-control" data-slot="radio-group" data-variant="segmented"{{if .Size}} data-size="{{.Size}}"{{end}}{{if .FullWidth}} data-full-width="true"{{end}} role="radiogroup"{{if .AriaLabel}} aria-label="{{.AriaLabel}}"{{end}}>
+  {{range .Options}}{{$checked := false}}{{if $.Value}}{{$checked = eq .Value $.Value}}{{else}}{{$checked = .Selected}}{{end}}<label data-slot="radio-item"{{if .Class}} class="{{.Class}}"{{end}}><input data-slot="radio" type="radio" name="{{$.Name}}" value="{{.Value}}"{{if $checked}} checked{{end}}{{if $.Required}} required{{end}}{{if or $.Disabled .Disabled}} disabled{{end}}><span>{{if .Body}}{{.Body}}{{else}}{{.Label}}{{end}}</span></label>{{end}}
+</div>
+{{end}}
+
+{{define "selectable-card"}}
+<label {{attrs . "ui-selectable-card"}}{{if .Disabled}} data-disabled="true"{{end}}><input class="ui-selectable-card__input" type="{{if eq .Type "checkbox"}}checkbox{{else}}radio{{end}}"{{if .Name}} name="{{.Name}}"{{end}}{{if .Value}} value="{{.Value}}"{{end}}{{if .Checked}} checked{{end}}{{if .Required}} required{{end}}{{if .Disabled}} disabled{{end}}><span class="ui-selectable-card__body">{{if .Body}}{{.Body}}{{else}}<span class="ui-selectable-card__header"><strong class="ui-selectable-card__title">{{.Label}}</strong>{{if .Badge}}<span class="ui-selectable-card__badge">{{.Badge}}</span>{{end}}</span>{{if .Description}}<small class="ui-selectable-card__desc">{{.Description}}</small>{{end}}{{end}}</span></label>
+{{end}}
+
+{{define "selectable-card-group"}}
+{{- $isCheckbox := eq .Type "checkbox" -}}
+{{- $cols := posInt .Columns -}}
+<div {{attrs . "ui-selectable-card-group"}} data-ui-component="selectable-card-group" role="{{if $isCheckbox}}group{{else}}radiogroup{{end}}"{{if .AriaLabel}} aria-label="{{.AriaLabel}}"{{end}}{{if and $isCheckbox .Required}} data-ui-required{{end}}{{if and (ge $cols 1) (le $cols 4)}} data-columns="{{$cols}}"{{end}}>
+  {{range .Options}}{{$checked := false}}{{if $isCheckbox}}{{$checked = or .Selected (and $.Value (eq .Value $.Value))}}{{else if $.Value}}{{$checked = eq .Value $.Value}}{{else}}{{$checked = .Selected}}{{end}}{{template "selectable-card" (dict "Name" $.Name "Type" $.Type "Value" .Value "Label" .Label "Description" .Description "Badge" (optBadge .) "Body" .Body "Class" .Class "Checked" $checked "Required" (and (not $isCheckbox) $.Required) "Disabled" (or $.Disabled .Disabled))}}{{end}}
+  {{.Body}}
+</div>
+{{end}}
+
+{{define "spinner"}}
+<span {{attrs . "ui-spinner"}} role="status"{{if .Size}} data-size="{{.Size}}"{{end}}{{if .Inline}} data-inline="true"{{end}}{{if not .Label}} aria-label="{{or .AriaLabel "Loading"}}"{{end}}><span class="ui-spinner__ring" aria-hidden="true"></span>{{if .Label}}<span class="ui-spinner__label">{{.Label}}</span>{{else}}<span class="sr-only">{{or .AriaLabel "Loading"}}</span>{{end}}</span>
 {{end}}

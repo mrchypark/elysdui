@@ -49,7 +49,7 @@
 
   const syncMultiSelect = (component) => {
     if (!component.hasAttribute('data-ui-required')) return;
-    const inputs = [...component.querySelectorAll('[data-slot="checkbox"]')];
+    const inputs = [...component.querySelectorAll('[data-slot="checkbox"], input[type="checkbox"]')];
     if (!inputs.length) return;
     const message = inputs.some((input) => input.checked) ? '' : 'Select at least one option.';
     inputs.forEach((input, index) => input.setCustomValidity(index === 0 ? message : ''));
@@ -282,7 +282,8 @@
     switch (component.dataset.uiComponent) {
       case 'pin-input': syncPin(component, true); break;
       case 'tag-input': syncTags(component); break;
-      case 'multi-select': syncMultiSelect(component); break;
+      case 'multi-select':
+      case 'selectable-card-group': syncMultiSelect(component); break;
       case 'combobox': {
         const hidden = hiddenValue(component);
         const input = component.querySelector('[data-ui-combobox-input]');
@@ -312,7 +313,8 @@
         break;
       }
       case 'signature-pad': initSignature(component); break;
-      case 'dialog': component.addEventListener('close', () => dialogOpeners.get(component)?.focus()); break;
+      case 'dialog':
+      case 'alert-dialog': component.addEventListener('close', () => dialogOpeners.get(component)?.focus()); break;
     }
   };
   const initNative = (input) => {
@@ -481,7 +483,7 @@
     const component = root(event.target);
     if (!component) return;
     if (event.target.matches('[data-ui-file-input]')) { normalizeFiles(event.target); component.querySelector('[data-ui-file-names]').textContent = [...event.target.files].map((file) => file.name).join(', '); }
-    if (event.target.matches('[data-slot="checkbox"]')) { syncMultiSelect(component); }
+    if (event.target.matches('[data-slot="checkbox"], input[type="checkbox"]')) { syncMultiSelect(component); }
   });
   document.addEventListener('dragover', (event) => { const component = root(event.target); if (component?.dataset.uiComponent === 'file-dropzone' && !component.querySelector('[data-ui-file-input]')?.disabled) event.preventDefault(); });
   document.addEventListener('drop', (event) => { const component = root(event.target); if (component?.dataset.uiComponent === 'file-dropzone' && !component.querySelector('[data-ui-file-input]')?.disabled) { event.preventDefault(); const directory=[...(event.dataTransfer?.items||[])].some(item=>item.webkitGetAsEntry?.()?.isDirectory);if(directory)showFileError(component,'Choose files, not folders.');else setFiles(component,event.dataTransfer.files); } });
@@ -722,6 +724,9 @@
         const target = drawer.querySelector('.ui-drawer__body') || drawer;
         if (window.htmx?.ajax) window.htmx.ajax('GET', drawer.dataset.uiDrawerLazyUrl, {target, swap: 'innerHTML'});
       }
+      if (open) {
+        drawer.querySelector('[autofocus], .ui-drawer__body a, .ui-drawer__body button, [data-ui-drawer-close]')?.focus?.();
+      }
       if (!open) {
         if (drawer.dataset.uiDrawerCloseUrl && window.history?.replaceState) {
           window.history.replaceState(null, '', drawer.dataset.uiDrawerCloseUrl);
@@ -751,6 +756,20 @@
       const toastClose = event.target.closest?.('[data-ui-toast-close]');
       if (toastClose) {
         toastClose.closest('[data-ui-component="toast"]')?.remove();
+        return;
+      }
+      const bannerClose = event.target.closest?.('[data-ui-banner-close]');
+      if (bannerClose) {
+        const banner = bannerClose.closest('[data-ui-component="banner"]');
+        if (!banner) return;
+        const ev = new CustomEvent('ely:dismiss', { bubbles: true, cancelable: true });
+        if (!banner.dispatchEvent(ev)) return;
+        const focusTarget = banner.nextElementSibling?.querySelector?.('a, button, input, select, textarea, [tabindex]') || banner.previousElementSibling?.querySelector?.('a, button, input, select, textarea, [tabindex]') || banner.parentElement;
+        banner.remove();
+        if (focusTarget) {
+          if (!focusTarget.hasAttribute('tabindex') && !focusTarget.matches('a, button, input, select, textarea')) focusTarget.setAttribute('tabindex', '-1');
+          focusTarget.focus?.();
+        }
       }
     });
     document.addEventListener('keydown', (event) => {
