@@ -24,9 +24,9 @@
     "test:palette-audit": "PALETTE_QUERY_PRODUCTION_POLICY=audit-candidate node scripts/palette-query-oracles-test.mjs && node scripts/palette-query-evidence-test.mjs && node ui/gohtmx/tests/unit/palette_query_test.mjs && node scripts/palette-query-supplemental-evidence-test.mjs && node scripts/palette-query-reentry-evidence-test.mjs && PALETTE_QUERY_PRODUCTION_POLICY=audit-candidate node scripts/palette-query-reentry-guard-evidence-test.mjs && PALETTE_QUERY_PRODUCTION_POLICY=audit-candidate node scripts/palette-query-reentry-replay-test.mjs && node ui/gohtmx/tests/unit/palette_owner_context_test.mjs && node ui/gohtmx/tests/unit/palette_activation_test.mjs && node ui/gohtmx/tests/unit/palette_activation_mutants_test.mjs && node scripts/palette-activation-evidence-test.mjs && node scripts/palette-activation-controls-evidence-test.mjs && PALETTE_QUERY_PRODUCTION_POLICY=audit-candidate node scripts/palette-activation-repair-evidence-test.mjs && PALETTE_QUERY_PRODUCTION_POLICY=audit-candidate node scripts/palette-query-production-policy-test.mjs && node scripts/palette-query-positive-witnesses-test.mjs && node scripts/palette-query-causal-controls-test.mjs && PALETTE_QUERY_PRODUCTION_POLICY=audit-candidate node scripts/palette-query-causal-replay-test.mjs"
   },
   "devDependencies": {
-    "@tailwindcss/cli": "4.1.18",
-    "acorn": "8.15.0",
-    "playwright": "1.57.0",
-    "tailwindcss": "4.1.18"
+    "@tailwindcss/cli": "4.3.5",
+    "acorn": "8.19.2",
+    "playwright": "1.66.1",
+    "tailwindcss": "4.3.5"
   }
 }
