@@ -872,7 +872,7 @@ impl CatalogueView {
                 col.into_any_element()
             }
             "basic/spinner" => {
-                let mut row = h_stack().gap_2().child(Spinner::new());
+                let mut row = h_stack().gap_2().child(Spinner::new(eid));
                 let lbl = best_label(node);
                 if !lbl.is_empty() {
                     row = row.child(Caption::new(lbl));
