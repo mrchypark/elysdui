@@ -75,14 +75,11 @@
       let openSeq = 0;
       let suppressRestoreFocus = false;
       popup.addEventListener('beforetoggle', event => {
-        if (event.newState === 'open') {
-          openSeq++;
-          suppressRestoreFocus = false;
-          positionMenu(popup, trigger);
-        }
+        if (event.newState === 'open') positionMenu(popup, trigger);
+        if (event.newState === 'open') { openSeq++; suppressRestoreFocus = false; }
       });
+      const items = () => [...popup.querySelectorAll('[role="menuitem"]')].filter(item => !item.disabled).filter(item => !item.matches?.(':disabled') && item.getAttribute?.('aria-disabled') !== 'true');
       const isDisabled = item => Boolean(item.disabled || item.matches?.(':disabled') || item.getAttribute?.('aria-disabled') === 'true');
-      const items = () => [...popup.querySelectorAll('[role="menuitem"]')].filter(item => !isDisabled(item));
       popup.addEventListener('toggle', event => {
         trigger.setAttribute('aria-expanded', String(event.newState === 'open'));
         if (event.newState === 'open') {
