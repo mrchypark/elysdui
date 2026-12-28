@@ -777,6 +777,7 @@ func Funcs() template.FuncMap {
 		"attrValue":         attrValue,
 		"assetURL":          AssetURL,
 		"safeMarkHTML":      safeMarkHTML,
+		"safeCSSLength":     safeCSSLength,
 		"contains":          strings.Contains,
 		"hasPrefix":         strings.HasPrefix,
 		"deref": func(v any) any {
@@ -828,6 +829,59 @@ func safeMarkHTML(value any) template.HTML {
 		pos = end + len(closeEsc)
 	}
 	return template.HTML(out.String())
+}
+
+var (
+	cssSimpleLengthRe    = regexp.MustCompile(`^(?:0|\d+(?:\.\d+)?(?:px|rem|em|vw|vh|dvw|dvh|svw|svh|lvw|lvh|ch|ex|cqw|cqh|cqi|cqb|%))$`)
+	cssMathFuncRe        = regexp.MustCompile(`^(?:min|max|clamp|calc)\([0-9a-zA-Z.%+\-*/,\s()]+\)$`)
+	cssMathIdentRe       = regexp.MustCompile(`[a-zA-Z_][a-zA-Z0-9_-]*`)
+	cssMathDigitRe       = regexp.MustCompile(`\d`)
+	cssMathAllowedIdents = map[string]bool{
+		"min": true, "max": true, "clamp": true, "calc": true,
+		"px": true, "rem": true, "em": true, "vw": true, "vh": true,
+		"dvw": true, "dvh": true, "svw": true, "svh": true, "lvw": true, "lvh": true,
+		"ch": true, "ex": true, "cqw": true, "cqh": true, "cqi": true, "cqb": true,
+	}
+)
+
+// safeCSSLength validates a positive CSS length or safe math function
+// (calc/min/max/clamp) and returns template.CSS so html/template does not
+// rewrite valid expressions into ZgotmplZ or emit invalid CSS values.
+func safeCSSLength(raw string) template.CSS {
+	s := strings.TrimSpace(raw)
+	if s == "" || len(s) > 128 {
+		return ""
+	}
+	if cssSimpleLengthRe.MatchString(s) {
+		return template.CSS(s)
+	}
+	if !cssMathFuncRe.MatchString(s) || strings.Contains(s, "/*") || strings.Contains(s, "*/") || !cssMathDigitRe.MatchString(s) {
+		return ""
+	}
+	// Verify balanced parentheses and that the outer function closes only at the end.
+	depth := 0
+	opened := false
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '(':
+			depth++
+			opened = true
+		case ')':
+			depth--
+			if depth < 0 || (depth == 0 && i != len(s)-1) {
+				return ""
+			}
+		}
+	}
+	if !opened || depth != 0 {
+		return ""
+	}
+	for _, ident := range cssMathIdentRe.FindAllString(s, -1) {
+		if !cssMathAllowedIdents[ident] {
+			return ""
+		}
+	}
+	return template.CSS(s)
 }
 
 // joinStrings accepts native Go string slices and JSON-decoded string arrays.

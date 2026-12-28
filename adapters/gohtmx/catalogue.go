@@ -111,14 +111,9 @@ func RegisterCatalogue(r *Registry) error {
 // with all catalogue aliases and public basic templates. External URLs require
 // an explicit host policy; local absolute paths and fragments work by default.
 func CatalogueRegistry(options ...RegistryOption) (*Registry, error) {
-	r, err := DefaultRegistry()
+	r, err := DefaultRegistryWithOptions(options...)
 	if err != nil {
 		return nil, err
-	}
-	for _, option := range options {
-		if option != nil {
-			option(r)
-		}
 	}
 	if err := RegisterCatalogue(r); err != nil {
 		return nil, err

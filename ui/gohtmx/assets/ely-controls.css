@@ -86,6 +86,10 @@ dialog[data-ui-component]:not([open]) { display: none; }
 dialog[data-ui-component="dialog"], [data-ui-component] dialog { margin: auto; }
 dialog[data-ui-component="dialog"]{inline-size:min(27.5rem,calc(100vw - 2rem));max-inline-size:calc(100vw - 2rem);padding:1.25rem;border:1px solid var(--color-line,#e1dfdd);border-radius:.625rem;background:var(--surface,#fff);color:var(--color-ink,#181613);box-shadow:var(--shadow-md,0 8px 24px rgba(24,22,19,.12))}
 [data-ui-component="drawer"].ui-drawer{position:fixed;inset-block:0;inset-inline-end:0;z-index:60;display:flex;flex-direction:column;gap:0;align-content:normal;inline-size:min(23.75rem,100vw);inline-size:min(var(--ui-drawer-w,23.75rem),100vw);max-inline-size:100vw;background:var(--surface,#fff);color:var(--color-ink,#181613);border-inline-start:1px solid var(--color-line,#e1dfdd);box-shadow:var(--shadow-md,-12px 0 32px rgba(24,22,19,.12));overflow:hidden}
+[data-ui-component="drawer"].ui-drawer[data-size="sm"]{--ui-drawer-w:20rem}
+[data-ui-component="drawer"].ui-drawer[data-size="md"]{--ui-drawer-w:23.75rem}
+[data-ui-component="drawer"].ui-drawer[data-size="lg"]{--ui-drawer-w:32rem}
+[data-ui-component="drawer"].ui-drawer[data-size="xl"]{--ui-drawer-w:42rem}
 [data-ui-component="drawer"].ui-drawer[data-side="left"]{inset-inline-end:auto;inset-inline-start:0;border-inline-start:0;border-inline-end:1px solid var(--color-line,#e1dfdd);box-shadow:var(--shadow-md,12px 0 32px rgba(24,22,19,.12))}
 [data-ui-component="drawer"].ui-drawer[data-side="bottom"]:not([data-mode="inline"]){inset-block-start:auto;inset-block-end:0;inset-inline:0;inline-size:100%;max-inline-size:100vw;max-block-size:min(85dvh,42rem);padding-block-end:env(safe-area-inset-bottom,0px);border-inline:0;border-block-start:1px solid var(--color-line,#e1dfdd);border-start-start-radius:var(--radius-lg,.75rem);border-start-end-radius:var(--radius-lg,.75rem);box-shadow:var(--shadow-md,0 -12px 32px rgba(24,22,19,.14))}
 [data-ui-component="drawer"].ui-drawer[data-side="bottom"]:not([data-mode="inline"])::before{content:"";display:block;inline-size:2.5rem;block-size:.25rem;margin:.5rem auto 0;border-radius:999px;background:var(--color-line,#e1dfdd);flex:none}
@@ -126,8 +130,11 @@ dialog[data-ui-component="dialog"]{inline-size:min(27.5rem,calc(100vw - 2rem));m
 .ui-field-error{margin:0;font-size:.75rem;color:var(--error,#ba3e38)}
 .ui-diff{display:grid;gap:.75rem;padding:1rem;border:1px dashed var(--draft,var(--border,#82807d));border-radius:.625rem;background:var(--draft-tint,#f6f4f1)}
 .ui-diff__header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem}
-.ui-diff__rows{display:grid;gap:.5rem}
+.ui-diff__rows{display:grid;gap:.5rem;container:ui-diff / inline-size;min-inline-size:0}
 .ui-diff-row{display:grid;grid-template-columns:minmax(7rem,12rem) minmax(0,1fr) minmax(0,1fr);gap:.5rem .75rem;align-items:center;padding:.5rem .625rem;border-radius:.45rem;border:1px solid var(--color-line,#e1dfdd);background:var(--surface,#fff)}
+.ui-diff-row[data-layout="stacked"]{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.ui-diff-row[data-layout="stacked"]>.ui-diff-row__label{grid-column:1 / -1}
+@container ui-diff (max-width:28rem){.ui-diff-row:not([data-layout="inline"]){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ui-diff-row:not([data-layout="inline"])>.ui-diff-row__label{grid-column:1 / -1}}
 .ui-diff-row__before{color:var(--error,#ba3e38);text-decoration:line-through;opacity:.85}
 .ui-diff-row__after{color:var(--approved,#267b4c)}
 .ui-diff-row__before del{background:var(--error-tint,#ffefec);color:var(--error,#ba3e38);text-decoration:line-through;padding:.05rem .25rem;border-radius:.25rem}
@@ -165,6 +172,8 @@ dialog[data-ui-component="dialog"]{inline-size:min(27.5rem,calc(100vw - 2rem));m
 .ui-dl__item dd{margin:0;min-width:0;overflow-wrap:anywhere}
 .ui-tabular{font-variant-numeric:tabular-nums}
 .ui-action-bar{position:sticky;bottom:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem;padding:.75rem 1rem;border-top:1px solid var(--color-line,#e1dfdd);background:color-mix(in srgb,var(--surface,#fff) 86%,transparent);backdrop-filter:blur(8px)}
+.ui-action-bar__summary{flex:1 1 12rem;min-inline-size:0}
+.ui-action-bar__summary :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),select,textarea,[data-slot="input"]:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),[data-slot="select"]){inline-size:100%;min-inline-size:0}
 .ui-action-bar__actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-inline-start:auto}
 .ui-nav-tree{display:grid;gap:.5rem}
 .ui-nav-tree__group summary{display:flex;align-items:center;justify-content:space-between;gap:.5rem;cursor:pointer;font-size:.8125rem;font-weight:600;padding:.25rem .375rem}
@@ -267,6 +276,8 @@ dialog[data-ui-component="alert-dialog"][data-size="lg"]{max-inline-size:40rem}
 @media (prefers-reduced-motion:reduce){
   .ui-spinner__ring{animation:none;border-inline-end-color:var(--color-accent,#181613)}
 }
+/* Kept in sync with input.css for standalone ely-controls.css consumers without app.css. */
+:root[data-theme-switching],:root[data-theme-switching] *,:root[data-theme-switching] *::before,:root[data-theme-switching] *::after{transition:none!important}
 @media (forced-colors:active){
   [data-slot="radio-group"][data-variant="segmented"] [data-slot="radio-item"]:has(:checked){forced-color-adjust:none;background:Highlight;color:HighlightText;outline:2px solid Highlight}
   .ui-selectable-card:has(.ui-selectable-card__input:checked){border-color:Highlight;outline:2px solid Highlight}

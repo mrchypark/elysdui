@@ -76,7 +76,12 @@
   }
   const get = id => { if (!palettes.has(id)) throw new Error('This theme is not registered.'); return copy(palettes.get(id)); };
   const root = document.documentElement;
-  const modeOnly = Boolean(root.hasAttribute?.('data-theme-mode-only') || document.currentScript?.hasAttribute?.('data-mode-only'));
+  const attrEnabled = (el, name) => {
+    if (!el || typeof el.hasAttribute !== 'function' || !el.hasAttribute(name)) return false;
+    const raw = typeof el.getAttribute === 'function' ? el.getAttribute(name) : '';
+    return raw !== 'false';
+  };
+  const modeOnly = attrEnabled(root, 'data-theme-mode-only') || attrEnabled(document.currentScript, 'data-mode-only');
   const syncThemeColor = paperColor => {
     const meta = typeof document.querySelector === 'function' ? document.querySelector('meta[name="theme-color"]:not([media])') : null;
     if (!meta) return;
@@ -125,14 +130,36 @@
     palettes.set(theme.id,theme);
     return copy(theme);
   }
-  function apply(id, mode = activeMode) {
+  let switchFrame = null;
+  const withoutTransitions = fn => {
+    if (switchFrame !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(switchFrame);
+      switchFrame = null;
+    }
+    root.setAttribute?.('data-theme-switching', '');
+    try {
+      fn();
+    } finally {
+      if (typeof window.getComputedStyle === 'function') void window.getComputedStyle(root)?.color;
+      if (!document.hidden && typeof requestAnimationFrame === 'function') {
+        switchFrame = requestAnimationFrame(() => {
+          switchFrame = null;
+          root.removeAttribute?.('data-theme-switching');
+        });
+      } else {
+        root.removeAttribute?.('data-theme-switching');
+      }
+    }
+  };
+  function applyInternal(id, mode = activeMode, persist = true) {
     const targetMode = modeOf(mode), resolved = resolveMode(targetMode);
     if (modeOnly) {
       activeMode = targetMode;
-      root.dataset.theme = resolved;
-      root.style.colorScheme = resolved;
-      syncThemeColor();
-      save('ely-theme', activeMode);
+      withoutTransitions(() => {
+        root.dataset.theme = resolved;
+        root.style.colorScheme = resolved;
+      });
+      if (persist) save('ely-theme', activeMode);
       sync();
       document.dispatchEvent(new CustomEvent('ely:theme-change', {detail:{id:root.dataset.palette || activeId, mode:resolved, preference:activeMode}}));
       return;
@@ -142,16 +169,27 @@
     if (issues(theme).length) throw new Error('Fix the text or input border contrast before applying this theme.');
     activeId = targetId;
     activeMode = targetMode;
-    preview(root,theme,resolved);
-    save('ely-palette',activeId);
-    save('ely-theme',activeMode);
-    if (!builtins.has(activeId)) save('ely-custom-theme',JSON.stringify(theme));
+    withoutTransitions(() => {
+      preview(root,theme,resolved);
+    });
+    if (persist) {
+      save('ely-palette',activeId);
+      save('ely-theme',activeMode);
+      if (!builtins.has(activeId)) save('ely-custom-theme',JSON.stringify(theme));
+    }
     sync();
     document.dispatchEvent(new CustomEvent('ely:theme-change',{detail:{id:activeId, mode:resolved, preference:activeMode}}));
   }
+  const apply = (id, mode = activeMode) => applyInternal(id, mode, true);
   const resetMode = () => apply(activeId, 'system');
+  const resolveInitialMode = () => {
+    const savedMode = read('ely-theme');
+    if (['light','dark','system'].includes(savedMode)) return savedMode;
+    const serverTheme = root.dataset.theme;
+    return serverTheme === 'light' || serverTheme === 'dark' ? serverTheme : 'system';
+  };
   if (modeOnly) {
-    activeMode = ['light','dark','system'].includes(read('ely-theme')) ? read('ely-theme') : 'system';
+    activeMode = resolveInitialMode();
     const initialResolved = resolveMode(activeMode);
     root.dataset.theme = initialResolved;
     root.style.colorScheme = initialResolved;
@@ -161,13 +199,12 @@
     try { register(JSON.parse(read('ely-custom-theme'))); } catch {}
     const selected = read('ely-palette');
     activeId = palettes.has(selected) && !issues(get(selected)).length ? selected : 'ely';
-    const savedMode = read('ely-theme');
-    activeMode = ['light','dark','system'].includes(savedMode) ? savedMode : 'system';
+    activeMode = resolveInitialMode();
     preview(root,activeId,resolveMode(activeMode));
   }
   if (systemQuery) {
     const onSystemChange = () => {
-      if (activeMode === 'system') apply(activeId, 'system');
+      if (activeMode === 'system') applyInternal(activeId, 'system', false);
     };
     if (typeof systemQuery.addEventListener === 'function') systemQuery.addEventListener('change', onSystemChange);
     else if (typeof systemQuery.addListener === 'function') systemQuery.addListener(onSystemChange);
@@ -182,7 +219,9 @@
   document.addEventListener('htmx:after:swap',sync);
   document.addEventListener('htmx:afterSwap',sync);
   document.addEventListener('click',event => {
-    if (event.target.closest?.('[data-theme-toggle]')) apply(activeId, root.dataset.theme === 'dark' ? 'light' : 'dark');
+    const toggle = event.target.closest?.('[data-theme-toggle]');
+    if (!toggle || toggle.disabled || toggle.getAttribute?.('aria-disabled') === 'true') return;
+    apply(activeId, root.dataset.theme === 'dark' ? 'light' : 'dark');
   });
   document.addEventListener('change',event => {
     const select = event.target.closest?.('[data-theme-select]');

@@ -7,6 +7,7 @@ import (
 	ui "github.com/mrchypark/elysdui/ui/gohtmx"
 	"html/template"
 	"sort"
+	"strings"
 	"sync"
 	"text/template/parse"
 )
@@ -36,11 +37,19 @@ type Registry struct {
 	definitions map[string]Definition
 	core        *sdui.Registry
 	urlPolicy   URLPolicy
+	locale      string
 }
 type RegistryOption func(*Registry)
 
 func WithURLPolicy(policy URLPolicy) RegistryOption {
 	return func(r *Registry) { r.urlPolicy = policy }
+}
+
+// WithLocale configures the document language (<html lang>) for compiled plans
+// and localizes built-in ui/gohtmx templates (e.g. "ko", "zh") when used with
+// DefaultRegistryWithOptions or CatalogueRegistry.
+func WithLocale(locale string) RegistryOption {
+	return func(r *Registry) { r.locale = strings.ReplaceAll(strings.TrimSpace(locale), "_", "-") }
 }
 func NewRegistry(tpl *template.Template, options ...RegistryOption) *Registry {
 	r := &Registry{templates: tpl, definitions: map[string]Definition{}}
@@ -332,7 +341,7 @@ func Compile(screen Screen, r *Registry) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := &Plan{core: core, templates: r.templates, definitions: map[string]Definition{}}
+	p := &Plan{core: core, templates: r.templates, definitions: map[string]Definition{}, locale: r.locale}
 	families, assets := map[string]bool{}, map[string]bool{}
 	for _, definition := range core.Definitions() {
 		d := withSemantic(r.definitions[definition.Name], definition)
@@ -357,19 +366,41 @@ func Compile(screen Screen, r *Registry) (*Plan, error) {
 
 // DefaultRegistry is a small safe surface, not an implicit catalogue import.
 func DefaultRegistry() (*Registry, error) {
-	tpl, err := ui.NewTemplates()
+	return DefaultRegistryWithOptions()
+}
+
+// DefaultRegistryWithOptions returns the default safe SDUI registry configured
+// with RegistryOption values such as WithLocale and WithURLPolicy.
+func DefaultRegistryWithOptions(options ...RegistryOption) (*Registry, error) {
+	r := &Registry{definitions: map[string]Definition{}}
+	for _, option := range options {
+		if option != nil {
+			option(r)
+		}
+	}
+	var (
+		tpl *template.Template
+		err error
+	)
+	if r.locale != "" {
+		tpl, err = ui.NewTemplatesForLocale(r.locale)
+	} else {
+		tpl, err = ui.NewTemplates()
+	}
 	if err != nil {
 		return nil, err
 	}
-	tpl, err = tpl.Parse(`{{define "sdui-text"}}<p>{{.Text}}</p>{{end}}`)
+	tpl, err = tpl.Parse(`{{define "sdui-text"}}<p>{{.Text}}</p>{{end}}{{define "sdui-input"}}{{if and .VisibleLabel .AriaLabel (ne .Type "hidden")}}<div class="ui-field" data-slot="field">{{template "field-label" (dict "Label" .AriaLabel "For" .ID "Required" .Required "HideOptional" true)}}{{if .ID}}{{template "input" (withProps . "AriaLabel" "")}}{{else}}{{template "input" .}}{{end}}</div>{{else}}{{template "input" .}}{{end}}{{end}}`)
 	if err != nil {
 		return nil, err
 	}
-	r := NewRegistry(tpl)
+	r.templates = tpl
+	r.core = sdui.NewRegistry(sdui.WithURLPolicy(r.urlPolicy))
 	str := func(target string, required bool) Property {
 		return Property{Type: String, Target: target, Required: required}
 	}
 	boolean := func(target string) Property { return Property{Type: Boolean, Target: target, Default: false} }
+	booleanDefaultTrue := func(target string) Property { return Property{Type: Boolean, Target: target, Default: true} }
 	enum := func(target, def string, values ...string) Property {
 		return Property{Type: String, Target: target, Default: def, Enum: values}
 	}
@@ -385,7 +416,7 @@ func DefaultRegistry() (*Registry, error) {
 		{Name: "form", Container: Form, Events: []string{"submit"}, Properties: map[string]Property{"label": str("Label", false)}},
 		{Name: "text", Template: "sdui-text", Properties: map[string]Property{"text": str("Text", true)}},
 		{Name: "notice", Template: "alert", Properties: map[string]Property{"text": str("Content", true), "title": str("Title", false), "urgent": boolean("Urgent")}},
-		{Name: "input", Template: "input", Events: []string{"change"}, Properties: map[string]Property{"name": str("Name", true), "value": str("Value", false), "label": str("AriaLabel", true), "placeholder": str("Placeholder", false), "type": enum("Type", "text", "text", "email", "search", "tel", "number", "password", "date", "file", "hidden"), "required": boolean("Required"), "disabled": boolean("Disabled"), "readonly": boolean("Readonly"), "multiple": boolean("Multiple")}},
+		{Name: "input", Template: "sdui-input", Events: []string{"change"}, Properties: map[string]Property{"name": str("Name", true), "value": str("Value", false), "label": str("AriaLabel", true), "visibleLabel": booleanDefaultTrue("VisibleLabel"), "placeholder": str("Placeholder", false), "type": enum("Type", "text", "text", "email", "search", "tel", "number", "password", "date", "file", "hidden"), "required": boolean("Required"), "disabled": boolean("Disabled"), "readonly": boolean("Readonly"), "multiple": boolean("Multiple")}},
 		{Name: "button", Template: "button", Events: []string{"click"}, Properties: map[string]Property{"label": str("Label", true), "type": enum("Type", "button", "button", "submit", "reset"), "variant": enum("Variant", "default", "default", "primary", "secondary", "outline", "ghost", "destructive"), "size": enum("Size", "default", "default", "xs", "sm", "lg"), "name": str("Name", false), "value": str("Value", false), "disabled": boolean("Disabled")}},
 		{Name: "checkbox", Template: "checkbox", Events: []string{"change"}, Properties: map[string]Property{"name": str("Name", true), "label": str("AriaLabel", true), "value": str("Value", false), "checked": boolean("Checked"), "disabled": boolean("Disabled")}},
 		{Name: "select", Template: "select", Events: []string{"change"}, Properties: map[string]Property{"name": str("Name", true), "label": str("AriaLabel", true), "value": str("Value", false), "disabled": boolean("Disabled"), "options": selectionOptions}},

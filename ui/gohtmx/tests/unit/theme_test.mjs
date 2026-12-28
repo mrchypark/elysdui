@@ -265,4 +265,66 @@ console.log('Theme presets, contrast, aliases, scope, storage, validation, and C
   assert.equal(properties.size, 0, 'mode-only apply must not inject inline CSS variables');
   assert.equal(meta.content, '#112233');
 }
-console.log('Theme #81-#84 enhancements passed.');
+
+// #196: both modeOnly and full mode preserve server-rendered data-theme when storage is empty/denied,
+// cancel overlapping rAFs, clear immediately when document.hidden, and do not persist OS-only changes.
+{
+  for (const [modeOnlyFlag, serverTheme, matchesDark, denied] of [
+    [true, 'light', true, false],
+    [true, 'dark', false, false],
+    [true, 'light', true, true],
+    [false, 'light', true, false],
+  ]) {
+    const values = new Map();
+    const attrs = new Map();
+    const seenSwitching = [];
+    const frames = new Map();
+    let nextFrame = 1;
+    let hidden = false;
+    const root = {
+      dataset: { theme: serverTheme, ...(modeOnlyFlag ? { themeModeOnly: '' } : {}) },
+      hasAttribute: attr => modeOnlyFlag && attr === 'data-theme-mode-only',
+      getAttribute: attr => (modeOnlyFlag && attr === 'data-theme-mode-only' ? '' : null),
+      setAttribute: (k, v) => { attrs.set(k, v); if (k === 'data-theme-switching') seenSwitching.push('set'); },
+      removeAttribute: k => { attrs.delete(k); if (k === 'data-theme-switching') seenSwitching.push('remove'); },
+      style: { setProperty: () => {}, removeProperty: () => {} },
+    };
+    const document = {
+      get hidden() { return hidden; },
+      documentElement: root,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+      dispatchEvent: () => {},
+    };
+    const storage = {
+      getItem: k => { if (denied) throw new Error('blocked'); return values.get(k) || null; },
+      setItem: (k, v) => { if (denied) throw new Error('blocked'); values.set(k, v); },
+    };
+    const requestAnimationFrame = fn => { const id = nextFrame++; frames.set(id, fn); return id; };
+    const cancelAnimationFrame = id => { frames.delete(id); };
+    const window = { matchMedia: () => ({ matches: matchesDark }), addEventListener: () => {}, getComputedStyle: () => ({ color: 'rgb(0, 0, 0)' }) };
+    vm.runInNewContext(source, { document, window, localStorage: storage, requestAnimationFrame, cancelAnimationFrame, CustomEvent: class { constructor(type, opts) { this.type = type; this.detail = opts.detail; } } });
+
+    assert.equal(root.dataset.theme, serverTheme, `must preserve server data-theme=${serverTheme} (modeOnly=${modeOnlyFlag}, matchesDark=${matchesDark}, denied=${denied})`);
+    assert.equal(window.ElyTheme.current().mode, serverTheme);
+    assert.equal(window.ElyTheme.current().preference, serverTheme);
+
+    // Rapid consecutive toggles cancel the earlier rAF so only the latest clears data-theme-switching
+    const next = serverTheme === 'light' ? 'dark' : 'light';
+    window.ElyTheme.apply('ely', next);
+    assert.equal(attrs.has('data-theme-switching'), true);
+    window.ElyTheme.apply('ely', serverTheme);
+    assert.equal(frames.size, 1, 'prior rAF must be cancelled on rapid apply');
+    [...frames.values()].forEach(fn => fn());
+    assert.equal(attrs.has('data-theme-switching'), false, 'data-theme-switching removed after final rAF');
+
+    // Background tab (document.hidden = true) clears data-theme-switching immediately without stalling on paused rAF
+    hidden = true;
+    frames.clear();
+    window.ElyTheme.apply('ely', next);
+    assert.equal(frames.size, 0, 'hidden tab must not queue paused rAF');
+    assert.equal(attrs.has('data-theme-switching'), false, 'hidden tab must clear data-theme-switching immediately');
+  }
+}
+console.log('Theme #81-#84 and #196 enhancements passed.');
