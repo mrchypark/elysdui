@@ -72,13 +72,25 @@
         window.addEventListener('resize', repositionMenus);
         menuEventsReady = true;
       }
+      let openSeq = 0;
+      let suppressRestoreFocus = false;
       popup.addEventListener('beforetoggle', event => {
         if (event.newState === 'open') positionMenu(popup, trigger);
+        if (event.newState === 'open') { openSeq++; suppressRestoreFocus = false; }
       });
-      const items = () => [...popup.querySelectorAll('[role="menuitem"]')].filter(item => !item.disabled);
+      const items = () => [...popup.querySelectorAll('[role="menuitem"]')].filter(item => !item.disabled).filter(item => !item.matches?.(':disabled') && item.getAttribute?.('aria-disabled') !== 'true');
+      const isDisabled = item => Boolean(item.disabled || item.matches?.(':disabled') || item.getAttribute?.('aria-disabled') === 'true');
       popup.addEventListener('toggle', event => {
         trigger.setAttribute('aria-expanded', String(event.newState === 'open'));
-        if (event.newState === 'open') items()[0]?.focus(); else trigger.focus();
+        if (event.newState === 'open') {
+          items()[0]?.focus();
+        } else {
+          const skip = suppressRestoreFocus;
+          suppressRestoreFocus = false;
+          if (!skip && (popup.contains(document.activeElement) || document.activeElement === document.body)) {
+            trigger.focus();
+          }
+        }
       });
       popup.addEventListener('keydown', event => {
         const options = items(), current = options.indexOf(document.activeElement); let next;
@@ -89,9 +101,26 @@
         if (next !== undefined) { event.preventDefault(); options[next]?.focus(); }
       });
       popup.addEventListener('click', event => {
-        const item = event.target.closest('[role="menuitem"]'); if (!item || item.disabled) return;
+        const item = event.target.closest('[role="menuitem"]');
+        if (!item || item.closest('[popover]') !== popup) return;
+        if (isDisabled(item)) { event.preventDefault(); return; }
         root.dispatchEvent(new CustomEvent('ui:select', {bubbles:true, detail:{value:item.value || item.getAttribute('href')}}));
-        popup.hidePopover();
+        if (event.defaultPrevented) return;
+        const isSubmit = (item.tagName === 'BUTTON' || item.tagName === 'INPUT') && (item.type === 'submit' || item.type === 'image') && Boolean(item.form || (!item.hasAttribute?.('form') && item.closest?.('form')));
+        const isLink = item.matches?.('a[href]');
+        const isHTMX = ['hx-get','hx-post','hx-put','hx-patch','hx-delete','hx-query','hx-action'].some(a => item.hasAttribute?.(a) || item.hasAttribute?.('data-' + a));
+        if (isLink) {
+          const modified = Boolean(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || (typeof event.button === 'number' && event.button !== 0));
+          const linkTarget = (item.getAttribute('target') || '').toLowerCase();
+          if (modified || (linkTarget && linkTarget !== '_self')) return;
+          if ((item.getAttribute('href') || '').startsWith('#')) suppressRestoreFocus = true;
+        }
+        if (isSubmit || isLink || isHTMX) {
+          const seq = openSeq;
+          setTimeout(() => { if (seq === openSeq && popup.isConnected && popup.matches?.(':popover-open')) popup.hidePopover(); }, 0);
+        } else {
+          popup.hidePopover();
+        }
       });
     });
     document.querySelectorAll('[data-ui-component="calendar"]').forEach(root => {

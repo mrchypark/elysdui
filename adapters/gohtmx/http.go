@@ -397,7 +397,9 @@ func (h *Handler) page(w http.ResponseWriter, r *http.Request, principal, csrf s
 		return
 	}
 	var b bytes.Buffer
-	b.WriteString("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>")
+	b.WriteString("<!doctype html><html lang=\"")
+	b.WriteString(html.EscapeString(h.plan.Locale()))
+	b.WriteString("\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>")
 	b.WriteString(html.EscapeString(frag.Title))
 	b.WriteString("</title>")
 	if err := frag.Assets.Render(&b); err != nil {

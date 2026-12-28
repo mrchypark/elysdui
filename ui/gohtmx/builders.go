@@ -466,14 +466,14 @@ type AppInspectorArgs struct {
 
 // DiffRowArgs configures a single row in DiffArgs.
 type DiffRowArgs struct {
-	ID, Class, Label, Status, Before, After     string
-	BeforeClass, AfterClass                     string
-	BeforeBody, AfterBody                       template.HTML
-	ExcludeName, ExcludeValue, ExcludeLabel     string
-	ExcludeChecked                              bool
-	Attrs                                       map[string]string
-	Locale                                      string
-	I18n, Labels                                map[string]string
+	ID, Class, Label, Status, Layout, Before, After string
+	BeforeClass, AfterClass                         string
+	BeforeBody, AfterBody                           template.HTML
+	ExcludeName, ExcludeValue, ExcludeLabel         string
+	ExcludeChecked                                  bool
+	Attrs                                           map[string]string
+	Locale                                          string
+	I18n, Labels                                    map[string]string
 }
 
 // DiffArgs configures the "diff" pattern template.
@@ -511,9 +511,9 @@ type DescriptionListArgs struct {
 
 // ActionBarArgs configures the "action-bar" / "sticky-footer" template.
 type ActionBarArgs struct {
-	ID, Class, Summary, Note, Content     string
-	Leading, Trailing, Actions, Body      template.HTML
-	Attrs                                 map[string]string
+	ID, Class, Summary, Note, Content            string
+	Leading, SummaryBody, Trailing, Actions, Body template.HTML
+	Attrs                                        map[string]string
 }
 
 // PageContainerArgs configures the "page-container" layout template.

@@ -680,6 +680,13 @@ register('interaction', (root, registerCleanup, ownerContext) => {
   let paletteNavigationActive = true;
   const dialogOpeners = new Map();
   const dialogFocusFrames = new Map();
+  const dialogOpenSeq = new WeakMap();
+  const bumpDialogSeq = dialog => {
+    if (!dialog) return 0;
+    const next = (dialogOpenSeq.get(dialog) || 0) + 1;
+    dialogOpenSeq.set(dialog, next);
+    return next;
+  };
   const restoreDialogFocus = (dialog, ownedFocus = false) => {
     // close events are queued: an earlier close must not consume a new opener.
     if (dialog.open) return;
@@ -707,12 +714,14 @@ register('interaction', (root, registerCleanup, ownerContext) => {
     dialogFocusFrames.forEach(cancelAnimationFrame);
     dialogFocusFrames.clear(); dialogOpeners.clear();
   });
-  const closeDialog = dialog => {
+  const closeDialog = (dialog, restoreFocus = true) => {
     if (!dialog) return;
+    bumpDialogSeq(dialog);
     const ownedFocus = dialog.contains(document.activeElement);
     if (dialog.open) dialog.close();
     else dialog.hidden = true;
-    restoreDialogFocus(dialog, ownedFocus);
+    if (restoreFocus) restoreDialogFocus(dialog, ownedFocus);
+    else dialogOpeners.delete(dialog);
   };
   const activateCommandPalette = (event, option) => {
     const dialog = closest(root, option, 'dialog[data-interaction-palette]');
@@ -950,6 +959,7 @@ register('interaction', (root, registerCleanup, ownerContext) => {
       return;
     }
     const anchor = target?.closest('[data-interaction-anchor]');
+    const paletteLink = closest(root, event.target, 'a[href][data-interaction-palette-option]');
     if (target?.matches('.ely-interaction__pie')) {
       const bounds = target.getBoundingClientRect();
       const x = event.clientX - bounds.left - 124, y = event.clientY - bounds.top - 124;
@@ -958,7 +968,8 @@ register('interaction', (root, registerCleanup, ownerContext) => {
       else items[Math.round((Math.atan2(y, x) + Math.PI / 2 + 2 * Math.PI) / (2 * Math.PI) * items.length) % items.length]?.click();
       return;
     }
-    if ((!button || button.disabled) && !anchor) return;
+    if ((!button || button.disabled) && !anchor && !paletteLink) return;
+    if (paletteLink?.getAttribute('aria-disabled') === 'true') { event.preventDefault(); return; }
     if (loadingFamily.click(event) || sourceFamily.click(event)) return;
     const tourOpen = target?.closest('[data-interaction-tour-open]');
     if (tourOpen) {
@@ -1291,17 +1302,57 @@ register('interaction', (root, registerCleanup, ownerContext) => {
       return;
     }
     const opener = target?.closest('[data-interaction-dialog]');
-    if (opener) { const dialog = root.querySelector(`#${CSS.escape(opener.dataset.interactionDialog)}`); if (dialog) dialogOpeners.set(dialog, opener); if (dialog?.showModal && !dialog.open) dialog.showModal(); else if (dialog && !dialog.open) dialog.hidden = false; (dialog?.querySelector('input:not(:disabled)') || dialog?.querySelector('[data-ely-action]:not(:disabled), [data-interaction-close]:not(:disabled)'))?.focus(); return; }
+    if (opener) { const dialog = root.querySelector(`#${CSS.escape(opener.dataset.interactionDialog)}`); if (dialog) { dialogOpeners.set(dialog, opener); bumpDialogSeq(dialog); } if (dialog?.showModal && !dialog.open) dialog.showModal(); else if (dialog && !dialog.open) dialog.hidden = false; (dialog?.querySelector('input:not(:disabled)') || dialog?.querySelector('[data-ely-action]:not(:disabled), [data-interaction-close]:not(:disabled)'))?.focus(); return; }
     const ownedPaletteOption = closest(root, event.target, '[data-interaction-palette-action]');
-    if (ownedPaletteOption) { activateCommandPalette(event, ownedPaletteOption); return; }
-    if (target?.closest('[data-interaction-palette-action]')) return;
-    const paletteOption = target?.closest('[data-interaction-palette-option]');
+    if (ownedPaletteOption && !ownedPaletteOption.matches?.('a[href]')) { activateCommandPalette(event, ownedPaletteOption); return; }
+    if (target?.closest('[data-interaction-palette-action]') && !ownedPaletteOption) return;
+    const paletteOption = closest(root, event.target, '[data-interaction-palette-option]');
     if (paletteOption) {
+      const dialog = paletteOption.closest('dialog');
       const results = paletteOption.closest('[data-interaction-palette-results]');
-      results?.querySelectorAll('[data-interaction-palette-option]').forEach(option => option.setAttribute('aria-selected', String(option === paletteOption)));
-      syncCommandPalette(paletteOption.closest('[data-interaction-palette]'), paletteOption);
-      change(root, {name: 'palette', value: paletteOption.value, selected: true});
-      closeDialog(paletteOption.closest('dialog'));
+      const link = paletteOption.matches?.('a[href]') ? paletteOption : null;
+      const value = paletteOption.value || paletteOption.dataset?.value || link?.getAttribute('href') || '';
+      if (ownedPaletteOption && link) {
+        const owns = ownerContext?.captureOwner();
+        const query = dialog?.querySelector('[data-interaction-filter]');
+        const current = () => owns?.() && paletteNavigationActive && root.dataset.elyReady === 'true' &&
+          root.id === paletteNavigationOwner.id && root.dataset.elyComponent === paletteNavigationOwner.component &&
+          root.dataset.elyFamily === 'interaction' && root.dataset.elyKind === 'CommandPalette' && root.dataset.elyDisabled !== 'true' &&
+          dialog?.isConnected && dialog.open && dialog.closest('[data-ely-family]') === root &&
+          results?.isConnected && dialog.querySelector('[data-interaction-palette-results]') === results &&
+          query?.isConnected && !query.disabled && query.closest('[data-ely-family]') === root &&
+          dialog.querySelector('[data-interaction-filter]') === query &&
+          paletteOption.isConnected && paletteOption.closest('[data-ely-family]') === root &&
+          paletteOption.closest('[data-interaction-palette-results]') === results && paletteOption.closest('dialog') === dialog &&
+          paletteOption.getAttribute('aria-disabled') !== 'true' && !paletteOption.closest('[hidden]');
+        if (!current()) { event.preventDefault(); return; }
+        results.querySelectorAll('[data-interaction-palette-option]').forEach(option => {
+          if (option.closest('[data-ely-family]') === root) option.setAttribute('aria-selected', String(option === paletteOption));
+        });
+        syncCommandPalette(dialog, paletteOption);
+        if (ownedPaletteOption.dataset.elyAction) {
+          if (!emit(root, ownedPaletteOption.dataset.elyAction, {value, formData: null, values: []})) event.preventDefault();
+        }
+        if (!current()) return;
+      } else {
+        results?.querySelectorAll('[data-interaction-palette-option]').forEach(option => {
+          if (option.closest('[data-ely-family]') === root) option.setAttribute('aria-selected', String(option === paletteOption));
+        });
+        syncCommandPalette(paletteOption.closest('[data-interaction-palette]'), paletteOption);
+      }
+      if (event.defaultPrevented) return;
+      change(root, {name: 'palette', value, selected: true});
+      if (link) {
+        const modified = Boolean(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || (typeof event.button === 'number' && event.button !== 0));
+        const linkTarget = (link.getAttribute('target') || '').toLowerCase();
+        if (!modified && (!linkTarget || linkTarget === '_self')) {
+          const seq = dialogOpenSeq.get(dialog) || 0;
+          const isHash = (link.getAttribute('href') || '').startsWith('#');
+          later(() => { if ((dialogOpenSeq.get(dialog) || 0) === seq && dialog?.isConnected && dialog.open) closeDialog(dialog, !isHash); }, 0);
+        }
+      } else {
+        closeDialog(dialog);
+      }
       return;
     }
     if (target?.closest('[data-interaction-step]')) {
@@ -1576,7 +1627,20 @@ register('interaction', (root, registerCleanup, ownerContext) => {
       const options = [...palette.querySelectorAll('[data-interaction-palette-option]:not(:disabled):not([hidden]):not([aria-disabled="true"])')].filter(option => !option.closest('li')?.hidden);
       if (!options.length) return;
       const selected = options.findIndex(option => option.getAttribute('aria-selected') === 'true');
-      if (event.key === 'Enter') { event.preventDefault(); (document.activeElement?.closest('[data-interaction-palette-option]') || options[Math.max(selected, 0)])?.click(); return; }
+      if (event.key === 'Enter') {
+        if (event.isComposing || event.keyCode === 229) return;
+        const focusedOption = document.activeElement?.closest('[data-interaction-palette-option]');
+        if (focusedOption) {
+          if (!options.includes(focusedOption)) { event.preventDefault(); return; }
+          if (focusedOption.matches?.('a[href]') && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
+          event.preventDefault();
+          focusedOption.click();
+          return;
+        }
+        event.preventDefault();
+        options[Math.max(selected, 0)]?.click();
+        return;
+      }
       event.preventDefault();
       const focusIndex = options.indexOf(document.activeElement?.closest('[data-interaction-palette-option]'));
       const base = focusIndex >= 0 ? focusIndex : Math.max(selected, 0);

@@ -284,6 +284,12 @@ func (p *Plan) resolveNativeNode(node *compiledNode, scope resolveScope, budget 
 			}
 			props[key] = normalized
 		}
+		if node.definition.Name == "input" {
+			if visible, ok := props["visibleLabel"].(bool); ok && !visible {
+				return fmt.Errorf("%w: input visibleLabel=false", ErrUnsupportedNative)
+			}
+			delete(props, "visibleLabel")
+		}
 		if node.definition.Name == "checkbox" || node.definition.Name == "select" {
 			if props["label"] == "" {
 				return fmt.Errorf("%w: selection control label is empty", ErrUnsupportedNative)

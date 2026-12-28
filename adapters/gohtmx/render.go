@@ -92,9 +92,19 @@ type Plan struct {
 	templates        *template.Template
 	definitions      map[string]Definition
 	families, assets []string
+	locale           string
 }
 
 func (p *Plan) Families() []string { return append([]string(nil), p.families...) }
+
+// Locale returns the BCP-47 language tag configured on the registry (or "en"
+// when unset).
+func (p *Plan) Locale() string {
+	if p == nil || p.locale == "" {
+		return "en"
+	}
+	return p.locale
+}
 
 // Render renders only screen markup. Call RenderAssets once in the document
 // head; partial responses must never execute or duplicate loader scripts.
