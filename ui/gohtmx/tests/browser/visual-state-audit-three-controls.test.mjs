@@ -83,8 +83,16 @@ test('StatusSelect explicitly models its focus-only Update with real bounded Tab
   assert.match(css,/:is\(\.ely-project-update,\.ely-project-add,\.ely-project-move\)\{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset\(50%\)\}/);
   assert.match(css,/:is\(\.ely-project-update,\.ely-project-add,\.ely-project-move\):focus-visible\{position:static;width:auto;height:auto;clip-path:none;padding:4px 8px\}/);
   // Date fill itself dispatches input/change and focuses due before the separate Tab action.
-  const require=createRequire(import.meta.url),{source:injected}=require(join(dirname(require.resolve('playwright-core/package.json')),'lib/generated/injectedScriptSource.js'));
-  const fill=injected.slice(injected.indexOf('const kInputTypesToSetValue'),injected.indexOf('throw this.createStacklessError("Malformed value")')+650);
+  const require=createRequire(import.meta.url),pwDir=dirname(require.resolve('playwright-core/package.json'));
+  let injected;
+  try{({source:injected}=require(join(pwDir,'lib/generated/injectedScriptSource.js')));}
+  catch(err){if(err?.code!=='MODULE_NOT_FOUND'&&err?.code!=='ERR_PACKAGE_PATH_NOT_EXPORTED')throw err;injected=await readFile(require.resolve('playwright-core/lib/coreBundle'),'utf8');}
+  const fillStart=injected.indexOf('const kInputTypesToSetValue');
+  assert(fillStart>=0,'playwright-core fill implementation must be inspectable');
+  const malformedIdx=injected.indexOf('throw this.createStacklessError("Malformed value")',fillStart);
+  const nonInputIdx=injected.indexOf('Element is not an <input>',fillStart);
+  const fillEnd=malformedIdx>fillStart&&(nonInputIdx<0||malformedIdx<nonInputIdx)?malformedIdx+650:(nonInputIdx>fillStart?nonInputIdx:fillStart+1200);
+  const fill=injected.slice(fillStart,fillEnd);
   assert.match(fill,/new Set\(\["color", "date"/);assert.match(fill,/input.focus\(\)/);assert.match(fill,/new Event\("input"/);assert.match(fill,/new Event\("change"/);
   const action=driver.match(/await runStep\('reveal-update',async\(\)=>\{([\s\S]*?)\},async\(\)=>\{await checkForm/)[1];
   assert(!/\.focus\(|requestSubmit|\.click\(|force:/.test(action));
