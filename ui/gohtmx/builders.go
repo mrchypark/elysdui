@@ -632,12 +632,15 @@ type StatusDotArgs struct {
 }
 
 // NavTreeItem configures a navigation item in NavTreeArgs.
+// Attrs are attached to the interactive link/label element; ItemAttrs are
+// attached to the outer <li> container.
 type NavTreeItem struct {
 	ID, Class, Label, Href, Count string
 	Depth, Indent                 int
 	Current, Disabled             bool
 	Trailing, Body                template.HTML
 	Attrs                         map[string]string
+	ItemAttrs                     map[string]string
 }
 
 // NavTreeGroup configures a collapsible group or section caption in NavTreeArgs.
