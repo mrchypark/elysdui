@@ -970,6 +970,28 @@ register('interaction', (root, registerCleanup, ownerContext) => {
     }
     if ((!button || button.disabled) && !anchor && !paletteLink) return;
     if (paletteLink?.getAttribute('aria-disabled') === 'true') { event.preventDefault(); return; }
+    const paletteFilterTab = closest(root, event.target, '[data-interaction-palette-filter-tab]');
+    if (paletteFilterTab) {
+      const dialog = paletteFilterTab.closest('dialog[data-interaction-palette]');
+      const form = paletteFilterTab.closest('form');
+      if (dialog && form) {
+        form.querySelectorAll('[data-interaction-palette-filter-tab]').forEach(tab => {
+          tab.setAttribute('aria-selected', String(tab === paletteFilterTab));
+        });
+        const hiddenField = form.querySelector('[data-interaction-palette-filter-value]');
+        const val = paletteFilterTab.value || '';
+        if (hiddenField) hiddenField.value = val;
+        const field = form.querySelector('[data-interaction-filter]');
+        if (field) {
+          field.focus({preventScroll: true});
+          if (field.hasAttribute('data-interaction-remote-search')) {
+            field.dispatchEvent(new Event('search', {bubbles: true}));
+          }
+        }
+        change(root, {name: 'palette-filter', value: val});
+      }
+      return;
+    }
     if (loadingFamily.click(event) || sourceFamily.click(event)) return;
     const tourOpen = target?.closest('[data-interaction-tour-open]');
     if (tourOpen) {
@@ -2046,8 +2068,21 @@ register('interaction', (root, registerCleanup, ownerContext) => {
     const navigation = trigger.closest('.ely-interaction__navigation-menu');
     if (navigation?.querySelector('[data-interaction-menu][aria-expanded="true"]')) { close(); menu(root, trigger.dataset.interactionMenu, true); }
   };
+  const palettePointerMove = event => {
+    const option = closest(root, event.target, '[data-interaction-palette-results] [data-interaction-palette-option]');
+    if (!option || option.disabled || option.getAttribute('aria-disabled') === 'true' || option.closest('li')?.hidden) return;
+    if (option.getAttribute('aria-selected') === 'true') return;
+    const results = option.closest('[data-interaction-palette-results]');
+    if (!results) return;
+    results.querySelectorAll('[data-interaction-palette-option]').forEach(row => {
+      if (row.closest('[data-ely-family]') === root) row.setAttribute('aria-selected', String(row === option));
+    });
+    const dialog = option.closest('dialog[data-interaction-palette]');
+    if (dialog) syncCommandPalette(dialog, option, false);
+  };
   const menuPointerMove = event => {
     if (closest(root, event.target, '.ely-interaction--menus .ely-interaction__menu-row')) pointerover(event);
+    else palettePointerMove(event);
   };
   root.querySelectorAll('[data-interaction-search-menu] [data-interaction-filter]').forEach(field => input({target: field}));
   root.querySelectorAll('.ely-interaction__pie').forEach(pie => {

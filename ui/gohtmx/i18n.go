@@ -9,6 +9,9 @@ import (
 
 var koreanLabels = map[string]string{
 		"close":               "닫기",
+		"palette_move":        "이동",
+		"palette_open":        "열기",
+		"palette_filter":      "필터",
 		"close_inspector":     "인스펙터 닫기",
 		"cancel":              "취소",
 		"confirm":             "확인",
@@ -95,6 +98,9 @@ var koreanLabels = map[string]string{
 
 var chineseLabels = map[string]string{
 	"close":               "关闭",
+	"palette_move":        "移动",
+	"palette_open":        "打开",
+	"palette_filter":      "筛选",
 	"close_inspector":     "关闭检查器",
 	"cancel":              "取消",
 	"confirm":             "确认",
