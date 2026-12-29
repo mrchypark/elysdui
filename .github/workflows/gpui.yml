@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   host-tests:
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: adapters/gpui
@@ -40,7 +40,7 @@ jobs:
       - run: rustup run 1.100.1 cargo test --locked --lib
       - run: python3 examples/ios_validation/run_rust_validation.py --report "$RUNNER_TEMP/gpui.json"
   api-audit:
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: adapters/gpui
