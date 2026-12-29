@@ -98,13 +98,14 @@ func actionManifest() (map[string]any, error) {
 	add("assets/basic-audit.css", []byte(fixtureCSS))
 	add("assets/basic-audit-actions.css", []byte(actionCSS))
 	add("assets/basic-audit-actions.js", []byte(actionJS))
-	return map[string]any{"basicNames": sduicatalogue.BasicNames(), "cases": rows[:48], "variants": rows[48:], "assetHashes": hashes}, nil
+	base := len(sduicatalogue.BasicNames())
+	return map[string]any{"basicNames": sduicatalogue.BasicNames(), "cases": rows[:base], "variants": rows[base:], "assetHashes": hashes}, nil
 }
 
 func inventory() ([]basicCase, error) {
 	fixtures, names := sduicatalogue.BasicFixtures(), sduicatalogue.BasicNames()
-	if len(fixtures) != 48 || len(names) != 48 {
-		return nil, fmt.Errorf("expected exactly48 basic fixtures")
+	if len(fixtures) != len(names) || len(names) == 0 {
+		return nil, fmt.Errorf("basic fixture count mismatch: fixtures=%d names=%d", len(fixtures), len(names))
 	}
 	result := make([]basicCase, 0, len(fixtures))
 	seen := map[string]bool{}
@@ -246,7 +247,8 @@ func actionMatrix(revision string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, c := range variants[48:] {
+	base := len(sduicatalogue.BasicNames())
+	for _, c := range variants[base:] {
 		row := map[string]any{}
 		for k, v := range rows[0] {
 			row[k] = v

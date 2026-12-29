@@ -477,20 +477,36 @@ impl CatalogueView {
                         }),
                 );
                 if open {
-                    box_el = box_el.child(
-                        Sheet::new(eid, Place::Bottom, title, move |_, cx| {
-                            let _ = v_close.update(cx, |this, cx| {
-                                this.trigger_event(
-                                    &sk_close,
-                                    &ntype_close,
-                                    "change",
-                                    json!(false),
-                                    cx,
-                                );
-                            });
-                        })
-                        .child(Paragraph::new(body)),
-                    );
+                    let place = match prop_str(node, "side")
+                        .map(|s| s.to_ascii_lowercase())
+                        .as_deref()
+                    {
+                        Some("left") => Place::Left,
+                        Some("right") => Place::Right,
+                        Some("top") => Place::Top,
+                        Some("bottom") => Place::Bottom,
+                        _ => Place::Bottom,
+                    };
+                    let mut sheet = Sheet::new(eid.clone(), place, title, move |_, cx| {
+                        let _ = v_close.update(cx, |this, cx| {
+                            this.trigger_event(&sk_close, &ntype_close, "change", json!(false), cx);
+                        });
+                    });
+                    let mut has_children = false;
+                    if let Some(items) = node.slots.get("body") {
+                        for child in items {
+                            has_children = true;
+                            sheet = sheet.child(self.render_node(child, &eid, window, cx, view));
+                        }
+                    }
+                    for child in &node.children {
+                        has_children = true;
+                        sheet = sheet.child(self.render_node(child, &eid, window, cx, view));
+                    }
+                    if !has_children || !body.is_empty() {
+                        sheet = sheet.child(Paragraph::new(body));
+                    }
+                    box_el = box_el.child(sheet);
                 }
                 box_el.into_any_element()
             }

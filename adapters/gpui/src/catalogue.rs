@@ -23,30 +23,32 @@ use ely_gpui_component::{
     data_display::{
         Avatar, AvatarGroup, Badge, BeforeAfter, Carousel, Comparison, DescriptionList, Gauge,
         KpiCard, Meter, Presence, PropertyGrid, PropertyGroup, QrCode, Sparkline, Stars, Statistic,
-        Tag, Timeline, TimelineItem, Tone, UsageBar,
+        StatusDot, Tag, Timeline, TimelineItem, Tone, UsageBar,
     },
     feedback::{Alert, Banner, Callout, ConfirmationCard, EmptyState, SaveState, SavingIndicator},
     forms::{
-        Calendar, Checkbox, Choice, ChoiceChips, CodeInput, ColorPicker, ColorSwatch, Combobox,
-        DatePicker, DropZone, Form, FormField, FormLabel, HotkeyInput, InlineForm, Input,
-        InputEvent, JsonInput, KeyValueInput, ListBox, MultiSelect, NumberInput, PasswordInput,
-        PathInput, PinInput, Radio, RadioGroup, RangeSlider, Rating, SearchInput, Select,
-        SignaturePad, Slider, Stepper, Stroke, Switch, TagInput, TextInput,
+        Calendar, Checkbox, CheckboxCard, Choice, ChoiceChips, CodeInput, ColorPicker, ColorSwatch,
+        Combobox, DatePicker, DropZone, Form, FormField, FormGrid, FormLabel, HotkeyInput,
+        InlineForm, Input, InputAddon, InputEvent, InputGroup, JsonInput, KeyValueInput, ListBox,
+        MultiSelect, NumberInput, PasswordInput, PathInput, PinInput, Radio, RadioCard, RadioGroup,
+        RangeSlider, Rating, SearchInput, Select, SignaturePad, Slider, Stepper, Stroke, Switch,
+        TagInput, TextInput,
     },
     layout::{
-        Accordion, AccordionItem, AppShell, Card, CardHeader, MasterDetail, Sheet, Sidebar,
-        SimpleGrid, SplitPane, h_stack, v_stack,
+        Accordion, AccordionItem, AppShell, Card, CardHeader, Container, FilterBar, MasterDetail,
+        PageHeader, Sheet, Sidebar, SimpleGrid, SplitPane, h_stack, v_stack,
     },
     lists::{Tree, TreeNode, TreeSelect},
     misc::{Calculator, Clock, Poll, Stopwatch},
-    motion::{ProgressBar, ProgressRing, SkeletonText, Spinner},
+    motion::{ProgressBar, ProgressRing, Skeleton, SkeletonText, Spinner, SpinnerStyle},
     navigation::{BackForwardNavigation, Breadcrumb, Crumb, Pagination, Steps, Wizard},
+    overlays::ConfirmDialog,
     primitives::{Divider, IconName, Place, Severity},
     project::{KanbanBoard, KanbanCard, KanbanColumn, Priority, PriorityIndicator},
     shell::{StatusBar, StatusBarItem, TabBar, TitleBar, WindowTab},
     tables::{Cell, Column, DataTable, FilterRule, Row, TableToolbar, Test as TableTest},
     terminal::AnsiText,
-    theme::{ActiveTheme, AvatarSize, ControlSize, TextSize},
+    theme::{ActiveTheme, AvatarSize, ContainerSize, ControlSize, IconSize, TextSize},
     typography::{
         AnimatedNumber, Blockquote, Caption, Code, Emoji, Heading, Highlight, Kbd, KbdCombo, Label,
         Latex, Link, Overline, Paragraph, SelectableText, Subtitle, Title,
@@ -2920,8 +2922,8 @@ pub(crate) fn parse_tree_nodes(items: &[Value]) -> Vec<TreeNode> {
 }
 
 mod advanced;
-pub mod host;
 mod charts;
+pub mod host;
 pub(crate) mod native;
 pub(crate) use charts::render_ely_chart;
 

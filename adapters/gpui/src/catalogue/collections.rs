@@ -55,6 +55,7 @@ impl CatalogueView {
                 | "basic/segmented-control"
                 | "basic/selectable-card"
                 | "basic/selectable-card-group"
+                | "basic/skeleton"
                 | "basic/spinner"
                 | "basic/avatar-group"
                 | "basic/status-dot"
@@ -639,6 +640,16 @@ impl CatalogueView {
                     .into_any_element()
             }
             "basic/page-container" => {
+                let width_prop = prop_str(node, "width")
+                    .or_else(|| prop_str(node, "size"))
+                    .map(|s| s.to_ascii_lowercase());
+                let size = match width_prop.as_deref() {
+                    Some("narrow" | "sm") => Some(ContainerSize::Sm),
+                    Some("standard" | "md") => Some(ContainerSize::Md),
+                    Some("wide" | "lg" | "xl") => Some(ContainerSize::Lg),
+                    Some("full") => None,
+                    _ => Some(ContainerSize::Md),
+                };
                 let mut col = v_stack().gap_4().w_full();
                 for slot in ["body", "content"] {
                     if let Some(items) = node.slots.get(slot) {
@@ -650,87 +661,687 @@ impl CatalogueView {
                 for child in &node.children {
                     col = col.child(self.render_node(child, &eid, window, cx, view));
                 }
-                col.into_any_element()
+                let inner = match size {
+                    Some(sz) => Container::new(sz).child(col).into_any_element(),
+                    None => col.into_any_element(),
+                };
+                div()
+                    .debug_selector({
+                        let id = node.id.clone();
+                        move || format!("cat-page-container-{id}")
+                    })
+                    .w_full()
+                    .child(inner)
+                    .into_any_element()
             }
             "basic/page-header" => {
-                let mut col = v_stack().gap_2().w_full();
-                let title = best_title(node);
-                if !title.is_empty() {
-                    col = col.child(CardHeader::new(title));
+                let mut header = PageHeader::new(best_title(node));
+                if let Some(items) = node.slots.get("badge") {
+                    for child in items {
+                        header = header.badge(self.render_node(child, &eid, window, cx, view));
+                    }
+                } else if let Some(badge) = prop_str(node, "badge")
+                    && !badge.is_empty()
+                {
+                    header = header.badge(Badge::new(badge));
                 }
-                for slot in ["badge", "meta", "actions", "tabs"] {
+                if let Some(items) = node.slots.get("meta") {
+                    for child in items {
+                        header = header.meta(self.render_node(child, &eid, window, cx, view));
+                    }
+                } else if let Some(meta) = prop_str(node, "meta")
+                    .or_else(|| prop_str(node, "subtitle"))
+                    .or_else(|| prop_str(node, "description"))
+                    && !meta.is_empty()
+                {
+                    header = header.meta(meta);
+                }
+                if let Some(items) = node.slots.get("actions") {
+                    for child in items {
+                        header = header.action(self.render_node(child, &eid, window, cx, view));
+                    }
+                }
+                if let Some(items) = node.slots.get("tabs") {
+                    for child in items {
+                        header = header.tabs(self.render_node(child, &eid, window, cx, view));
+                    }
+                }
+                let mut wrap = div()
+                    .debug_selector({
+                        let id = node.id.clone();
+                        move || format!("cat-page-header-{id}")
+                    })
+                    .w_full()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(header);
+                for child in &node.children {
+                    wrap = wrap.child(self.render_node(child, &eid, window, cx, view));
+                }
+                wrap.into_any_element()
+            }
+            "basic/filter-bar" => {
+                let mut bar = FilterBar::new();
+                if let Some(items) = node.slots.get("body") {
+                    for child in items {
+                        bar = bar.child(self.render_node(child, &eid, window, cx, view));
+                    }
+                }
+                for child in &node.children {
+                    bar = bar.child(self.render_node(child, &eid, window, cx, view));
+                }
+                if let Some(items) = node.slots.get("actions") {
+                    for child in items {
+                        bar = bar.action(self.render_node(child, &eid, window, cx, view));
+                    }
+                }
+                div()
+                    .debug_selector({
+                        let id = node.id.clone();
+                        move || format!("cat-filter-bar-{id}")
+                    })
+                    .w_full()
+                    .child(bar)
+                    .into_any_element()
+            }
+            "basic/form-grid" => {
+                let columns = node
+                    .props
+                    .get("columns")
+                    .and_then(|v| {
+                        v.as_u64()
+                            .map(|n| n as usize)
+                            .or_else(|| v.as_str().and_then(|s| s.parse::<usize>().ok()))
+                    })
+                    .unwrap_or(1);
+                let mut grid = FormGrid::new().columns(columns);
+                if let Some(items) = node.slots.get("body") {
+                    for child in items {
+                        grid = grid.child(self.render_node(child, &eid, window, cx, view));
+                    }
+                }
+                for child in &node.children {
+                    grid = grid.child(self.render_node(child, &eid, window, cx, view));
+                }
+                if let Some(items) = node.slots.get("actions") {
+                    for child in items {
+                        grid = grid.action(self.render_node(child, &eid, window, cx, view));
+                    }
+                }
+                div()
+                    .debug_selector({
+                        let id = node.id.clone();
+                        move || format!("cat-form-grid-{id}")
+                    })
+                    .w_full()
+                    .child(grid)
+                    .into_any_element()
+            }
+            "basic/alert-dialog" => {
+                let disabled = prop_disabled(node);
+                let title = non_empty_or(&best_title(node), "Confirm");
+                let body = prop_str(node, "description")
+                    .or_else(|| best_body(node))
+                    .unwrap_or_default();
+                let confirm_label = prop_str(node, "confirmLabel")
+                    .or_else(|| prop_str(node, "actionLabel"))
+                    .unwrap_or_else(|| "Confirm".into());
+                let destructive = !matches!(
+                    prop_str(node, "confirmVariant")
+                        .map(|s| s.to_ascii_lowercase())
+                        .as_deref(),
+                    Some("primary" | "default" | "secondary" | "outline" | "ghost")
+                );
+                let open = self
+                    .values
+                    .get(&state_key)
+                    .and_then(Value::as_bool)
+                    .or_else(|| node.props.get("open").and_then(Value::as_bool));
+                let v_ok = view.clone();
+                let v_cancel = view.clone();
+                let nid_ok = node.id.clone();
+                let nid_cancel = node.id.clone();
+                let sk_close = state_key.clone();
+                let ntype_ok = node.node_type.clone();
+                let ntype_cancel = node.node_type.clone();
+                if open == Some(true) {
+                    let mut dialog = ConfirmDialog::new(eid, title, body, move |_, cx| {
+                        let _ = v_cancel.update(cx, |this, cx| {
+                            this.trigger_event(
+                                &sk_close,
+                                &ntype_cancel,
+                                "change",
+                                json!(false),
+                                cx,
+                            );
+                        });
+                    })
+                    .confirm(confirm_label)
+                    .on_confirm(move |_, cx| {
+                        let _ = v_ok.update(cx, |this, cx| {
+                            this.trigger_event(
+                                &nid_ok,
+                                &ntype_ok,
+                                "ely:action",
+                                json!("confirm"),
+                                cx,
+                            );
+                        });
+                    });
+                    if destructive {
+                        dialog = dialog.destructive();
+                    }
+                    dialog.into_any_element()
+                } else {
+                    let mut card = ConfirmationCard::new(eid.clone(), title)
+                        .confirm(confirm_label)
+                        .disabled(disabled);
+                    if !body.is_empty() {
+                        card = card.body(body);
+                    }
+                    if destructive {
+                        card = card.destructive();
+                    }
+                    let mut wrap = v_stack().gap_2().child(
+                        div()
+                            .debug_selector({
+                                let id = node.id.clone();
+                                move || format!("cat-alert-dialog-{id}")
+                            })
+                            .child(
+                                card.on_confirm(move |_, cx| {
+                                    let _ = v_ok.update(cx, |this, cx| {
+                                        this.trigger_event(
+                                            &nid_ok,
+                                            &ntype_ok,
+                                            "ely:action",
+                                            json!("confirm"),
+                                            cx,
+                                        );
+                                    });
+                                })
+                                .on_cancel(move |_, cx| {
+                                    let _ = v_cancel.update(cx, |this, cx| {
+                                        this.trigger_event(
+                                            &nid_cancel,
+                                            &ntype_cancel,
+                                            "ely:action",
+                                            json!("cancel"),
+                                            cx,
+                                        );
+                                    });
+                                }),
+                            ),
+                    );
+                    for slot in ["body", "actions", "footer"] {
+                        if let Some(items) = node.slots.get(slot) {
+                            for child in items {
+                                wrap = wrap.child(self.render_node(child, &eid, window, cx, view));
+                            }
+                        }
+                    }
+                    for child in &node.children {
+                        wrap = wrap.child(self.render_node(child, &eid, window, cx, view));
+                    }
+                    wrap.into_any_element()
+                }
+            }
+            "basic/banner" => {
+                let dismissible = prop_bool(node, "dismissible");
+                if dismissible && self.values.get(&state_key) == Some(&Value::Bool(false)) {
+                    return Some(div().into_any_element());
+                }
+                let tone = prop_str(node, "variant")
+                    .or_else(|| prop_str(node, "tone"))
+                    .or_else(|| prop_str(node, "severity"))
+                    .unwrap_or_default()
+                    .to_ascii_lowercase();
+                let severity = match tone.as_str() {
+                    "error" | "destructive" | "danger" => Severity::Danger,
+                    "warning" => Severity::Warning,
+                    "success" | "approved" => Severity::Success,
+                    _ if prop_bool(node, "urgent") => Severity::Warning,
+                    _ => Severity::Info,
+                };
+                let title = best_title(node);
+                let body = prop_str(node, "content")
+                    .or_else(|| prop_str(node, "description"))
+                    .or_else(|| best_body(node))
+                    .unwrap_or_default();
+                let message = match (title.is_empty(), body.is_empty()) {
+                    (false, false) => format!("{title} — {body}"),
+                    (false, true) => title,
+                    (true, false) => body,
+                    (true, true) => "Banner".into(),
+                };
+                let mut banner = Banner::new(eid.clone(), severity, message);
+                if let Some(action_label) = prop_str(node, "actionLabel")
+                    && !action_label.is_empty()
+                {
+                    let v_act = view.clone();
+                    let nid_act = node.id.clone();
+                    let ntype_act = node.node_type.clone();
+                    let act_val = prop_str(node, "action").unwrap_or_else(|| action_label.clone());
+                    banner = banner.action(action_label, move |_, cx| {
+                        let _ = v_act.update(cx, |this, cx| {
+                            this.trigger_event(
+                                &nid_act,
+                                &ntype_act,
+                                "ely:action",
+                                json!(act_val),
+                                cx,
+                            );
+                        });
+                    });
+                }
+                if dismissible {
+                    let v_dis = view.clone();
+                    let sk_dis = state_key.clone();
+                    let ntype_dis = node.node_type.clone();
+                    banner = banner.on_dismiss(move |_, cx| {
+                        let _ = v_dis.update(cx, |this, cx| {
+                            this.trigger_event(&sk_dis, &ntype_dis, "change", json!(false), cx);
+                        });
+                    });
+                }
+                let mut wrap = v_stack().w_full().gap_2().child(
+                    div()
+                        .debug_selector({
+                            let id = node.id.clone();
+                            move || format!("cat-banner-{id}")
+                        })
+                        .w_full()
+                        .child(banner),
+                );
+                for slot in ["body", "actions"] {
                     if let Some(items) = node.slots.get(slot) {
                         let mut row = h_stack().flex_wrap().gap_2();
                         for child in items {
                             row = row.child(self.render_node(child, &eid, window, cx, view));
                         }
-                        col = col.child(row);
+                        wrap = wrap.child(row);
                     }
                 }
                 for child in &node.children {
-                    col = col.child(self.render_node(child, &eid, window, cx, view));
+                    wrap = wrap.child(self.render_node(child, &eid, window, cx, view));
                 }
-                col.into_any_element()
-            }
-            "basic/filter-bar" => {
-                let mut row = h_stack().flex_wrap().gap_2().w_full();
-                for slot in ["body", "actions"] {
-                    if let Some(items) = node.slots.get(slot) {
-                        for child in items {
-                            row = row.child(self.render_node(child, &eid, window, cx, view));
-                        }
-                    }
-                }
-                for child in &node.children {
-                    row = row.child(self.render_node(child, &eid, window, cx, view));
-                }
-                row.into_any_element()
-            }
-            "basic/form-grid" => {
-                let mut col = v_stack().gap_3().w_full();
-                for slot in ["body", "actions"] {
-                    if let Some(items) = node.slots.get(slot) {
-                        for child in items {
-                            col = col.child(self.render_node(child, &eid, window, cx, view));
-                        }
-                    }
-                }
-                for child in &node.children {
-                    col = col.child(self.render_node(child, &eid, window, cx, view));
-                }
-                col.into_any_element()
-            }
-            "basic/alert-dialog" | "basic/banner" => {
-                let title = non_empty_or(
-                    &best_title(node),
-                    if kind == "basic/banner" {
-                        "Banner"
-                    } else {
-                        "Confirm"
-                    },
-                );
-                let mut card = Card::new().header(CardHeader::new(title));
-                for key in ["description", "content"] {
-                    if let Some(text) = node.props.get(key).and_then(Value::as_str) {
-                        if !text.is_empty() {
-                            card = card.child(Caption::new(text.to_owned()));
-                        }
-                    }
-                }
-                for slot in ["body", "actions", "footer"] {
-                    if let Some(items) = node.slots.get(slot) {
-                        for child in items {
-                            card = card.child(self.render_node(child, &eid, window, cx, view));
-                        }
-                    }
-                }
-                for child in &node.children {
-                    card = card.child(self.render_node(child, &eid, window, cx, view));
-                }
-                card.into_any_element()
+                wrap.into_any_element()
             }
             "basic/button-group" => {
-                let mut row = h_stack().flex_wrap().gap_2();
+                let disabled = prop_disabled(node);
+                let vertical = prop_str(node, "orientation")
+                    .is_some_and(|o| o.eq_ignore_ascii_case("vertical"));
+                let child_nodes: Vec<&ScreenNode> = node
+                    .slots
+                    .get("body")
+                    .into_iter()
+                    .flatten()
+                    .chain(node.children.iter())
+                    .collect();
+                let all_button_children = !child_nodes.is_empty()
+                    && child_nodes.iter().all(|c| {
+                        matches!(
+                            c.node_type.as_str(),
+                            "button" | "basic/button" | "buttons/Button"
+                        )
+                    });
+                let has_choices = node
+                    .props
+                    .get("items")
+                    .or_else(|| node.props.get("options"))
+                    .and_then(Value::as_array)
+                    .is_some_and(|arr| !arr.is_empty());
+                let inner: AnyElement = if has_choices && !vertical {
+                    let choices = extract_choices(node);
+                    choices
+                        .into_iter()
+                        .enumerate()
+                        .fold(ButtonGroup::new(), |group, (idx, ch)| {
+                            let v = view.clone();
+                            let nid = node.id.clone();
+                            let ntype = node.node_type.clone();
+                            let val = ch.value.to_string();
+                            group.button(
+                                Button::new(
+                                    SharedString::from(format!("{eid}-bg-{idx}")),
+                                    ch.label,
+                                )
+                                .variant(ButtonVariant::Secondary)
+                                .disabled(disabled || ch.disabled)
+                                .on_click(move |_, _, cx| {
+                                    let _ = v.update(cx, |this, cx| {
+                                        this.trigger_event(&nid, &ntype, "click", json!(val), cx);
+                                    });
+                                }),
+                            )
+                        })
+                        .into_any_element()
+                } else if all_button_children && !vertical {
+                    child_nodes
+                        .into_iter()
+                        .enumerate()
+                        .fold(ButtonGroup::new(), |group, (idx, child)| {
+                            let v = view.clone();
+                            let cid = child.id.clone();
+                            let ctype = child.node_type.clone();
+                            let lbl = non_empty_or(&best_label(child), "Button");
+                            let val = prop_str(child, "value").unwrap_or_else(|| lbl.clone());
+                            let c_disabled = disabled || prop_disabled(child);
+                            let variant = match prop_str(child, "variant")
+                                .map(|s| s.to_ascii_lowercase())
+                                .as_deref()
+                            {
+                                Some("primary" | "default") => ButtonVariant::Primary,
+                                Some("outline") => ButtonVariant::Outline,
+                                Some("ghost") => ButtonVariant::Ghost,
+                                Some("destructive" | "danger") => ButtonVariant::Danger,
+                                _ => ButtonVariant::Secondary,
+                            };
+                            group.button(
+                                Button::new(SharedString::from(format!("{eid}-bg-{idx}")), lbl)
+                                    .variant(variant)
+                                    .disabled(c_disabled)
+                                    .on_click(move |_, _, cx| {
+                                        let _ = v.update(cx, |this, cx| {
+                                            this.trigger_event(
+                                                &cid,
+                                                &ctype,
+                                                "click",
+                                                json!(val),
+                                                cx,
+                                            );
+                                        });
+                                    }),
+                            )
+                        })
+                        .into_any_element()
+                } else if vertical {
+                    let mut col = v_stack().gap_1();
+                    for child in child_nodes {
+                        col = col.child(self.render_node(child, &eid, window, cx, view));
+                    }
+                    col.into_any_element()
+                } else {
+                    let mut row = h_stack().flex_wrap().gap_1();
+                    for child in child_nodes {
+                        row = row.child(self.render_node(child, &eid, window, cx, view));
+                    }
+                    row.into_any_element()
+                };
+                div()
+                    .debug_selector({
+                        let id = node.id.clone();
+                        move || format!("cat-button-group-{id}")
+                    })
+                    .child(inner)
+                    .into_any_element()
+            }
+            "basic/input-group" => {
+                let disabled = prop_disabled(node);
+                let body_children: Vec<&ScreenNode> = node
+                    .slots
+                    .get("body")
+                    .into_iter()
+                    .flatten()
+                    .chain(node.children.iter())
+                    .collect();
+                let single_input = if body_children.is_empty() {
+                    Some(node)
+                } else if body_children.len() == 1
+                    && matches!(
+                        body_children[0].node_type.as_str(),
+                        "input" | "basic/input" | "forms/Input"
+                    )
+                {
+                    Some(body_children[0])
+                } else {
+                    None
+                };
+                let inner: AnyElement = if let Some(input_node) = single_input {
+                    let init = prop_str(input_node, "value").unwrap_or_default();
+                    let ph = prop_str(input_node, "placeholder").unwrap_or_default();
+                    let input_disabled = disabled || prop_disabled(input_node);
+                    let input_sk = if input_node.id == node.id {
+                        state_key.clone()
+                    } else {
+                        input_node.id.clone()
+                    };
+                    let input_ntype = input_node.node_type.clone();
+                    let owner = view.clone();
+                    let entity = window.use_keyed_state(
+                        SharedString::from(format!("{eid}-input-group-field")),
+                        cx,
+                        |window, cx| {
+                            let ti = cx.new(|cx| {
+                                let mut ti = TextInput::new(window, cx).placeholder(ph.clone());
+                                if !init.is_empty() {
+                                    ti.set_text(init.clone(), cx);
+                                }
+                                ti.set_disabled(input_disabled, cx);
+                                ti
+                            });
+                            let sub = cx.subscribe(&ti, move |_, ti, event: &InputEvent, cx| {
+                                if *event == InputEvent::Changed {
+                                    let val = ti.read(cx).text().to_string();
+                                    let _ = owner.update(cx, |this, cx| {
+                                        this.trigger_event(
+                                            &input_sk,
+                                            &input_ntype,
+                                            "change",
+                                            json!(val),
+                                            cx,
+                                        );
+                                    });
+                                }
+                            });
+                            (ti, sub)
+                        },
+                    );
+                    let ti = entity.read(cx).0.clone();
+                    let mut group = InputGroup::new(&ti);
+                    if let Some(items) = node.slots.get("leading") {
+                        for child in items {
+                            group = group.before(InputAddon::new(
+                                self.render_node(child, &eid, window, cx, view),
+                            ));
+                        }
+                    } else if let Some(prefix) = prop_str(node, "prefix")
+                        && !prefix.is_empty()
+                    {
+                        group = group.before(InputAddon::text(prefix));
+                    }
+                    if let Some(items) = node.slots.get("trailing") {
+                        for child in items {
+                            group = group.after(InputAddon::new(
+                                self.render_node(child, &eid, window, cx, view),
+                            ));
+                        }
+                    } else if let Some(suffix) = prop_str(node, "suffix")
+                        && !suffix.is_empty()
+                    {
+                        group = group.after(InputAddon::text(suffix));
+                    }
+                    group.into_any_element()
+                } else {
+                    let mut row = h_stack().flex_wrap().items_center().gap_2();
+                    if let Some(prefix) = prop_str(node, "prefix")
+                        && !prefix.is_empty()
+                    {
+                        row = row.child(Caption::new(prefix));
+                    }
+                    for slot in ["leading", "body", "trailing"] {
+                        if let Some(items) = node.slots.get(slot) {
+                            for child in items {
+                                row = row.child(self.render_node(child, &eid, window, cx, view));
+                            }
+                        }
+                    }
+                    for child in &node.children {
+                        row = row.child(self.render_node(child, &eid, window, cx, view));
+                    }
+                    if let Some(suffix) = prop_str(node, "suffix")
+                        && !suffix.is_empty()
+                    {
+                        row = row.child(Caption::new(suffix));
+                    }
+                    row.into_any_element()
+                };
+                div()
+                    .debug_selector({
+                        let id = node.id.clone();
+                        move || format!("cat-input-group-{id}")
+                    })
+                    .w_full()
+                    .child(inner)
+                    .into_any_element()
+            }
+            "basic/segmented-control" => {
+                let disabled = prop_disabled(node);
+                let readonly = prop_bool(node, "readonly");
+                let choices = extract_choices(node);
+                if choices.is_empty() {
+                    let mut row = h_stack().flex_wrap().gap_1();
+                    for child in &node.children {
+                        row = row.child(self.render_node(child, &eid, window, cx, view));
+                    }
+                    row.into_any_element()
+                } else {
+                    let declared_selected = node
+                        .props
+                        .get("options")
+                        .and_then(Value::as_array)
+                        .and_then(|opts| {
+                            opts.iter().find_map(|opt| {
+                                (opt.get("selected").and_then(Value::as_bool) == Some(true))
+                                    .then(|| {
+                                        opt.get("value")
+                                            .or_else(|| opt.get("label"))
+                                            .and_then(Value::as_str)
+                                            .map(ToOwned::to_owned)
+                                    })
+                                    .flatten()
+                            })
+                        });
+                    let selected = self
+                        .values
+                        .get(&state_key)
+                        .and_then(Value::as_str)
+                        .filter(|s| choices.iter().any(|c| c.value.as_ref() == *s))
+                        .map(ToOwned::to_owned)
+                        .or_else(|| prop_str(node, "value"))
+                        .or(declared_selected)
+                        .unwrap_or_else(|| choices[0].value.to_string());
+                    let v = view.clone();
+                    let sk = state_key.clone();
+                    let ntype = node.node_type.clone();
+                    let mut seg =
+                        SegmentedControl::new(eid, selected).disabled(disabled || readonly);
+                    for ch in choices {
+                        seg = seg.segment(ch.value, ch.label, None);
+                    }
+                    h_stack()
+                        .child(
+                            div()
+                                .debug_selector({
+                                    let id = node.id.clone();
+                                    move || format!("cat-seg-{id}")
+                                })
+                                .child(seg.on_change(move |picked, _, cx| {
+                                    let val = picked.to_string();
+                                    let _ = v.update(cx, |this, cx| {
+                                        this.trigger_event(&sk, &ntype, "change", json!(val), cx);
+                                    });
+                                })),
+                        )
+                        .into_any_element()
+                }
+            }
+            "basic/avatar-group" => {
+                let size = match prop_str(node, "size")
+                    .map(|s| s.to_ascii_lowercase())
+                    .as_deref()
+                {
+                    Some("xs") => AvatarSize::Xs,
+                    Some("sm") => AvatarSize::Sm,
+                    Some("lg") => AvatarSize::Lg,
+                    Some("xl") => AvatarSize::Xl,
+                    _ => AvatarSize::Md,
+                };
+                let people: Vec<Avatar> = node
+                    .props
+                    .get("items")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .enumerate()
+                    .filter_map(|(idx, item)| {
+                        let obj = item.as_object()?;
+                        let lbl = obj
+                            .get("label")
+                            .or_else(|| obj.get("text"))
+                            .or_else(|| obj.get("alt"))
+                            .or_else(|| obj.get("initials"))
+                            .and_then(Value::as_str)
+                            .filter(|s| !s.is_empty())
+                            .unwrap_or("Avatar");
+                        let mut av = Avatar::new(
+                            SharedString::from(format!("{eid}-av-{idx}")),
+                            lbl.to_owned(),
+                        );
+                        if let Some(src) = obj
+                            .get("src")
+                            .or_else(|| obj.get("imageURL"))
+                            .or_else(|| obj.get("image"))
+                            .and_then(Value::as_str)
+                            && !src.is_empty()
+                        {
+                            av = av.image(src.to_owned());
+                        }
+                        if let Some(presence) = obj
+                            .get("presence")
+                            .or_else(|| obj.get("status"))
+                            .and_then(Value::as_str)
+                        {
+                            let p = match presence.to_ascii_lowercase().as_str() {
+                                "online" | "active" => Presence::Online,
+                                "away" => Presence::Away,
+                                "busy" | "dnd" => Presence::Busy,
+                                _ => Presence::Offline,
+                            };
+                            av = av.presence(p);
+                        }
+                        Some(av)
+                    })
+                    .collect();
+                let max_prop = node
+                    .props
+                    .get("max")
+                    .and_then(Value::as_u64)
+                    .map(|v| v as usize)
+                    .unwrap_or(0);
+                let max_show = if max_prop > 0 {
+                    max_prop
+                } else {
+                    people.len().max(1)
+                };
+                let explicit_overflow = node
+                    .props
+                    .get("overflow")
+                    .and_then(Value::as_u64)
+                    .map(|v| v as usize)
+                    .unwrap_or(0);
+                let mut row = h_stack().items_center().gap_2().child(
+                    div()
+                        .debug_selector({
+                            let id = node.id.clone();
+                            move || format!("cat-avatar-group-{id}")
+                        })
+                        .child(AvatarGroup::new(people).max(max_show).size(size)),
+                );
+                if explicit_overflow > 0 {
+                    row = row.child(Badge::new(format!("+{explicit_overflow}")));
+                }
                 if let Some(items) = node.slots.get("body") {
                     for child in items {
                         row = row.child(self.render_node(child, &eid, window, cx, view));
@@ -741,157 +1352,345 @@ impl CatalogueView {
                 }
                 row.into_any_element()
             }
-            "basic/input-group" => {
-                let mut row = h_stack().flex_wrap().gap_2();
-                if let Some(prefix) = node.props.get("prefix").and_then(Value::as_str) {
-                    if !prefix.is_empty() {
-                        row = row.child(Caption::new(prefix.to_owned()));
+            "basic/selectable-card" => {
+                let disabled = prop_disabled(node);
+                let is_checkbox =
+                    prop_str(node, "type").is_some_and(|t| t.eq_ignore_ascii_case("checkbox"));
+                let title = non_empty_or(
+                    &best_label(node),
+                    &non_empty_or(&best_title(node), "Option"),
+                );
+                let value = prop_str(node, "value").unwrap_or_else(|| title.clone());
+                let checked = match self.values.get(&state_key) {
+                    Some(Value::Bool(b)) => *b,
+                    Some(Value::String(s)) => s == &value,
+                    _ => prop_bool(node, "checked") || prop_bool(node, "selected"),
+                };
+                let desc = prop_str(node, "description");
+                let v = view.clone();
+                let sk = state_key.clone();
+                let ntype = node.node_type.clone();
+                let card_el: AnyElement = if is_checkbox {
+                    let mut card = CheckboxCard::new(eid.clone(), checked, title)
+                        .disabled(disabled)
+                        .on_change(move |next, _, cx| {
+                            let _ = v.update(cx, |this, cx| {
+                                this.trigger_event(&sk, &ntype, "change", Value::Bool(next), cx);
+                            });
+                        });
+                    if let Some(d) = desc
+                        && !d.is_empty()
+                    {
+                        card = card.description(d);
                     }
-                }
-                for slot in ["leading", "body", "trailing"] {
-                    if let Some(items) = node.slots.get(slot) {
-                        for child in items {
-                            row = row.child(self.render_node(child, &eid, window, cx, view));
-                        }
+                    card.into_any_element()
+                } else {
+                    let mut card = RadioCard::new(eid.clone(), checked, title)
+                        .disabled(disabled)
+                        .on_select(move |_, cx| {
+                            let _ = v.update(cx, |this, cx| {
+                                this.trigger_event(&sk, &ntype, "change", json!(value), cx);
+                            });
+                        });
+                    if let Some(d) = desc
+                        && !d.is_empty()
+                    {
+                        card = card.description(d);
                     }
-                }
-                if let Some(content) = node.props.get("content").and_then(Value::as_str) {
-                    if !content.is_empty() {
-                        row = row.child(Caption::new(content.to_owned()));
-                    }
-                }
-                for child in &node.children {
-                    row = row.child(self.render_node(child, &eid, window, cx, view));
-                }
-                if let Some(suffix) = node.props.get("suffix").and_then(Value::as_str) {
-                    if !suffix.is_empty() {
-                        row = row.child(Caption::new(suffix.to_owned()));
-                    }
-                }
-                row.into_any_element()
+                    card.into_any_element()
+                };
+                div()
+                    .debug_selector({
+                        let id = node.id.clone();
+                        move || format!("cat-sel-card-{id}")
+                    })
+                    .w_full()
+                    .child(card_el)
+                    .into_any_element()
             }
-            "basic/segmented-control" => {
-                let mut row = h_stack().flex_wrap().gap_1();
-                if let Some(opts) = node.props.get("options").and_then(Value::as_array) {
+            "basic/selectable-card-group" => {
+                let disabled = prop_disabled(node);
+                let is_checkbox =
+                    prop_str(node, "type").is_some_and(|t| t.eq_ignore_ascii_case("checkbox"));
+                let columns = node
+                    .props
+                    .get("columns")
+                    .and_then(|v| {
+                        v.as_u64()
+                            .map(|n| n as u16)
+                            .or_else(|| v.as_str().and_then(|s| s.parse::<u16>().ok()))
+                    })
+                    .unwrap_or(1)
+                    .clamp(1, 4);
+                let opts = node
+                    .props
+                    .get("options")
+                    .or_else(|| node.props.get("items"))
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
+                let mut cards: Vec<AnyElement> = Vec::new();
+                if is_checkbox {
+                    let selected_set: BTreeSet<String> = match self.values.get(&state_key) {
+                        Some(Value::Array(arr)) => arr
+                            .iter()
+                            .filter_map(Value::as_str)
+                            .map(ToOwned::to_owned)
+                            .collect(),
+                        Some(Value::String(s)) if !s.is_empty() => {
+                            [s.clone()].into_iter().collect()
+                        }
+                        _ => opts
+                            .iter()
+                            .filter_map(|opt| {
+                                let picked = opt.get("selected").and_then(Value::as_bool)
+                                    == Some(true)
+                                    || opt.get("checked").and_then(Value::as_bool) == Some(true);
+                                picked.then(|| {
+                                    opt.get("value")
+                                        .or_else(|| opt.get("label"))
+                                        .and_then(Value::as_str)
+                                        .map(ToOwned::to_owned)
+                                })?
+                            })
+                            .collect(),
+                    };
                     for (idx, opt) in opts.iter().enumerate() {
                         let lbl = opt
                             .get("label")
                             .or_else(|| opt.get("value"))
                             .and_then(Value::as_str)
                             .unwrap_or("Option");
-                        row = row.child(Tag::new(
-                            SharedString::from(format!("{eid}-seg-{idx}")),
-                            lbl.to_owned(),
-                        ));
-                    }
-                }
-                for child in &node.children {
-                    row = row.child(self.render_node(child, &eid, window, cx, view));
-                }
-                row.into_any_element()
-            }
-            "basic/avatar-group" => {
-                let mut row = h_stack().flex_wrap().gap_1();
-                let max_items = node
-                    .props
-                    .get("max")
-                    .and_then(Value::as_u64)
-                    .map(|v| v as usize)
-                    .unwrap_or(0);
-                let mut overflow = node
-                    .props
-                    .get("overflow")
-                    .and_then(Value::as_u64)
-                    .map(|v| v as usize)
-                    .unwrap_or(0);
-                if let Some(items) = node.props.get("items").and_then(Value::as_array) {
-                    let take = if max_items > 0 && items.len() > max_items {
-                        overflow += items.len() - max_items;
-                        max_items
-                    } else {
-                        items.len()
-                    };
-                    for (idx, item) in items.iter().take(take).enumerate() {
-                        let lbl = item
-                            .get("text")
-                            .or_else(|| item.get("label"))
+                        let val = opt
+                            .get("value")
+                            .or_else(|| opt.get("label"))
                             .and_then(Value::as_str)
-                            .unwrap_or("?");
-                        row = row.child(Tag::new(
-                            SharedString::from(format!("{eid}-av-{idx}")),
+                            .unwrap_or(lbl)
+                            .to_owned();
+                        let opt_disabled =
+                            disabled || opt.get("disabled").and_then(Value::as_bool) == Some(true);
+                        let is_checked = selected_set.contains(&val);
+                        let v = view.clone();
+                        let sk = state_key.clone();
+                        let ntype = node.node_type.clone();
+                        let next_set = selected_set.clone();
+                        let val_toggle = val.clone();
+                        let mut card = CheckboxCard::new(
+                            SharedString::from(format!("{eid}-card-{idx}")),
+                            is_checked,
                             lbl.to_owned(),
-                        ));
+                        )
+                        .disabled(opt_disabled)
+                        .on_change(move |checked, _, cx| {
+                            let mut updated = next_set.clone();
+                            if checked {
+                                updated.insert(val_toggle.clone());
+                            } else {
+                                updated.remove(&val_toggle);
+                            }
+                            let arr: Vec<Value> =
+                                updated.iter().map(|s| json!(s.as_str())).collect();
+                            let _ = v.update(cx, |this, cx| {
+                                this.trigger_event(&sk, &ntype, "change", Value::Array(arr), cx);
+                            });
+                        });
+                        if let Some(d) = opt.get("description").and_then(Value::as_str)
+                            && !d.is_empty()
+                        {
+                            card = card.description(d.to_owned());
+                        }
+                        cards.push(
+                            div()
+                                .debug_selector({
+                                    let id = node.id.clone();
+                                    move || format!("cat-sel-group-{id}-{idx}")
+                                })
+                                .child(card)
+                                .into_any_element(),
+                        );
                     }
-                }
-                if overflow > 0 {
-                    row = row.child(Tag::new(
-                        SharedString::from(format!("{eid}-av-overflow")),
-                        format!("+{overflow}"),
-                    ));
-                }
-                for child in &node.children {
-                    row = row.child(self.render_node(child, &eid, window, cx, view));
-                }
-                row.into_any_element()
-            }
-            "basic/selectable-card" | "basic/selectable-card-group" => {
-                let mut col = v_stack().gap_2().w_full();
-                let title = best_title(node);
-                if !title.is_empty() {
-                    col = col.child(CardHeader::new(title));
-                }
-                if let Some(desc) = node.props.get("description").and_then(Value::as_str) {
-                    if !desc.is_empty() {
-                        col = col.child(Caption::new(desc.to_owned()));
-                    }
-                }
-                if let Some(opts) = node.props.get("options").and_then(Value::as_array) {
-                    for opt in opts {
+                } else {
+                    let selected_val = self
+                        .values
+                        .get(&state_key)
+                        .and_then(Value::as_str)
+                        .map(ToOwned::to_owned)
+                        .or_else(|| prop_str(node, "value"))
+                        .or_else(|| {
+                            opts.iter().find_map(|opt| {
+                                (opt.get("selected").and_then(Value::as_bool) == Some(true)
+                                    || opt.get("checked").and_then(Value::as_bool) == Some(true))
+                                .then(|| {
+                                    opt.get("value")
+                                        .or_else(|| opt.get("label"))
+                                        .and_then(Value::as_str)
+                                        .map(ToOwned::to_owned)
+                                })?
+                            })
+                        });
+                    for (idx, opt) in opts.iter().enumerate() {
                         let lbl = opt
                             .get("label")
                             .or_else(|| opt.get("value"))
                             .and_then(Value::as_str)
                             .unwrap_or("Option");
-                        let mut card = Card::new().header(CardHeader::new(lbl.to_owned()));
-                        if let Some(d) = opt.get("description").and_then(Value::as_str) {
-                            if !d.is_empty() {
-                                card = card.child(Caption::new(d.to_owned()));
-                            }
+                        let val = opt
+                            .get("value")
+                            .or_else(|| opt.get("label"))
+                            .and_then(Value::as_str)
+                            .unwrap_or(lbl)
+                            .to_owned();
+                        let opt_disabled =
+                            disabled || opt.get("disabled").and_then(Value::as_bool) == Some(true);
+                        let is_selected = selected_val.as_deref() == Some(val.as_str());
+                        let v = view.clone();
+                        let sk = state_key.clone();
+                        let ntype = node.node_type.clone();
+                        let mut card = RadioCard::new(
+                            SharedString::from(format!("{eid}-card-{idx}")),
+                            is_selected,
+                            lbl.to_owned(),
+                        )
+                        .disabled(opt_disabled)
+                        .on_select(move |_, cx| {
+                            let _ = v.update(cx, |this, cx| {
+                                this.trigger_event(&sk, &ntype, "change", json!(val), cx);
+                            });
+                        });
+                        if let Some(d) = opt.get("description").and_then(Value::as_str)
+                            && !d.is_empty()
+                        {
+                            card = card.description(d.to_owned());
                         }
-                        col = col.child(card);
+                        cards.push(
+                            div()
+                                .debug_selector({
+                                    let id = node.id.clone();
+                                    move || format!("cat-sel-group-{id}-{idx}")
+                                })
+                                .child(card)
+                                .into_any_element(),
+                        );
                     }
                 }
                 if let Some(items) = node.slots.get("body") {
                     for child in items {
-                        col = col.child(self.render_node(child, &eid, window, cx, view));
+                        cards.push(self.render_node(child, &eid, window, cx, view));
                     }
                 }
                 for child in &node.children {
-                    col = col.child(self.render_node(child, &eid, window, cx, view));
+                    cards.push(self.render_node(child, &eid, window, cx, view));
                 }
-                col.into_any_element()
+                if columns > 1 {
+                    div()
+                        .w_full()
+                        .grid()
+                        .grid_cols(columns)
+                        .gap_2()
+                        .children(cards)
+                        .into_any_element()
+                } else {
+                    v_stack()
+                        .gap_2()
+                        .w_full()
+                        .children(cards)
+                        .into_any_element()
+                }
+            }
+            "basic/skeleton" => {
+                let lines = node
+                    .props
+                    .get("lines")
+                    .and_then(Value::as_u64)
+                    .map(|v| v as usize)
+                    .unwrap_or(0);
+                let inner: AnyElement = if lines > 1 {
+                    SkeletonText::new(eid, lines).into_any_element()
+                } else if matches!(
+                    prop_str(node, "variant")
+                        .map(|s| s.to_ascii_lowercase())
+                        .as_deref(),
+                    Some("circle" | "avatar")
+                ) {
+                    Skeleton::new(eid)
+                        .circle()
+                        .size(rems(2.5))
+                        .into_any_element()
+                } else {
+                    Skeleton::new(eid).w_full().h(rems(1.25)).into_any_element()
+                };
+                div()
+                    .debug_selector({
+                        let id = node.id.clone();
+                        move || format!("cat-skeleton-{id}")
+                    })
+                    .w_full()
+                    .child(inner)
+                    .into_any_element()
             }
             "basic/spinner" => {
-                let mut row = h_stack().gap_2().child(Spinner::new(eid));
+                let size = match prop_str(node, "size")
+                    .map(|s| s.to_ascii_lowercase())
+                    .as_deref()
+                {
+                    Some("xs") => IconSize::Xs,
+                    Some("sm") => IconSize::Sm,
+                    Some("lg") => IconSize::Lg,
+                    Some("xl") => IconSize::Xl,
+                    _ => IconSize::Md,
+                };
+                let style = match prop_str(node, "style")
+                    .map(|s| s.to_ascii_lowercase())
+                    .as_deref()
+                {
+                    Some("dots") => SpinnerStyle::Dots,
+                    Some("bars") => SpinnerStyle::Bars,
+                    Some("pulse") => SpinnerStyle::Pulse,
+                    Some("orbit") => SpinnerStyle::Orbit,
+                    Some("wave") => SpinnerStyle::Wave,
+                    _ => SpinnerStyle::Ring,
+                };
+                let mut row = h_stack()
+                    .items_center()
+                    .gap_2()
+                    .child(Spinner::new(eid).size(size).style(style));
                 let lbl = best_label(node);
                 if !lbl.is_empty() {
-                    row = row.child(Caption::new(lbl));
+                    row = row.child(Label::new(lbl));
                 }
-                row.into_any_element()
+                div()
+                    .debug_selector({
+                        let id = node.id.clone();
+                        move || format!("cat-spinner-{id}")
+                    })
+                    .child(row)
+                    .into_any_element()
             }
             "basic/status-dot" => {
-                let status = node
-                    .props
-                    .get("status")
-                    .and_then(Value::as_str)
-                    .unwrap_or("offline");
-                let lbl = best_label(node);
-                let text = if lbl.is_empty() {
-                    status.to_owned()
-                } else {
-                    format!("{lbl} ({status})")
+                let status = prop_str(node, "status")
+                    .unwrap_or_else(|| "offline".into())
+                    .to_ascii_lowercase();
+                let tone = match status.as_str() {
+                    "online" | "active" | "ready" | "success" => Tone::Success,
+                    "away" | "warning" | "pending" | "degraded" => Tone::Warning,
+                    "busy" | "error" | "danger" | "down" => Tone::Danger,
+                    "info" | "syncing" => Tone::Info,
+                    _ => Tone::Neutral,
                 };
-                Tag::new(eid, text).into_any_element()
+                let mut dot = StatusDot::new(eid)
+                    .tone(tone)
+                    .pulse(prop_bool(node, "pulse"));
+                let lbl = best_label(node);
+                if !lbl.is_empty() {
+                    dot = dot.label(lbl);
+                }
+                div()
+                    .debug_selector({
+                        let id = node.id.clone();
+                        move || format!("cat-status-dot-{id}")
+                    })
+                    .child(dot)
+                    .into_any_element()
             }
             _ => return None,
         };
