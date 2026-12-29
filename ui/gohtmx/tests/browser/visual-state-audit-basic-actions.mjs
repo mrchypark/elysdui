@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {validateBasicMatrix} from './visual-state-audit-basic.mjs';
 
 export const basicActionVariants=Object.freeze(['select','radio-group','combobox','multi-select','selectable-list']);
-const noninteractive='field-label field-description badge progress separator kbd kbd-group card stack grid code-block avatar alert empty-state timeline table chart'.split(' ');
+const noninteractive='field-label field-description badge progress separator kbd kbd-group card stack grid code-block avatar alert empty-state timeline table chart page-container page-header filter-bar form-grid alert-dialog banner button-group input-group segmented-control selectable-card selectable-card-group skeleton spinner avatar-group status-dot drawer'.split(' ');
 const actionIDs={
   input:['edit','commit'],textarea:['edit','commit'],select:['selected-option'],
   'radio-group':['selected-option'],checkbox:['toggle-off','toggle-on'],switch:['toggle-off','toggle-on'],slider:['increase'],button:['activate'],
@@ -73,8 +73,8 @@ export function basicActionContract(identity){
   const [,template,variant]=match;
   if(variant&&!basicActionVariants.includes(template))return null;
   const source=template==='map-view'||template==='coordinate-display'?'ui/gohtmx/templates/ely-map.html + ui/gohtmx/assets/ely-map.js':
-    ['tabs','dialog','clearable-input','password-input','pin-input','tag-input','key-value-input','file-dropzone','date-picker','color-picker','hotkey-input','signature-pad','combobox','multi-select','selectable-list'].includes(template)?'ui/gohtmx/templates/ely-controls.html + ui/gohtmx/assets/ely-controls.js':
-    ['menu','accordion','data-table','calendar','breadcrumb','card','stack','grid','code-block','avatar','alert','empty-state','timeline','table','chart'].includes(template)?'ui/gohtmx/templates/ely-patterns.html + ui/gohtmx/assets/ely-patterns.js':`ui/gohtmx/templates/shadcn-${['field-label','field-description','datalist'].includes(template)?'field':template==='kbd-group'?'kbd':template}.html`;
+    ['tabs','dialog','clearable-input','password-input','pin-input','tag-input','key-value-input','file-dropzone','date-picker','color-picker','hotkey-input','signature-pad','combobox','multi-select','selectable-list','alert-dialog','input-group','segmented-control','selectable-card','selectable-card-group','skeleton','spinner'].includes(template)?'ui/gohtmx/templates/ely-controls.html + ui/gohtmx/assets/ely-controls.js':
+    ['menu','accordion','data-table','calendar','breadcrumb','card','stack','grid','code-block','avatar','alert','empty-state','timeline','table','chart','page-container','page-header','filter-bar','form-grid','banner','button-group','avatar-group','status-dot','drawer'].includes(template)?'ui/gohtmx/templates/ely-patterns.html + ui/gohtmx/assets/ely-patterns.js':`ui/gohtmx/templates/shadcn-${['field-label','field-description','datalist'].includes(template)?'field':template==='kbd-group'?'kbd':template}.html`;
   if(noninteractive.includes(template))return {identity,template,classification:'noninteractive-canonical-fixture',steps:[],source,scope:'Caller content only; no descendant host widgets are supplied'};
   if(template==='datalist')return {identity,template,classification:'conditional-no-associated-input',steps:[],source:'ui/gohtmx/templates/shadcn-field.html',scope:'Native datalist resource only; no associated input or standalone popup approval'};
   if(!actionIDs[template])return null;
@@ -97,7 +97,7 @@ export function basicActionContract(identity){
 export function validateBasicActionMatrix(matrix,manifest,revision){
   assert.equal(matrix.actionFixture,true,'Opt-in action fixture matrix required');
   validateBasicMatrix({...matrix,auditCases:matrix.auditCases.filter(row=>!row.componentIdentity.includes('@'))},manifest,revision);
-  assert.equal(manifest.variants?.length,5);assert.equal(matrix.auditCases.length,53);
+  assert.equal(manifest.variants?.length,5);assert.equal(matrix.auditCases.length,69);
   for(const path of requiredBasicActionAssets)assert.match(manifest.assetHashes?.[path]||'',/^[a-f0-9]{64}$/,'Pinned basic runtime asset required: '+path);
   for(const template of basicActionVariants){
     const identity=`basic/${template}@second-enabled-option`,row=matrix.auditCases.find(row=>row.componentIdentity===identity),fixture=manifest.variants.find(row=>row.name===identity);
@@ -107,7 +107,7 @@ export function validateBasicActionMatrix(matrix,manifest,revision){
     assert.deepEqual(row.aliasMapping,{requestedName:identity,relation:'named-basic-action-variant'});
     assert.deepEqual(row.surface,matrix.auditCases[0].surface);assert.deepEqual(row.profileIds,matrix.auditCases[0].profileIds);
   }
-  assert.equal(new Set(matrix.auditCases.map(row=>row.caseId)).size,53);
+  assert.equal(new Set(matrix.auditCases.map(row=>row.caseId)).size,69);
 }
 
 // Browser callback: native modality alone never establishes ownership.

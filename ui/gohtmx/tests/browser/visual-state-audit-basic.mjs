@@ -12,10 +12,10 @@ export function baselineFixture(value = 'advanced') {
 export function validateBasicMatrix(matrix, manifest, revision) {
   assert.equal(matrix.fixture, 'basic', 'explicit basic matrix required');
   assert.equal(matrix.source?.revision, revision, 'basic matrix source revision');
-  assert.equal(manifest.basicNames?.length, 48, 'exact basic source inventory');
-  assert.equal(new Set(manifest.basicNames).size, 48, 'unique basic names');
-  assert.equal(manifest.cases?.length, 48, 'exact basic manifest cases');
-  assert.equal(matrix.auditCases?.length, 48, 'exact basic matrix cases');
+  assert.equal(manifest.basicNames?.length, 64, 'exact basic source inventory');
+  assert.equal(new Set(manifest.basicNames).size, 64, 'unique basic names');
+  assert.equal(manifest.cases?.length, 64, 'exact basic manifest cases');
+  assert.equal(matrix.auditCases?.length, 64, 'exact basic matrix cases');
   const expected = manifest.basicNames.map(name => `basic:${name}`).sort();
   assert.deepEqual(matrix.auditCases.map(item => item.caseId).sort(), expected, 'basic matrix exact case set');
   const profiles = ['live', 'static'].flatMap(mode => ['desktop', 'mobile'].flatMap(size => ['light', 'dark'].map(theme => `${mode}-${size}-${theme}`)));
