@@ -8,11 +8,12 @@ import { chromium } from 'playwright';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const assetsDir = path.resolve(__dirname, '../../assets');
 
-const [appCSS, controlsCSS, patternsCSS, apiCSS, commCSS, patternsJS, apiJS, interactionEntryJS, interactionJS, themeJS] = await Promise.all([
+const [appCSS, controlsCSS, patternsCSS, apiCSS, interactionCSS, commCSS, patternsJS, apiJS, interactionEntryJS, interactionJS, themeJS] = await Promise.all([
   readFile(path.join(assetsDir, 'app.css'), 'utf8'),
   readFile(path.join(assetsDir, 'ely-controls.css'), 'utf8'),
   readFile(path.join(assetsDir, 'ely-patterns.css'), 'utf8'),
   readFile(path.join(assetsDir, 'ely-api.css'), 'utf8'),
+  readFile(path.join(assetsDir, 'ely-api-interaction.css'), 'utf8'),
   readFile(path.join(assetsDir, 'ely-api-communication.css'), 'utf8'),
   readFile(path.join(assetsDir, 'ely-patterns.js'), 'utf8'),
   readFile(path.join(assetsDir, 'ely-api.js'), 'utf8'),
@@ -31,6 +32,7 @@ const mainHTML = `<!doctype html>
   <link rel="stylesheet" href="/assets/ely-controls.css">
   <link rel="stylesheet" href="/assets/ely-patterns.css">
   <link rel="stylesheet" href="/assets/ely-api.css">
+  <link rel="stylesheet" href="/assets/ely-api-interaction.css">
   <link rel="stylesheet" href="/assets/ely-api-communication.css">
   <script src="/assets/theme.js"></script>
   <script defer src="/assets/ely-patterns.js"></script>
@@ -59,15 +61,16 @@ const mainHTML = `<!doctype html>
     </div>
   </div>
 
-  <!-- #193: SearchPalette anchor option click navigation -->
+  <!-- #193 + #204: SearchPalette anchor option click navigation and modal/icon/accent layout -->
   <section data-ely-family="interaction" data-ely-kind="SearchPalette">
     <button id="open-palette" type="button" data-interaction-dialog="search-dlg">Search</button>
-    <dialog id="search-dlg" data-interaction-palette>
+    <dialog id="search-dlg" class="ely-interaction__palette" data-interaction-palette>
       <ul data-interaction-palette-results>
-        <li><a id="palette-link" href="/palette-dest" role="option" data-interaction-palette-option>Go to Dest</a></li>
-        <li><a id="palette-hash" href="#after-palette" role="option" data-interaction-palette-option>Jump Hash</a></li>
-        <li><a id="palette-blank" href="/palette-dest" target="_blank" role="option" data-interaction-palette-option>Open New Tab</a></li>
+        <li><a id="palette-link" href="/palette-dest" role="option" aria-selected="true" data-interaction-palette-option><span id="palette-icon" data-interaction-icon="check" aria-hidden="true"></span><span class="ely-interaction__palette-row-body"><strong>Go to Dest</strong></span></a></li>
+        <li><a id="palette-hash" href="#after-palette" role="option" aria-selected="false" data-interaction-palette-option><span class="ely-interaction__palette-row-body"><strong>Jump Hash</strong></span></a></li>
+        <li><a id="palette-blank" href="/palette-dest" target="_blank" role="option" aria-selected="false" data-interaction-palette-option><span class="ely-interaction__palette-row-body"><strong>Open New Tab</strong></span></a></li>
       </ul>
+      <footer id="palette-footer" class="ely-interaction__palette-footer"><span>Hints</span><button type="button" class="ely-interaction__palette-close" data-interaction-close>Close</button></footer>
     </dialog>
   </section>
 
@@ -110,6 +113,7 @@ const routes = new Map([
   ['/assets/ely-controls.css', ['text/css', controlsCSS]],
   ['/assets/ely-patterns.css', ['text/css', patternsCSS]],
   ['/assets/ely-api.css', ['text/css', apiCSS]],
+  ['/assets/ely-api-interaction.css', ['text/css', interactionCSS]],
   ['/assets/ely-api-communication.css', ['text/css', commCSS]],
   ['/assets/ely-patterns.js', ['application/javascript', patternsJS]],
   ['/assets/ely-api.js', ['application/javascript', apiJS]],
@@ -216,6 +220,30 @@ try {
   await page.waitForSelector('section[data-ely-family="interaction"][data-ely-ready="true"]');
   await page.click('#open-palette');
   assert.equal(await page.evaluate(() => document.getElementById('search-dlg').open), true);
+
+  // Verify SearchPalette visual polish: no dead space below footer, crisp icon box with ::before mask, straight ::before accent pill
+  const paletteVisual = await page.evaluate(() => {
+    const dlg = document.getElementById('search-dlg');
+    const footer = document.getElementById('palette-footer');
+    const active = document.getElementById('palette-link');
+    const icon = document.getElementById('palette-icon');
+    const iconBox = getComputedStyle(icon);
+    const iconGlyph = getComputedStyle(icon, '::before');
+    const activeStyle = getComputedStyle(active);
+    const activeBar = getComputedStyle(active, '::before');
+    return {
+      footerGap: Math.round(dlg.getBoundingClientRect().bottom - footer.getBoundingClientRect().bottom),
+      iconBoxMask: iconBox.maskImage || iconBox.webkitMaskImage,
+      iconGlyphWidth: parseFloat(iconGlyph.width),
+      activeBoxShadow: activeStyle.boxShadow,
+      activeBarWidth: activeBar.width,
+    };
+  });
+  assert.ok(paletteVisual.footerGap <= 2, `SearchPalette dialog must hug footer with no empty bottom space, got ${paletteVisual.footerGap}px`);
+  assert.equal(paletteVisual.iconBoxMask, 'none', 'icon container box must not apply SVG mask directly');
+  assert.ok(paletteVisual.iconGlyphWidth >= 12 && paletteVisual.iconGlyphWidth <= 20, `icon ::before glyph should be ~15px, got ${paletteVisual.iconGlyphWidth}px`);
+  assert.equal(paletteVisual.activeBoxShadow, 'none', 'active row should not use curved inset box-shadow');
+  assert.equal(paletteVisual.activeBarWidth, '3px', 'active row should render crisp 3px ::before accent bar');
 
   // target="_blank" click preserves dialog open state
   const [popup] = await Promise.all([
