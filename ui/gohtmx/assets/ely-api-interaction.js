@@ -2068,18 +2068,21 @@ register('interaction', (root, registerCleanup, ownerContext) => {
     const navigation = trigger.closest('.ely-interaction__navigation-menu');
     if (navigation?.querySelector('[data-interaction-menu][aria-expanded="true"]')) { close(); menu(root, trigger.dataset.interactionMenu, true); }
   };
-  const menuPointerMove = event => {
-    if (closest(root, event.target, '.ely-interaction--menus .ely-interaction__menu-row')) { pointerover(event); return; }
+  const palettePointerMove = event => {
     const option = closest(root, event.target, '[data-interaction-palette-results] [data-interaction-palette-option]');
     if (!option || option.disabled || option.getAttribute('aria-disabled') === 'true' || option.closest('li')?.hidden) return;
     if (option.getAttribute('aria-selected') === 'true') return;
     const results = option.closest('[data-interaction-palette-results]');
     if (!results) return;
     results.querySelectorAll('[data-interaction-palette-option]').forEach(row => {
-      row.setAttribute('aria-selected', String(row === option));
+      if (row.closest('[data-ely-family]') === root) row.setAttribute('aria-selected', String(row === option));
     });
     const dialog = option.closest('dialog[data-interaction-palette]');
     if (dialog) syncCommandPalette(dialog, option, false);
+  };
+  const menuPointerMove = event => {
+    if (closest(root, event.target, '.ely-interaction--menus .ely-interaction__menu-row')) pointerover(event);
+    else palettePointerMove(event);
   };
   root.querySelectorAll('[data-interaction-search-menu] [data-interaction-filter]').forEach(field => input({target: field}));
   root.querySelectorAll('.ely-interaction__pie').forEach(pie => {
