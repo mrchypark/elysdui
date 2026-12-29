@@ -1619,7 +1619,7 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 [[package]]
 name = "ely-gpui-component"
 version = "0.2.0"
-source = "git+https://github.com/mrchypark/Ely-GPUI-Components?rev=7b9dbd293d3db88c18c703cdcff3f8cfffc3eee9#7b9dbd293d3db88c18c703cdcff3f8cfffc3eee9"
+source = "git+https://github.com/mrchypark/Ely-GPUI-Components?rev=566502bdc16339b3f53bee5de8f06ca230e2f2a2#566502bdc16339b3f53bee5de8f06ca230e2f2a2"
 dependencies = [
  "alacritty_terminal",
  "anyhow",

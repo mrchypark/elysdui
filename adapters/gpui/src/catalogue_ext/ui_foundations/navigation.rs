@@ -457,6 +457,43 @@ pub(super) fn render(
                         .then(|| str_from_obj(item, &["value", "id", "label"]))
                         .flatten()
                 });
+                let mut declared_filter: Option<String> = None;
+                let filters: Vec<SearchFilter> = node
+                    .props
+                    .get("filters")
+                    .and_then(Value::as_array)
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|entry| match entry {
+                                Value::String(text) => {
+                                    Some(SearchFilter::new(text.clone(), text.clone()))
+                                }
+                                Value::Object(obj) => {
+                                    let val = str_from_obj(obj, &["value", "id", "label"])?;
+                                    let lbl = str_from_obj(obj, &["label", "title"])
+                                        .unwrap_or_else(|| val.clone());
+                                    if declared_filter.is_none()
+                                        && obj.get("selected").and_then(Value::as_bool)
+                                            == Some(true)
+                                    {
+                                        declared_filter = Some(val.clone());
+                                    }
+                                    Some(SearchFilter::new(val, lbl))
+                                }
+                                _ => None,
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let filter_state_key = format!("{state_key}::filter");
+                let active_filter = view_state
+                    .value(&filter_state_key)
+                    .and_then(Value::as_str)
+                    .map(ToOwned::to_owned)
+                    .or_else(|| prop_str(node, "filterValue"))
+                    .or(declared_filter);
+                let active_filter_for_search = active_filter.clone();
+                let show_footer = node.props.get("showFooter").and_then(Value::as_bool);
                 let v_close = view.clone();
                 let sk_close = state_key.clone();
                 let ntype2 = node.node_type.clone();
@@ -467,8 +504,22 @@ pub(super) fn render(
                     eid,
                     move |query| {
                         let q = query.trim().to_ascii_lowercase();
+                        let active_f = active_filter_for_search
+                            .as_deref()
+                            .map(str::trim)
+                            .filter(|f| !f.is_empty() && !f.eq_ignore_ascii_case("all"));
                         let mut grouped: BTreeMap<String, Vec<Choice>> = BTreeMap::new();
                         for (idx, item) in all_items.iter().enumerate() {
+                            if let Some(filter) = active_f {
+                                let item_kind =
+                                    str_from_obj(item, &["kind", "category", "filter", "group"]);
+                                if !item_kind
+                                    .as_deref()
+                                    .is_some_and(|k| k.eq_ignore_ascii_case(filter))
+                                {
+                                    continue;
+                                }
+                            }
                             let lbl = str_from_obj(item, &["label", "title"])
                                 .unwrap_or_else(|| format!("Result {}", idx + 1));
                             let note = str_from_obj(item, &["content", "note"]);
@@ -516,6 +567,24 @@ pub(super) fn render(
                         cx,
                     );
                 });
+                if !filters.is_empty() {
+                    let v_filter = view.clone();
+                    let nid_filter = node.id.clone();
+                    let ntype_filter = node.node_type.clone();
+                    search = search.filters(filters).on_filter(move |val, _, cx| {
+                        let next = json!(val.to_string());
+                        let _ = v_filter.update(cx, |this, cx| {
+                            this.set_value(&filter_state_key, next.clone(), cx);
+                            this.trigger_event(&nid_filter, &ntype_filter, "filter", next, cx);
+                        });
+                    });
+                }
+                if let Some(active) = active_filter {
+                    search = search.active_filter(active);
+                }
+                if let Some(show) = show_footer {
+                    search = search.show_footer(show);
+                }
                 if let Some(selected) = selected {
                     search = search.selected(selected);
                 }

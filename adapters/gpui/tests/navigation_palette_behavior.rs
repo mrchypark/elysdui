@@ -96,7 +96,10 @@ fn open_palette_root_disabled_suppresses_item_activation(cx: &mut TestAppContext
         );
         vcx.read_entity(&view, |view, _| {
             assert!(
-                !view.events().iter().any(|event| event.event == "ely:action"),
+                !view
+                    .events()
+                    .iter()
+                    .any(|event| event.event == "ely:action"),
                 "{kind} disabled item emitted an activation: {:?}",
                 view.events()
             );
@@ -127,7 +130,10 @@ fn palette_items_skip_disabled_and_enter_uses_declared_selected(cx: &mut TestApp
         vcx.run_until_parked();
         vcx.read_entity(&view, |view, _| {
             assert!(
-                !view.events().iter().any(|event| event.event == "ely:action"),
+                !view
+                    .events()
+                    .iter()
+                    .any(|event| event.event == "ely:action"),
                 "{kind} disabled item emitted an activation: {:?}",
                 view.events()
             );
@@ -145,4 +151,56 @@ fn palette_items_skip_disabled_and_enter_uses_declared_selected(cx: &mut TestApp
             );
         });
     }
+}
+
+#[gpui::test]
+fn search_palette_filters_and_footer_close_work(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        init_for_tests(cx);
+        Theme::update(cx, |theme| theme.reduced_motion = true);
+    });
+    let props = json!({
+        "filters": [
+            {"value": "all", "label": "All", "selected": true},
+            {"value": "api", "label": "API"}
+        ],
+        "items": [
+            {"label": "Design guide", "value": "guide", "group": "Docs", "kind": "docs", "icon": "book"},
+            {"label": "SearchPalette API", "value": "api-item", "group": "API", "kind": "api", "icon": "search"}
+        ]
+    });
+    let (view, vcx) = open("navigation/SearchPalette", props, cx);
+    open_enabled_palette(vcx);
+
+    let api_chip = vcx
+        .debug_bounds("palette-filter-1")
+        .expect("API filter chip is rendered");
+    vcx.simulate_click(api_chip.center(), Modifiers::none());
+    vcx.run_until_parked();
+    vcx.update(|window, _| window.refresh());
+    vcx.run_until_parked();
+
+    vcx.read_entity(&view, |view, _| {
+        assert!(
+            view.events()
+                .iter()
+                .any(|event| event.event == "filter" && event.value == json!("api")),
+            "filter click did not emit filter event: {:?}",
+            view.events()
+        );
+    });
+
+    // Only the API item remains after selecting the "api" filter chip.
+    assert!(vcx.debug_bounds("palette-row-0").is_some());
+    assert!(vcx.debug_bounds("palette-row-1").is_none());
+
+    // Footer close button dismisses the palette cleanly.
+    let footer_close = vcx
+        .debug_bounds("palette-footer-close")
+        .expect("desktop footer close button is rendered");
+    vcx.simulate_click(footer_close.center(), Modifiers::none());
+    vcx.run_until_parked();
+    vcx.update(|window, _| window.refresh());
+    vcx.run_until_parked();
+    assert!(vcx.debug_bounds("palette-card").is_none());
 }

@@ -29,7 +29,7 @@ use ely_gpui_component::{
     menus::{Menu, MenuItem, PieItem, PieMenu, SearchableMenu},
     navigation::{
         Anchor, Command, CommandPalette, NavGroup, NavItem, NavigationMenu, QuickOpen,
-        QuickSwitcher, SearchPalette, Sections, TabPlacement, TableOfContents, Tabs,
+        QuickSwitcher, SearchFilter, SearchPalette, Sections, TabPlacement, TableOfContents, Tabs,
     },
     onboarding::{
         FeedbackWidget, HelpArticle, HelpPanel, KeyboardShortcutCheatsheet, OnboardingStep,
