@@ -197,3 +197,51 @@ func TestSearchPaletteRemoteHTMXAndSafeHighlights(t *testing.T) {
 		t.Fatalf("ely-api-palette-items fragment unexpected: %s", frag.String())
 	}
 }
+
+func TestSearchPaletteHeaderFiltersAndFooter(t *testing.T) {
+	tpl, err := NewTemplatesForLocale("ko")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body bytes.Buffer
+	err = RenderComponent(tpl, &body, Component{
+		Chapter: "navigation",
+		Name:    "SearchPalette",
+		ID:      "finder",
+		Props: map[string]any{
+			"Label":      "Search",
+			"SearchURL":  "/finder/search",
+			"FilterName": "category",
+			"Filters": []map[string]any{
+				{"Value": "", "Label": "All", "Selected": true},
+				{"Value": "doc", "Label": "Docs"},
+			},
+			"Items": []map[string]any{
+				{"Value": "doc-1", "Href": "/docs/1", "Label": "Guide", "Icon": "file-text", "Group": "Docs", "Kind": "Doc"},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := body.String()
+	for _, want := range []string{
+		`class="ely-interaction__palette-head"`,
+		`data-interaction-icon="search"`,
+		`class="ely-interaction__palette-spinner"`,
+		`hx-include="closest form"`,
+		`name="category"`,
+		`data-interaction-palette-filter-value`,
+		`class="ely-interaction__palette-filters"`,
+		`data-interaction-palette-filter-tab`,
+		`class="ely-interaction__palette-footer"`,
+		`class="ely-interaction__palette-hints"`,
+		`이동`,
+		`열기`,
+		`닫기`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("SearchPalette polished output missing %q\n%s", want, out)
+		}
+	}
+}
