@@ -5,7 +5,7 @@ import "strings"
 // BasicNames is the deliberately reviewed public template list in COMPONENTS.md.
 // Assets, branding hooks, and private implementation helpers are not components.
 func BasicNames() []string {
-	return strings.Fields(`input textarea select radio-group checkbox switch slider button field-label field-description datalist badge progress separator kbd kbd-group clearable-input password-input pin-input tag-input key-value-input file-dropzone date-picker color-picker hotkey-input signature-pad combobox multi-select selectable-list dialog tabs card stack grid code-block avatar alert empty-state accordion breadcrumb timeline menu table data-table chart calendar map-view coordinate-display`)
+	return strings.Fields(`input textarea select radio-group checkbox switch slider button field-label field-description datalist badge progress separator kbd kbd-group clearable-input password-input pin-input tag-input key-value-input file-dropzone date-picker color-picker hotkey-input signature-pad combobox multi-select selectable-list dialog tabs card stack grid code-block avatar alert empty-state accordion breadcrumb timeline menu table data-table chart calendar map-view coordinate-display page-container page-header filter-bar form-grid alert-dialog banner button-group input-group segmented-control selectable-card selectable-card-group skeleton spinner avatar-group status-dot drawer`)
 }
 func BasicFixtures() []Fixture {
 	options := []map[string]any{{"Value": "alpha", "Label": "Caller Alpha", "Selected": true}, {"Value": "beta", "Label": "Caller Beta", "Disabled": true}}
@@ -77,6 +77,47 @@ func BasicFixtures() []Fixture {
 			p["Routes"] = []map[string]any{{"Name": "Caller route", "Points": []map[string]any{{"Latitude": 37.5665, "Longitude": 126.978}, {"Latitude": 35.1796, "Longitude": 129.0756}}}}
 		case "coordinate-display":
 			p["Latitude"], p["Longitude"], p["Format"] = 37.5, 127.0, "decimal"
+		case "page-container":
+			p["Width"] = "standard"
+		case "page-header":
+			p["Title"], p["Badge"], p["Meta"] = "Caller page title", "Beta", "Updated today"
+		case "filter-bar":
+			p["AriaLabel"] = "Caller filters"
+		case "form-grid":
+			p["Columns"], p["Layout"] = 2, "stacked"
+		case "alert-dialog":
+			p["Title"], p["Description"], p["ConfirmLabel"], p["CancelLabel"], p["ConfirmVariant"], p["Size"] = "Caller confirm", "Caller confirmation detail", "Confirm", "Cancel", "destructive", "sm"
+		case "banner":
+			p["Title"], p["Content"], p["Variant"], p["Tone"], p["Urgent"], p["Dismissible"] = "Caller banner", "Caller banner message", "info", "info", false, true
+		case "button-group":
+			p["Label"], p["AriaLabel"], p["Orientation"], p["Attached"] = "Caller actions", "Caller actions", "horizontal", true
+		case "input-group":
+			p["Prefix"], p["Suffix"], p["AriaLabel"], p["Placeholder"], p["Value"] = "https://", ".dev", "Caller input group", "app", "ely"
+		case "segmented-control":
+			p["Size"], p["FullWidth"] = "md", false
+		case "selectable-card":
+			p["Type"], p["Value"], p["Label"], p["Description"], p["Badge"], p["Checked"] = "checkbox", "alpha", "Caller card", "Caller card detail", "New", false
+		case "selectable-card-group":
+			p["Type"], p["Columns"], p["Value"] = "radio", 2, "alpha"
+			p["Options"] = []map[string]any{
+				{"Value": "alpha", "Label": "Caller Alpha", "Description": "First plan", "Badge": "Popular", "Selected": true},
+				{"Value": "beta", "Label": "Caller Beta", "Description": "Second plan", "Disabled": true},
+			}
+		case "skeleton":
+			p["Variant"], p["Lines"], p["Width"], p["Height"] = "text", 3, "100%", "1rem"
+		case "spinner":
+			p["Size"], p["Inline"], p["Label"], p["AriaLabel"] = "md", false, "Loading", "Loading"
+		case "avatar-group":
+			p["Max"], p["Overflow"], p["Size"] = 2, 0, "sm"
+			p["Items"] = []map[string]any{
+				{"Label": "Ada Lovelace", "Text": "AL", "Status": "online"},
+				{"Label": "Grace Hopper", "Text": "GH", "Status": "away"},
+				{"Label": "Alan Turing", "Text": "AT", "Status": "busy"},
+			}
+		case "status-dot":
+			p["Status"], p["Pulse"], p["Label"], p["AriaLabel"] = "online", true, "Healthy", "Healthy"
+		case "drawer":
+			p["Title"], p["Label"], p["Side"], p["Mode"], p["Size"], p["Open"], p["Content"] = "Caller drawer", "Open drawer", "bottom", "overlay", "md", true, "Caller drawer body"
 		}
 		out = append(out, Fixture{Name: "basic/" + name, Template: name, Source: "basic:" + name, Props: p})
 	}

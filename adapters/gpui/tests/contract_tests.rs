@@ -667,8 +667,8 @@ fn catalogue_registry_covers_all_contracts_and_catalogue_fixtures() {
     assert_eq!(registry.primaries, 624);
     assert_eq!(registry.qualified_names, 1313);
     assert_eq!(registry.chapters, 44);
-    assert_eq!(registry.basic_templates, 48);
-    assert_eq!(registry.len(), 1361);
+    assert_eq!(registry.basic_templates, 64);
+    assert_eq!(registry.len(), 1377);
 
     let fixtures = load_catalogue_fixtures();
     assert!(!fixtures.is_empty(), "catalogue fixtures must be generated");
@@ -823,22 +823,36 @@ fn gpui_renders_all_catalogue_fixtures_and_handles_interactive_events(cx: &mut T
     let (view, vcx) = cx.add_window_view(|_, _| CatalogueView::new());
 
     let batch_size = std::env::var("SDUI_CATALOGUE_BATCH_SIZE")
-        .ok().and_then(|value| value.parse::<usize>().ok()).unwrap_or(80).max(1);
-    let diagnostic_indices = std::env::var("SDUI_CATALOGUE_FIXTURE_INDICES").ok().map(|value| {
-        value.split(',').map(|index| index.parse::<usize>().expect("diagnostic fixture index"))
-            .collect::<BTreeSet<_>>()
-    });
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok())
+        .unwrap_or(80)
+        .max(1);
+    let diagnostic_indices = std::env::var("SDUI_CATALOGUE_FIXTURE_INDICES")
+        .ok()
+        .map(|value| {
+            value
+                .split(',')
+                .map(|index| index.parse::<usize>().expect("diagnostic fixture index"))
+                .collect::<BTreeSet<_>>()
+        });
     if let Some(indices) = &diagnostic_indices {
         eprintln!("DIAGNOSTIC SUBSET ONLY: {indices:?}");
     }
     for (batch_idx, chunk) in fixtures.chunks(batch_size).enumerate() {
         if std::env::var_os("SDUI_TRACE_CATALOGUE").is_some() {
-            eprintln!("catalogue batch {batch_idx}: {:?}", chunk.iter().map(|f| &f.name).collect::<Vec<_>>());
+            eprintln!(
+                "catalogue batch {batch_idx}: {:?}",
+                chunk.iter().map(|f| &f.name).collect::<Vec<_>>()
+            );
         }
         let children: Vec<ScreenNode> = chunk
             .iter()
             .enumerate()
-            .filter(|(index, _)| diagnostic_indices.as_ref().is_none_or(|indices| indices.contains(&(batch_idx * batch_size + index))))
+            .filter(|(index, _)| {
+                diagnostic_indices
+                    .as_ref()
+                    .is_none_or(|indices| indices.contains(&(batch_idx * batch_size + index)))
+            })
             .map(|(i, f)| make_node(&format!("item-{batch_idx}-{i}"), &f.name, f.props.clone()))
             .collect();
         let screen = Screen {
@@ -1444,7 +1458,11 @@ fn run_catalogue_fixture_click_audit(
                     .collect()
             };
             let mut xs = samples(min_x, max_x, grid);
-            xs.extend([(min_x + 14.0).min(max_x), (min_x + max_x) * 0.5, (max_x - 14.0).max(min_x)]);
+            xs.extend([
+                (min_x + 14.0).min(max_x),
+                (min_x + max_x) * 0.5,
+                (max_x - 14.0).max(min_x),
+            ]);
             xs.sort_by(f32::total_cmp);
             xs.dedup_by(|a, b| (*a - *b).abs() < 0.5);
             let mut ys = if max_y - min_y > 60.0 {
@@ -1453,7 +1471,11 @@ fn run_catalogue_fixture_click_audit(
                 vec![(min_y + max_y) * 0.5]
             };
             if max_y - min_y > 60.0 {
-                ys.extend([(min_y + 20.0).min(max_y), (min_y + max_y) * 0.5, (max_y - 20.0).max(min_y)]);
+                ys.extend([
+                    (min_y + 20.0).min(max_y),
+                    (min_y + max_y) * 0.5,
+                    (max_y - 20.0).max(min_y),
+                ]);
                 ys.sort_by(f32::total_cmp);
                 ys.dedup_by(|a, b| (*a - *b).abs() < 0.5);
             }

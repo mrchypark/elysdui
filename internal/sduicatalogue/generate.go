@@ -21,6 +21,10 @@ var sharedLayoutContainerComponents = map[string]bool{
 
 var sharedBasicContainers = map[string]bool{
 	"basic/stack": true, "basic/grid": true, "basic/card": true,
+	"basic/page-container": true, "basic/filter-bar": true, "basic/form-grid": true,
+	"basic/alert-dialog": true, "basic/banner": true, "basic/button-group": true,
+	"basic/input-group": true, "basic/selectable-card-group": true,
+	"basic/avatar-group": true, "basic/drawer": true,
 }
 
 // Build derives deterministic metadata and separate test-only caller values.

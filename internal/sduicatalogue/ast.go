@@ -491,6 +491,29 @@ func (a *analysis) command(c *parse.CommandNode, s *scope, prev symbol, piped bo
 			a.mark(field(args[0], "*"), "string", "", true)
 		}
 		return symbol{}
+	case "tr":
+		if len(args) > 1 {
+			if key, ok := args[1].literal.(string); ok && key != "" {
+				f := field(args[0], key)
+				a.mark(f, "string", "", false)
+				return f
+			}
+		}
+		return symbol{}
+	case "avatarGroup":
+		if len(args) > 0 {
+			items := field(args[0], "Items")
+			max := field(args[0], "Max")
+			overflow := field(args[0], "Overflow")
+			a.mark(items, "array", "", false)
+			a.mark(max, "integer", "", false)
+			a.mark(overflow, "integer", "", false)
+			return symbol{fields: map[string]symbol{
+				"Items":    items,
+				"Overflow": overflow,
+			}}
+		}
+		return symbol{}
 	}
 	for _, arg := range args {
 		a.mark(arg, "string", "", true)

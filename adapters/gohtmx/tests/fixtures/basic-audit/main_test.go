@@ -49,7 +49,8 @@ func TestExactly48CanonicalFixturesAndScopedTwins(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cases) != 48 {
+	base := len(sduicatalogue.BasicNames())
+	if len(cases) != base {
 		t.Fatal(len(cases))
 	}
 	var out bytes.Buffer
@@ -70,7 +71,7 @@ func TestExactly48CanonicalFixturesAndScopedTwins(t *testing.T) {
 			frames[name] = append(frames[name], n)
 		}
 	})
-	if len(frames) != 48 {
+	if len(frames) != base {
 		t.Fatalf("got%d rendered identities", len(frames))
 	}
 	for _, c := range cases {
@@ -174,7 +175,7 @@ func TestBasicMatrixAndNonvisualInitialStates(t *testing.T) {
 	}
 	m := value.(map[string]any)
 	rows := m["auditCases"].([]map[string]any)
-	if len(rows) != 48 {
+	if len(rows) != len(sduicatalogue.BasicNames()) {
 		t.Fatal(len(rows))
 	}
 	for _, row := range rows {
@@ -239,12 +240,13 @@ func TestActionVariantsPreserveCanonical48AndDisabledBeta(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 53 || !reflect.DeepEqual(rows[:48], before) {
+	base := len(sduicatalogue.BasicNames())
+	if len(rows) != base+5 || !reflect.DeepEqual(rows[:base], before) {
 		t.Fatal("canonical inventory changed")
 	}
 	fixtures := actionFixtures()
 	seen := map[string]bool{}
-	for i, f := range fixtures[48:] {
+	for i, f := range fixtures[base:] {
 		if !strings.HasSuffix(f.Name, "@second-enabled-option") || seen[f.Name] {
 			t.Fatal(f.Name)
 		}
@@ -254,7 +256,7 @@ func TestActionVariantsPreserveCanonical48AndDisabledBeta(t *testing.T) {
 			t.Fatal(options)
 		}
 		for _, original := range before {
-			if original.Template == f.Template && original.PropsSHA256 == rows[48+i].PropsSHA256 {
+			if original.Template == f.Template && original.PropsSHA256 == rows[base+i].PropsSHA256 {
 				t.Fatal("variant reused canonical props hash")
 			}
 		}
@@ -269,7 +271,7 @@ func TestActionVariantsPreserveCanonical48AndDisabledBeta(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := value.(map[string]any)
-	if m["actionFixture"] != true || len(m["auditCases"].([]map[string]any)) != 53 {
+	if m["actionFixture"] != true || len(m["auditCases"].([]map[string]any)) != base+5 {
 		t.Fatal("action matrix scope")
 	}
 }
@@ -300,7 +302,7 @@ func TestActionPageHasSeparateScopedVariantsAndLabelledHostOpener(t *testing.T) 
 			}
 		}
 	})
-	if len(frames) != 53 || openers != 2 {
+	if len(frames) != len(sduicatalogue.BasicNames())+5 || openers != 2 {
 		t.Fatalf("frames%d openers%d", len(frames), openers)
 	}
 	for name, count := range frames {
