@@ -101,14 +101,12 @@ fn ansi_text_fixture_pair_has_distinct_accessibility_scopes(cx: &mut TestAppCont
         .read_to_end(&mut fixture_json)
         .expect("decompress catalogue fixtures");
     let fixtures: Vec<Value> = serde_json::from_slice(&fixture_json).expect("parse catalogue fixtures");
-    let props: Vec<Value> = [2017, 2018]
+    let props: Vec<Value> = fixtures
         .into_iter()
-        .map(|index| {
-            let fixture = &fixtures[index];
-            assert_eq!(fixture["name"], "terminal/AnsiText");
-            fixture["props"].clone()
-        })
+        .filter(|fixture| fixture["name"] == "terminal/AnsiText")
+        .map(|fixture| fixture["props"].clone())
         .collect();
+    assert_eq!(props.len(), 2, "expected two terminal/AnsiText fixtures");
     let screen: Screen = serde_json::from_value(json!({
         "version": "1",
         "id": "ansi-fixture-pair",
