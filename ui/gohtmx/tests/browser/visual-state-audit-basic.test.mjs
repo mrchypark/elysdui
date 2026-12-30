@@ -129,7 +129,7 @@ test('canonical hook includes only the separate pure test file, not a new test/b
 test('phase2 source-only classification is exact48, with datalist conditional and actual data-table controls',async()=>{
   const {manifest}=await metadata(),contracts=manifest.basicNames.map(name=>basicActionContract(`basic/${name}`));
   assert(contracts.every(Boolean));
-  assert.equal(contracts.filter(c=>c.classification==='noninteractive-canonical-fixture').length,33);
+  assert.equal(contracts.filter(c=>c.classification==='noninteractive-canonical-fixture').length,34);
   assert.equal(contracts.filter(c=>c.classification==='finite-actions').length,30);
   assert.equal(contracts.filter(c=>c.classification==='conditional-no-associated-input').length,1);
   assert.equal(basicActionContract('basic/data-table').steps.length,7);
@@ -349,9 +349,9 @@ test('phase2 source-only profile/surface agreement and exact explicit selection 
   const options={profileId:'live-desktop-light',surface:'live-basic',families:[],caseIds:matrix.auditCases.slice(0,21).map(c=>c.caseId),full:false,pilot:20};
   assert.deepEqual(selectBasicActionCases(matrix,options).map(c=>c.caseId),options.caseIds,'Implicit default pilot must preserve all21 explicit IDs');
   assert.equal(selectBasicActionCases(matrix,{...options,caseIds:[]}).length,20);
-  assert.equal(selectBasicActionCases(matrix,{...options,caseIds:[],full:true}).length,64);
+  assert.equal(selectBasicActionCases(matrix,{...options,caseIds:[],full:true}).length,65);
   const expanded=structuredClone(matrix);for(let i=0;i<5;i++)expanded.auditCases.push({...matrix.auditCases[0],caseId:`variant:${i}`,componentIdentity:`variant/${i}`});
-  assert.equal(selectBasicActionCases(expanded,{...options,caseIds:[],full:true}).length,69);
+  assert.equal(selectBasicActionCases(expanded,{...options,caseIds:[],full:true}).length,70);
   assert.throws(()=>selectBasicActionCases(matrix,{...options,caseIds:[...options.caseIds,'basic:missing']}));
   const sourceRunner=await source('ui/gohtmx/tests/browser/visual-state-audit-actions.mjs');
   assert(sourceRunner.includes('if(!basic){\n  if (options.families.length)'));
