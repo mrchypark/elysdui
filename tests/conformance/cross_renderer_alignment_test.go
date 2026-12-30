@@ -54,6 +54,7 @@ func TestCrossRendererPatternAlignment(t *testing.T) {
 		"data-table-toolbar": true,
 		"data-table-cell":    true,
 		"nav-tree-item":      true,
+		"nav-tree-subgroup":  true,
 	}
 
 	files := []string{
