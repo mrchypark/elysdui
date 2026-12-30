@@ -162,6 +162,34 @@
       input.addEventListener('change', () => { month=parse(input.value); draw(); });
       draw();
     });
+    document.querySelectorAll('.ui-nav-tree').forEach(root => {
+      if (root.dataset.uiNavTreeReady) return;
+      root.dataset.uiNavTreeReady = 'true';
+      root.addEventListener('click', event => {
+        const actions = event.target.closest?.('.ui-nav-tree__actions');
+        if (!actions || !root.contains(actions)) return;
+        const summary = actions.closest('summary');
+        const details = summary?.parentElement;
+        if (!summary || details?.tagName !== 'DETAILS') return;
+        const control = event.target.closest?.('a[href], button, input, select, label');
+        const keepDefault = Boolean(
+          control && (
+            control.matches('a[href], input, select, label') ||
+            (control.tagName === 'BUTTON' && (
+              control.hasAttribute('popovertarget') ||
+              control.hasAttribute('commandfor') ||
+              (control.type === 'submit' && Boolean(control.form || control.closest('form')))
+            ))
+          )
+        );
+        if (keepDefault) {
+          const wasOpen = details.open;
+          queueMicrotask(() => { if (details.isConnected && details.open !== wasOpen) details.open = wasOpen; });
+        } else {
+          event.preventDefault();
+        }
+      });
+    });
   };
   initialize(); document.addEventListener('htmx:after:swap', initialize); document.addEventListener('htmx:afterSwap', initialize);
 })();

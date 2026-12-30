@@ -643,11 +643,23 @@ type NavTreeItem struct {
 	ItemAttrs                     map[string]string
 }
 
+// NavTreeSubgroup configures a 1-level nested collapsible folder group inside NavTreeGroup.
+type NavTreeSubgroup struct {
+	ID, Class, Label, Count string
+	Open, Collapsed         bool
+	Actions                 template.HTML
+	Items                   []NavTreeItem
+	Attrs                   map[string]string
+}
+
 // NavTreeGroup configures a collapsible group or section caption in NavTreeArgs.
 type NavTreeGroup struct {
-	Label, Caption, Count string
-	Open, Collapsed       bool
-	Items                 []NavTreeItem
+	ID, Class, Label, Caption, Count string
+	Open, Collapsed                  bool
+	Actions                          template.HTML
+	Subgroups                        []NavTreeSubgroup
+	Items                            []NavTreeItem
+	Attrs                            map[string]string
 }
 
 // NavTreeArgs configures the "nav-tree" / "sidebar-tree" template.

@@ -123,7 +123,7 @@ var templateBuilderRegistry = map[string]builderEntry{
 	"stat-card":             {reflect.TypeOf(StatCardArgs{}), "KPI metric card with value, delta, tone, and compact pill variant.", []string{"kpi-card"}},
 	"description-list":      {reflect.TypeOf(DescriptionListArgs{}), "Key/value metadata grid with tabular numbers and inline layout options.", []string{"dl"}},
 	"action-bar":            {reflect.TypeOf(ActionBarArgs{}), "Sticky footer action bar with leading slot, summary, and trailing actions.", []string{"sticky-footer"}},
-	"nav-tree":              {reflect.TypeOf(NavTreeArgs{}), "Grouped collapsible sidebar navigation tree with active state tokens.", []string{"sidebar-tree"}},
+	"nav-tree":              {reflect.TypeOf(NavTreeArgs{}), "Grouped collapsible sidebar navigation tree with optional 1-level nested subgroups, header action slots, and active state tokens.", []string{"sidebar-tree"}},
 	"workbench":             {reflect.TypeOf(WorkbenchArgs{}), "Three-column list/stage/inspector workbench layout.", []string{"studio-layout"}},
 	"graph":                 {reflect.TypeOf(GraphArgs{}), "Interactive SVG node-and-edge graph.", []string{"node-graph"}},
 	"page-container":        {reflect.TypeOf(PageContainerArgs{}), "Centered page content wrapper supporting narrow (840px), standard (1080px), and wide (100%) widths.", nil},
@@ -137,6 +137,7 @@ var internalHelperTemplates = map[string]bool{
 	"data-table-toolbar": true,
 	"data-table-cell":    true,
 	"nav-tree-item":      true,
+	"nav-tree-subgroup":  true,
 }
 
 func structFields(t reflect.Type) []FieldSpec {
