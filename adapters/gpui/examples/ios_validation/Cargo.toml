@@ -14,7 +14,7 @@ crate-type = ["rlib", "staticlib"]
 elysdui-gpui = { path = "../..", default-features = false, features = ["diagnostics"] }
 gpui-mobile = { git = "https://github.com/mrchypark/gpui-mobile", rev = "31f5371ed8d9ac09301d7027b1fe10001ed3059d" }
 gpui = { package = "gpui-fast", version = "=0.1.24", default-features = false }
-ely-gpui-component = { git = "https://github.com/mrchypark/Ely-GPUI-Components", rev = "338b10e1b00584e59c5455dec3664ebb76953bc1", default-features = false }
+ely-gpui-component = { git = "https://github.com/mrchypark/Ely-GPUI-Components", rev = "82db88f685215f72b3334da16d851d70ddf9044d", default-features = false }
 gpui-kit = { version = "=1.1.0", default-features = false, features = ["assets", "component", "gpui-fast"] }
 rust-embed = { version = "8.12", features = ["debug-embed"] }
 serde = { version = "1", features = ["derive"] }

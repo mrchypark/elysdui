@@ -250,8 +250,52 @@ impl CatalogueView {
             | "charts/BarChart"
             | "charts/ScatterChart"
             | "charts/PieChart" => render_ely_chart(kind, node, &eid, cx),
-            "basic/nav-tree" | "basic/sidebar-tree" | "lists/Tree" | "lists/CheckboxTree"
-            | "lists/FileTree" | "files/FileTree" | "files/FolderTree" => {
+            "basic/nav-tree" | "basic/sidebar-tree" => {
+                let groups = node
+                    .props
+                    .get("groups")
+                    .or_else(|| node.props.get("Groups"))
+                    .and_then(Value::as_array)
+                    .map(Vec::as_slice)
+                    .unwrap_or(&[]);
+                let items = node
+                    .props
+                    .get("items")
+                    .or_else(|| node.props.get("Items"))
+                    .and_then(Value::as_array)
+                    .map(Vec::as_slice)
+                    .unwrap_or(&[]);
+                let has_tree_children = groups.is_empty()
+                    && items.iter().any(|item| {
+                        item.get("children")
+                            .and_then(Value::as_array)
+                            .is_some_and(|children| !children.is_empty())
+                    });
+                if has_tree_children {
+                    let nodes = parse_tree_nodes(items);
+                    let mut tree = Tree::new(eid, nodes);
+                    let v_sel = view.clone();
+                    let sk_sel = state_key.clone();
+                    let ntype_sel = node.node_type.clone();
+                    if let Some(sel) = self.values.get(&state_key).and_then(Value::as_str) {
+                        tree = tree.selected([sel.to_owned()]);
+                    }
+                    tree = tree.on_select(move |keys, _, cx| {
+                        let next = keys
+                            .first()
+                            .map(|s| json!(s.to_string()))
+                            .unwrap_or(Value::Null);
+                        let _ = v_sel.update(cx, |this, cx| {
+                            this.trigger_event(&sk_sel, &ntype_sel, "change", next, cx);
+                        });
+                    });
+                    tree.into_any_element()
+                } else {
+                    self.render_nav_tree(node, &eid, &state_key, groups, items, window, cx, view)
+                }
+            }
+            "lists/Tree" | "lists/CheckboxTree" | "lists/FileTree" | "files/FileTree"
+            | "files/FolderTree" => {
                 let nodes = parse_tree_nodes(
                     node.props
                         .get("items")
@@ -1695,5 +1739,404 @@ impl CatalogueView {
             _ => return None,
         };
         Some(el)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn render_nav_tree(
+        &self,
+        node: &ScreenNode,
+        eid: &SharedString,
+        state_key: &str,
+        groups: &[Value],
+        items: &[Value],
+        window: &mut Window,
+        cx: &mut App,
+        view: &gpui::WeakEntity<Self>,
+    ) -> AnyElement {
+        let active_key = self
+            .values
+            .get(state_key)
+            .and_then(Value::as_str)
+            .map(ToOwned::to_owned);
+        let mut root = v_stack()
+            .debug_selector({
+                let id = node.id.clone();
+                move || format!("cat-nav-tree-{id}")
+            })
+            .w_full()
+            .min_w_0()
+            .gap_1();
+
+        for (group_ix, group) in groups.iter().enumerate() {
+            let Some(group_obj) = group.as_object() else {
+                continue;
+            };
+            let caption = nav_prop_str(group_obj, &["caption", "Caption"]);
+            let label = nav_prop_str(group_obj, &["label", "Label", "value", "Value"])
+                .unwrap_or_else(|| format!("Group {}", group_ix + 1));
+            let count = nav_prop_str(group_obj, &["count", "Count"]).filter(|s| !s.is_empty());
+            let actions = self.render_nav_header_actions(
+                node,
+                &format!("{eid}-group-{group_ix}-action"),
+                group_obj
+                    .get("actions")
+                    .or_else(|| group_obj.get("Actions")),
+                view,
+            );
+            let subgroups = group_obj
+                .get("subgroups")
+                .or_else(|| group_obj.get("Subgroups"))
+                .and_then(Value::as_array)
+                .map(Vec::as_slice)
+                .unwrap_or(&[]);
+            let group_items = group_obj
+                .get("items")
+                .or_else(|| group_obj.get("Items"))
+                .and_then(Value::as_array)
+                .map(Vec::as_slice)
+                .unwrap_or(&[]);
+
+            if let Some(caption) = caption.filter(|c| !c.is_empty()) {
+                let mut section = v_stack().w_full().min_w_0().gap_0p5();
+                let mut head = h_stack()
+                    .w_full()
+                    .min_w_0()
+                    .items_center()
+                    .justify_between()
+                    .gap_1()
+                    .px_2()
+                    .child(Caption::new(caption));
+                if !actions.is_empty() {
+                    head = head.child(
+                        div()
+                            .debug_selector(|| "nav-group-actions".into())
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .gap_0p5()
+                            .children(actions),
+                    );
+                }
+                section = section.child(head);
+                for (sub_ix, sub) in subgroups.iter().enumerate() {
+                    if let Some(sub_el) = self.render_nav_tree_subgroup(
+                        node,
+                        eid,
+                        state_key,
+                        active_key.as_deref(),
+                        group_ix,
+                        sub_ix,
+                        sub,
+                        window,
+                        cx,
+                        view,
+                    ) {
+                        section = section.child(sub_el);
+                    }
+                }
+                for (item_ix, item) in group_items.iter().enumerate() {
+                    if let Some(item_el) = self.render_nav_tree_item(
+                        node,
+                        &format!("{eid}-group-{group_ix}-item-{item_ix}"),
+                        state_key,
+                        active_key.as_deref(),
+                        item,
+                        view,
+                    ) {
+                        section = section.child(item_el);
+                    }
+                }
+                root = root.child(section);
+                continue;
+            }
+
+            let open_explicit = nav_prop_bool(group_obj, &["open", "Open"]);
+            let collapsed = nav_prop_bool(group_obj, &["collapsed", "Collapsed"]);
+            let initial_open = open_explicit || !collapsed;
+            let open_state = window.use_keyed_state(
+                (
+                    gpui::ElementId::from(eid.clone()),
+                    format!("nav-tree-group-{group_ix}"),
+                ),
+                cx,
+                |_, _| initial_open,
+            );
+            let toggle = open_state.clone();
+            let mut nav_group = NavGroup::new(
+                SharedString::from(format!("{eid}-group-{group_ix}")),
+                label,
+                *open_state.read(cx),
+            )
+            .on_toggle(move |open, _, cx| {
+                toggle.update(cx, |current, cx| {
+                    *current = open;
+                    cx.notify();
+                });
+            });
+            if let Some(count) = count {
+                nav_group = nav_group.count(count);
+            }
+            if !actions.is_empty() {
+                nav_group = nav_group.actions(actions);
+            }
+            for (sub_ix, sub) in subgroups.iter().enumerate() {
+                if let Some(sub_el) = self.render_nav_tree_subgroup(
+                    node,
+                    eid,
+                    state_key,
+                    active_key.as_deref(),
+                    group_ix,
+                    sub_ix,
+                    sub,
+                    window,
+                    cx,
+                    view,
+                ) {
+                    nav_group = nav_group.child(sub_el);
+                }
+            }
+            for (item_ix, item) in group_items.iter().enumerate() {
+                if let Some(item_el) = self.render_nav_tree_item(
+                    node,
+                    &format!("{eid}-group-{group_ix}-item-{item_ix}"),
+                    state_key,
+                    active_key.as_deref(),
+                    item,
+                    view,
+                ) {
+                    nav_group = nav_group.child(item_el);
+                }
+            }
+            root = root.child(nav_group);
+        }
+
+        for (item_ix, item) in items.iter().enumerate() {
+            if let Some(item_el) = self.render_nav_tree_item(
+                node,
+                &format!("{eid}-item-{item_ix}"),
+                state_key,
+                active_key.as_deref(),
+                item,
+                view,
+            ) {
+                root = root.child(item_el);
+            }
+        }
+
+        root.into_any_element()
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn render_nav_tree_subgroup(
+        &self,
+        node: &ScreenNode,
+        eid: &SharedString,
+        state_key: &str,
+        active_key: Option<&str>,
+        group_ix: usize,
+        sub_ix: usize,
+        sub: &Value,
+        window: &mut Window,
+        cx: &mut App,
+        view: &gpui::WeakEntity<Self>,
+    ) -> Option<AnyElement> {
+        let sub_obj = sub.as_object()?;
+        let label = nav_prop_str(sub_obj, &["label", "Label", "value", "Value"])
+            .unwrap_or_else(|| format!("Folder {}", sub_ix + 1));
+        let count = nav_prop_str(sub_obj, &["count", "Count"]).filter(|s| !s.is_empty());
+        let open_explicit = nav_prop_bool(sub_obj, &["open", "Open"]);
+        let collapsed = nav_prop_bool(sub_obj, &["collapsed", "Collapsed"]);
+        let initial_open = open_explicit || !collapsed;
+        let open_state = window.use_keyed_state(
+            (
+                gpui::ElementId::from(eid.clone()),
+                format!("nav-tree-group-{group_ix}-sub-{sub_ix}"),
+            ),
+            cx,
+            |_, _| initial_open,
+        );
+        let toggle = open_state.clone();
+        let mut subgroup = NavGroup::new(
+            SharedString::from(format!("{eid}-group-{group_ix}-sub-{sub_ix}")),
+            label,
+            *open_state.read(cx),
+        )
+        .nested(true)
+        .on_toggle(move |open, _, cx| {
+            toggle.update(cx, |current, cx| {
+                *current = open;
+                cx.notify();
+            });
+        });
+        if let Some(count) = count {
+            subgroup = subgroup.count(count);
+        }
+        let actions = self.render_nav_header_actions(
+            node,
+            &format!("{eid}-group-{group_ix}-sub-{sub_ix}-action"),
+            sub_obj.get("actions").or_else(|| sub_obj.get("Actions")),
+            view,
+        );
+        if !actions.is_empty() {
+            subgroup = subgroup.actions(actions);
+        }
+        for (item_ix, item) in sub_obj
+            .get("items")
+            .or_else(|| sub_obj.get("Items"))
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .enumerate()
+        {
+            if let Some(item_el) = self.render_nav_tree_item(
+                node,
+                &format!("{eid}-group-{group_ix}-sub-{sub_ix}-item-{item_ix}"),
+                state_key,
+                active_key,
+                item,
+                view,
+            ) {
+                subgroup = subgroup.child(item_el);
+            }
+        }
+        Some(subgroup.into_any_element())
+    }
+
+    fn render_nav_tree_item(
+        &self,
+        node: &ScreenNode,
+        item_id: &str,
+        state_key: &str,
+        active_key: Option<&str>,
+        item: &Value,
+        view: &gpui::WeakEntity<Self>,
+    ) -> Option<AnyElement> {
+        let obj = item.as_object()?;
+        let label = nav_prop_str(obj, &["label", "Label", "title", "Title"])
+            .unwrap_or_else(|| "Item".into());
+        let value = nav_prop_str(obj, &["value", "Value", "id", "ID", "href", "Href"])
+            .unwrap_or_else(|| label.clone());
+        let href = nav_prop_str(obj, &["href", "Href"]);
+        let icon = nav_icon(
+            nav_prop_str(obj, &["icon", "Icon"]).as_deref(),
+            IconName::FileText,
+        );
+        let active = active_key == Some(value.as_str())
+            || (active_key.is_none()
+                && nav_prop_bool(obj, &["current", "Current", "selected", "Selected"]));
+        let v = view.clone();
+        let sk = state_key.to_owned();
+        let ntype = node.node_type.clone();
+        let mut nav = NavItem::new(SharedString::from(item_id.to_owned()), icon, label)
+            .active(active)
+            .on_click(move |_, cx| {
+                let _ = v.update(cx, |this, cx| {
+                    this.trigger_event(&sk, &ntype, "change", json!(value), cx);
+                    if let Some(href) = &href {
+                        this.trigger_event(&sk, &ntype, "ely:action", json!(href), cx);
+                    }
+                });
+            });
+        if let Some(count) = nav_prop_str(obj, &["count", "Count"]).filter(|c| !c.is_empty()) {
+            nav = nav.count(count);
+        }
+        Some(nav.into_any_element())
+    }
+
+    fn render_nav_header_actions(
+        &self,
+        node: &ScreenNode,
+        id_prefix: &str,
+        raw: Option<&Value>,
+        view: &gpui::WeakEntity<Self>,
+    ) -> Vec<AnyElement> {
+        let mut out = Vec::new();
+        let items: Vec<Value> = match raw {
+            Some(Value::Array(arr)) => arr.clone(),
+            Some(Value::String(s)) if !s.trim().is_empty() => vec![json!({"label": s.trim()})],
+            Some(Value::Object(_)) => vec![raw.cloned().unwrap()],
+            _ => return out,
+        };
+        for (ix, entry) in items.iter().enumerate() {
+            let (label, action_val, icon_name) = match entry {
+                Value::String(s) => (s.clone(), s.clone(), None),
+                Value::Object(obj) => {
+                    let lbl = nav_prop_str(obj, &["label", "Label", "ariaLabel", "title"])
+                        .unwrap_or_else(|| "+".into());
+                    let val = nav_prop_str(
+                        obj,
+                        &[
+                            "action", "Action", "value", "Value", "href", "Href", "id", "ID",
+                        ],
+                    )
+                    .unwrap_or_else(|| lbl.clone());
+                    let icon = nav_prop_str(obj, &["icon", "Icon"]);
+                    (lbl, val, icon)
+                }
+                _ => continue,
+            };
+            let v = view.clone();
+            let nid = node.id.clone();
+            let ntype = node.node_type.clone();
+            let btn_id = format!("{id_prefix}-{ix}");
+            let selector = format!("nav-action-{action_val}");
+            if let Some(icon_str) = icon_name {
+                let icon = nav_icon(Some(icon_str.as_str()), IconName::Plus);
+                let btn = IconButton::new(SharedString::from(btn_id), icon)
+                    .debug_selector(move || selector.clone())
+                    .size(ControlSize::Sm)
+                    .variant(ButtonVariant::Ghost)
+                    .tooltip(label)
+                    .on_click(move |_, _, cx| {
+                        let _ = v.update(cx, |this, cx| {
+                            this.trigger_event(&nid, &ntype, "ely:action", json!(action_val), cx);
+                        });
+                    });
+                out.push(btn.into_any_element());
+            } else {
+                let btn = Button::new(SharedString::from(btn_id), label)
+                    .debug_selector(move || selector.clone())
+                    .size(ControlSize::Sm)
+                    .variant(ButtonVariant::Ghost)
+                    .on_click(move |_, _, cx| {
+                        let _ = v.update(cx, |this, cx| {
+                            this.trigger_event(&nid, &ntype, "ely:action", json!(action_val), cx);
+                        });
+                    });
+                out.push(btn.into_any_element());
+            }
+        }
+        out
+    }
+}
+
+fn nav_prop_str(obj: &serde_json::Map<String, Value>, keys: &[&str]) -> Option<String> {
+    keys.iter().find_map(|key| match obj.get(*key) {
+        Some(Value::String(s)) => Some(s.clone()),
+        Some(Value::Number(n)) => Some(n.to_string()),
+        _ => None,
+    })
+}
+
+fn nav_prop_bool(obj: &serde_json::Map<String, Value>, keys: &[&str]) -> bool {
+    keys.iter()
+        .any(|key| obj.get(*key).and_then(Value::as_bool) == Some(true))
+}
+
+fn nav_icon(name: Option<&str>, fallback: IconName) -> IconName {
+    match name.map(|s| s.to_ascii_lowercase()).as_deref() {
+        Some("folder") => IconName::Folder,
+        Some("folder-plus" | "folder_plus" | "new-folder") => IconName::FolderPlus,
+        Some("inbox") => IconName::Inbox,
+        Some("plus" | "add") => IconName::Plus,
+        Some("share" | "share2") => IconName::Share2,
+        Some("edit" | "pencil" | "rename") => IconName::Pencil,
+        Some("trash" | "delete") => IconName::Trash2,
+        Some("settings" | "gear") => IconName::Settings,
+        Some("home") => IconName::House,
+        Some("database" | "data") => IconName::Database,
+        Some("file" | "file-text") => IconName::FileText,
+        Some("more" | "ellipsis") => IconName::Ellipsis,
+        _ => fallback,
     }
 }

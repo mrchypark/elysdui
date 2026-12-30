@@ -5,7 +5,7 @@ import "strings"
 // BasicNames is the deliberately reviewed public template list in COMPONENTS.md.
 // Assets, branding hooks, and private implementation helpers are not components.
 func BasicNames() []string {
-	return strings.Fields(`input textarea select radio-group checkbox switch slider button field-label field-description datalist badge progress separator kbd kbd-group clearable-input password-input pin-input tag-input key-value-input file-dropzone date-picker color-picker hotkey-input signature-pad combobox multi-select selectable-list dialog tabs card stack grid code-block avatar alert empty-state accordion breadcrumb timeline menu table data-table chart calendar map-view coordinate-display page-container page-header filter-bar form-grid alert-dialog banner button-group input-group segmented-control selectable-card selectable-card-group skeleton spinner avatar-group status-dot drawer`)
+	return strings.Fields(`input textarea select radio-group checkbox switch slider button field-label field-description datalist badge progress separator kbd kbd-group clearable-input password-input pin-input tag-input key-value-input file-dropzone date-picker color-picker hotkey-input signature-pad combobox multi-select selectable-list dialog tabs card stack grid code-block avatar alert empty-state accordion breadcrumb timeline menu table data-table chart calendar map-view coordinate-display page-container page-header filter-bar form-grid alert-dialog banner button-group input-group segmented-control selectable-card selectable-card-group skeleton spinner avatar-group status-dot drawer nav-tree`)
 }
 func BasicFixtures() []Fixture {
 	options := []map[string]any{{"Value": "alpha", "Label": "Caller Alpha", "Selected": true}, {"Value": "beta", "Label": "Caller Beta", "Disabled": true}}
@@ -118,6 +118,51 @@ func BasicFixtures() []Fixture {
 			p["Status"], p["Pulse"], p["Label"], p["AriaLabel"] = "online", true, "Healthy", "Healthy"
 		case "drawer":
 			p["Title"], p["Label"], p["Side"], p["Mode"], p["Size"], p["Open"], p["Content"] = "Caller drawer", "Open drawer", "bottom", "overlay", "md", true, "Caller drawer body"
+		case "nav-tree":
+			p["AriaLabel"] = "Workspace"
+			p["Items"] = []map[string]any{
+				{"Label": "Inbox", "Href": "/inbox", "Count": "3", "Current": false, "Disabled": false, "Depth": 0},
+			}
+			p["Groups"] = []map[string]any{
+				{
+					"Label":     "Panels",
+					"Count":     "2",
+					"Open":      true,
+					"Collapsed": false,
+					"Actions":   "+ New folder",
+					"Subgroups": []map[string]any{
+						{
+							"Label":     "Sales Folder",
+							"Count":     "1",
+							"Open":      true,
+							"Collapsed": false,
+							"Actions":   "Share",
+							"Items": []map[string]any{
+								{"Label": "Pipeline Panel", "Href": "/panels/pipeline", "Current": true},
+							},
+						},
+						{
+							"Label":     "Archive Folder",
+							"Count":     "1",
+							"Open":      false,
+							"Collapsed": true,
+							"Items": []map[string]any{
+								{"Label": "Legacy Panel", "Href": "/panels/legacy"},
+							},
+						},
+					},
+					"Items": []map[string]any{
+						{"Label": "Overview", "Href": "/panels/overview"},
+					},
+				},
+				{
+					"Caption": "Data",
+					"Actions": "+ New",
+					"Items": []map[string]any{
+						{"Label": "Invoices", "Href": "/data/invoices"},
+					},
+				},
+			}
 		}
 		out = append(out, Fixture{Name: "basic/" + name, Template: name, Source: "basic:" + name, Props: p})
 	}

@@ -188,7 +188,7 @@ pub(super) fn render(
             {
                 let title = item_str(group, &["label", "value"])
                     .unwrap_or_else(|| format!("Group {}", group_ix + 1));
-                let initial_open = !item_bool(group, "collapsed");
+                let initial_open = item_bool(group, "open") || !item_bool(group, "collapsed");
                 let open_state = window.use_keyed_state(
                     (
                         gpui::ElementId::from(eid.clone()),
@@ -203,6 +203,34 @@ pub(super) fn render(
                     *open_state.read(cx),
                 )
                 .folded(folded);
+                if let Some(count) = item_str(group, &["count"]).filter(|count| !count.is_empty()) {
+                    nav_group = nav_group.count(count);
+                }
+                for (act_ix, action) in group
+                    .get("actions")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_object)
+                    .enumerate()
+                {
+                    let act_lbl = item_str(action, &["label"]).unwrap_or_else(|| "+".into());
+                    let act_val = item_str(action, &["action", "value", "href"])
+                        .unwrap_or_else(|| act_lbl.clone());
+                    let v = view.clone();
+                    let sk = state_key.clone();
+                    let ntype = node.node_type.clone();
+                    let btn = Button::new(
+                        SharedString::from(format!("{eid}-sidebar-group-{group_ix}-act-{act_ix}")),
+                        act_lbl,
+                    )
+                    .size(ControlSize::Sm)
+                    .variant(ButtonVariant::Ghost)
+                    .on_click(move |_, _, cx| {
+                        emit_event(&v, &sk, &ntype, "ely:action", json!(act_val), cx);
+                    });
+                    nav_group = nav_group.action(btn);
+                }
                 let toggle = open_state.clone();
                 nav_group = nav_group.on_toggle(move |open, _, cx| {
                     toggle.update(cx, |current, cx| {
@@ -210,6 +238,86 @@ pub(super) fn render(
                         cx.notify();
                     });
                 });
+                for (sub_ix, sub) in group
+                    .get("subgroups")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_object)
+                    .enumerate()
+                {
+                    let sub_title = item_str(sub, &["label", "value"])
+                        .unwrap_or_else(|| format!("Folder {}", sub_ix + 1));
+                    let sub_initial_open = item_bool(sub, "open") || !item_bool(sub, "collapsed");
+                    let sub_open_state = window.use_keyed_state(
+                        (
+                            gpui::ElementId::from(eid.clone()),
+                            format!("sidebar-group-{group_ix}-sub-{sub_ix}"),
+                        ),
+                        cx,
+                        |_, _| sub_initial_open,
+                    );
+                    let mut sub_group = NavGroup::new(
+                        SharedString::from(format!("{eid}-sidebar-group-{group_ix}-sub-{sub_ix}")),
+                        sub_title,
+                        *sub_open_state.read(cx),
+                    )
+                    .nested(true)
+                    .folded(folded);
+                    if let Some(count) = item_str(sub, &["count"]).filter(|count| !count.is_empty())
+                    {
+                        sub_group = sub_group.count(count);
+                    }
+                    let sub_toggle = sub_open_state.clone();
+                    sub_group = sub_group.on_toggle(move |open, _, cx| {
+                        sub_toggle.update(cx, |current, cx| {
+                            *current = open;
+                            cx.notify();
+                        });
+                    });
+                    for (item_ix, item) in sub
+                        .get("items")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_object)
+                        .enumerate()
+                    {
+                        let label = item_str(item, &["label"])
+                            .unwrap_or_else(|| format!("Item {}", item_ix + 1));
+                        let value = item_str(item, &["value"]).unwrap_or_else(|| label.clone());
+                        let icon =
+                            icon_by_name(item_str(item, &["icon"]).as_deref(), IconName::FileText);
+                        let active = active_key.as_deref() == Some(value.as_str())
+                            || (active_key.is_none() && item_bool(item, "selected"));
+                        let v = view.clone();
+                        let sk = state_key.clone();
+                        let ntype = node.node_type.clone();
+                        let href = item_str(item, &["href"]);
+                        let mut nav = NavItem::new(
+                            SharedString::from(format!(
+                                "{eid}-sidebar-{group_ix}-{sub_ix}-{item_ix}"
+                            )),
+                            icon,
+                            label,
+                        )
+                        .active(active)
+                        .folded(folded)
+                        .on_click(move |_, cx| {
+                            emit_event(&v, &sk, &ntype, "change", json!(value), cx);
+                            if let Some(href) = &href {
+                                emit_event(&v, &sk, &ntype, "ely:action", json!(href), cx);
+                            }
+                        });
+                        if let Some(count) =
+                            item_str(item, &["count"]).filter(|count| !count.is_empty())
+                        {
+                            nav = nav.count(count);
+                        }
+                        sub_group = sub_group.child(nav);
+                    }
+                    nav_group = nav_group.child(sub_group);
+                }
                 for (item_ix, item) in group
                     .get("items")
                     .and_then(Value::as_array)
