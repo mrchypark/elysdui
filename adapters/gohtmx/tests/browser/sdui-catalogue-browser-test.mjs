@@ -16,7 +16,7 @@ try{
  let ready=false;
  for(let i=0;i<1200;i++){if(server.exitCode!==null)throw Error(output);try{ready=(await fetch(origin+'/manifest')).ok}catch{}if(ready)break;await delay(50)}
  assert(ready,`fixture server failed: ${output}`);
- const names=await(await fetch(origin+'/manifest')).json();assert.equal(names.length,1377);assert.equal(new Set(names).size,1377);
+ const names=await(await fetch(origin+'/manifest')).json();assert.equal(names.length,1378);assert.equal(new Set(names).size,1378);
  browser=await chromium.launch();const context=await browser.newContext({serviceWorkers:'block',viewport:{width:1280,height:1000}});
  await context.route('**/*',async route=>{const url=route.request().url();if(url.startsWith(origin+'/'))return route.continue();blocked.add(url);return route.fulfill({status:204,body:''})});
  await context.routeWebSocket('**/*',socket=>{blocked.add(socket.url());socket.close()});

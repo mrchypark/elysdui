@@ -727,7 +727,7 @@
   "ely_gpui_component::navigation::goto::GoToLine": {"contracts": ["navigation/GoToLine"], "methods": ["new", "on_jump"], "unmatched": ["new", "on_jump"]},
   "ely_gpui_component::navigation::history::BackForwardNavigation": {"contracts": ["navigation/BackForwardNavigation"], "methods": ["disabled", "new", "on_go"], "unmatched": ["new", "on_go"]},
   "ely_gpui_component::navigation::menu::NavigationMenu": {"contracts": ["navigation/NavigationMenu"], "methods": ["disabled", "entry", "entry_disabled", "new", "on_select", "usable_bounds"], "unmatched": ["entry", "entry_disabled", "new", "on_select", "usable_bounds"]},
-  "ely_gpui_component::navigation::nav::NavGroup": {"contracts": ["navigation/NavGroup"], "methods": ["folded", "new", "on_toggle"], "unmatched": ["new", "on_toggle"]},
+  "ely_gpui_component::navigation::nav::NavGroup": {"contracts": ["navigation/NavGroup"], "methods": ["action", "actions", "count", "folded", "nested", "new", "on_toggle"], "unmatched": ["action", "actions", "count", "nested", "new", "on_toggle"]},
   "ely_gpui_component::navigation::nav::NavItem": {"contracts": ["navigation/NavItem"], "methods": ["active", "count", "folded", "new", "on_click"], "unmatched": ["active", "count", "new"]},
   "ely_gpui_component::navigation::overflow::TabOverflowMenu": {"contracts": ["navigation/TabOverflowMenu"], "methods": ["new", "on_select", "selected"], "unmatched": ["new", "on_select", "selected"]},
   "ely_gpui_component::navigation::pages::LoadMore": {"contracts": ["motion/LoadMore"], "methods": ["disabled", "label", "new", "on_load", "shown"], "unmatched": ["label", "new", "on_load"]},

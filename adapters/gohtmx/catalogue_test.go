@@ -157,11 +157,11 @@ func TestCatalogueEveryQualifiedNameRendersCallerData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Primaries != 624 || info.QualifiedNames != 1313 || info.Chapters != 44 || info.BasicTemplates != 64 || info.SourceFixtures != 639 || info.PreviewFixtures != 742 {
+	if info.Primaries != 624 || info.QualifiedNames != 1313 || info.Chapters != 44 || info.BasicTemplates != 65 || info.SourceFixtures != 639 || info.PreviewFixtures != 742 {
 		t.Fatalf("inventory drift: %+v", info)
 	}
-	if len(seen) != 1377 {
-		t.Fatalf("fixture names=%d want 1377", len(seen))
+	if len(seen) != 1378 {
+		t.Fatalf("fixture names=%d want 1378", len(seen))
 	}
 }
 

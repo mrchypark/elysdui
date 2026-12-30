@@ -16,7 +16,8 @@ use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use ely_gpui_component::{
     buttons::{
         ActionBar, BulkActionBar, Button, ButtonGroup, ButtonVariant, ConfirmButton, ConfirmMode,
-        CopyButton, FloatingActionButton, SegmentedControl, ToggleButton, ToggleGroup, ToggleItem,
+        CopyButton, FloatingActionButton, IconButton, SegmentedControl, ToggleButton, ToggleGroup,
+        ToggleItem,
     },
     charts::BurndownChart,
     dashboard::{AlertList, AlertState, EventStream, MonitorAlert, StreamEvent},
@@ -41,7 +42,9 @@ use ely_gpui_component::{
     lists::{Tree, TreeNode, TreeSelect},
     misc::{Calculator, Clock, Poll, Stopwatch},
     motion::{ProgressBar, ProgressRing, Skeleton, SkeletonText, Spinner, SpinnerStyle},
-    navigation::{BackForwardNavigation, Breadcrumb, Crumb, Pagination, Steps, Wizard},
+    navigation::{
+        BackForwardNavigation, Breadcrumb, Crumb, NavGroup, NavItem, Pagination, Steps, Wizard,
+    },
     overlays::ConfirmDialog,
     primitives::{Divider, IconName, Place, Severity},
     project::{KanbanBoard, KanbanCard, KanbanColumn, Priority, PriorityIndicator},
