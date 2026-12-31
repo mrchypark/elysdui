@@ -43,7 +43,7 @@
 </section>
 {{end}}
 {{define "app-shell"}}
-<div{{if .ID}} id="{{.ID}}"{{end}} class="ely-app-shell{{if .Class}} {{.Class}}{{end}}" data-ui-component="app-shell"{{if .Sidebar}} data-has-sidebar="true"{{end}}{{if .Inspector}} data-has-inspector="true"{{end}}{{if .SidebarCollapsed}} data-sidebar-collapsed="true"{{end}}{{if .InspectorCollapsed}} data-inspector-collapsed="true"{{end}}{{if or .StickyPanes .Sticky}} data-sticky-panes="true"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
+<div{{if .ID}} id="{{.ID}}"{{end}} class="ely-app-shell{{if .Class}} {{.Class}}{{end}}" data-ui-component="app-shell"{{if .Sidebar}} data-has-sidebar="true"{{end}}{{if .Inspector}} data-has-inspector="true"{{end}}{{if .SidebarCollapsed}} data-sidebar-collapsed="true"{{end}}{{if .InspectorCollapsed}} data-inspector-collapsed="true"{{end}}{{if .InspectorOverlay}} data-inspector-overlay="{{.InspectorOverlay}}"{{end}}{{if or .StickyPanes .Sticky}} data-sticky-panes="true"{{end}}{{range $k, $v := .Attrs}} {{attrName $k}}="{{attrValue $k $v}}"{{end}}>
   {{if or .Header .MobileBrand}}<header class="ely-app-shell__header">{{if .MobileBrand}}<div class="ely-app-shell__mobile-brand">{{.MobileBrand}}</div>{{end}}{{.Header}}</header>{{end}}
   {{if .Sidebar}}<aside class="ely-app-shell__sidebar" aria-label="{{or .SidebarLabel "Sidebar"}}">{{.Sidebar}}<div class="ely-app-shell__resizer" data-ely-shell-resizer="sidebar" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" aria-valuemin="180" aria-valuemax="480" aria-valuenow="248" tabindex="0"></div></aside>{{end}}
   <main{{if .MainID}} id="{{.MainID}}"{{end}} class="ely-app-shell__main">{{.Main}}</main>
@@ -178,3 +178,30 @@
 {{define "button-group"}}<div {{attrs . "ui-button-group"}} role="group"{{if .AriaLabel}} aria-label="{{.AriaLabel}}"{{else if .Label}} aria-label="{{.Label}}"{{end}}{{if .Orientation}} data-orientation="{{.Orientation}}"{{end}}{{if .Attached}} data-attached="true"{{end}}>{{if slot . "SDUINodeContent"}}{{slot . "SDUINodeContent"}}{{else if .Body}}{{.Body}}{{else}}{{.Content}}{{end}}</div>{{end}}
 {{define "avatar-group"}}{{$ag := avatarGroup .}}<div {{attrs . "ui-avatar-group"}} role="group" aria-label="{{or .AriaLabel .Label "Avatars"}}"{{if .Size}} data-size="{{.Size}}"{{end}}>{{range $ag.Items}}{{template "avatar" .}}{{end}}{{if slot . "SDUINodeContent"}}{{slot . "SDUINodeContent"}}{{else}}{{.Body}}{{end}}{{if gt $ag.Overflow 0}}<span class="ui-avatar ui-avatar-group__overflow" role="img" aria-label="+{{$ag.Overflow}} more">+{{$ag.Overflow}}</span>{{end}}</div>{{end}}
 {{define "status-dot"}}<span {{attrs . "ui-status-dot"}} data-status="{{or .Status "offline"}}"{{if .Pulse}} data-pulse="true"{{end}}{{if not .Label}} role="img" aria-label="{{or .AriaLabel .Status "offline"}}"{{else if .AriaLabel}} aria-label="{{.AriaLabel}}"{{end}}><span class="ui-status-dot__mark" aria-hidden="true"></span>{{if .Label}}<span class="ui-status-dot__label">{{.Label}}</span>{{end}}</span>{{end}}
+{{define "sidebar-context-header"}}
+<div {{attrs . "ui-sidebar-context-header"}} data-ui-component="sidebar-context-header">
+  <div class="ui-sidebar-context-header__leading">
+    {{if .BackHref}}{{template "button" (dict "Href" .BackHref "Label" (or .BackLabel "←") "Variant" "ghost" "Size" "xs" "Class" "ui-sidebar-context-header__back" "AriaLabel" (or .BackAriaLabel .BackLabel "Back") "Attrs" .BackAttrs)}}{{end}}
+    {{if .Switcher}}{{.Switcher}}{{else if .Title}}<strong class="ui-sidebar-context-header__title">{{.Title}}</strong>{{end}}
+  </div>
+  {{if .Actions}}<div class="ui-sidebar-context-header__actions">{{.Actions}}</div>{{end}}
+</div>
+{{end}}
+{{define "detail-subbar"}}
+<div {{attrs . "ui-detail-subbar"}} data-ui-component="detail-subbar">
+  <div class="ui-detail-subbar__leading">
+    {{if .BackHref}}{{template "button" (dict "Href" .BackHref "Label" (or .BackLabel "←") "Variant" "ghost" "Size" "xs" "Class" "ui-detail-subbar__back" "AriaLabel" (or .BackAriaLabel .BackLabel "Back") "Attrs" .BackAttrs)}}{{end}}
+    {{if .Switcher}}{{.Switcher}}{{else if .Title}}<strong class="ui-detail-subbar__title">{{.Title}}</strong>{{end}}
+    {{if .Meta}}<span class="ui-detail-subbar__meta">{{.Meta}}</span>{{end}}
+  </div>
+  <div class="ui-detail-subbar__trailing">
+    {{if or .PrevHref .NextHref}}
+    <div class="ui-detail-subbar__pager" role="group" aria-label="{{or .PagerLabel "Item navigation"}}">
+      {{template "button" (dict "Href" .PrevHref "Label" (or .PrevLabel "↑") "Variant" "outline" "Size" "xs" "Disabled" (not .PrevHref) "AriaLabel" (or .PrevAriaLabel "Previous") "Attrs" .PrevAttrs)}}
+      {{template "button" (dict "Href" .NextHref "Label" (or .NextLabel "↓") "Variant" "outline" "Size" "xs" "Disabled" (not .NextHref) "AriaLabel" (or .NextAriaLabel "Next") "Attrs" .NextAttrs)}}
+    </div>
+    {{end}}
+    {{if .Actions}}<div class="ui-detail-subbar__actions">{{.Actions}}</div>{{end}}
+  </div>
+</div>
+{{end}}

@@ -97,4 +97,50 @@ func TestComposableAppShellTemplates(t *testing.T) {
 			t.Fatalf("expected slot HTML in Sidebar:\n%s", sideOut.String())
 		}
 	})
+
+	t.Run("issue #218 InspectorOverlay, sidebar-context-header, and detail-subbar", func(t *testing.T) {
+		var shellBuf, ctxBuf, subBuf bytes.Buffer
+		if err := tpl.ExecuteTemplate(&shellBuf, "app-shell", map[string]any{
+			"ID":               "overlay-shell",
+			"InspectorOverlay": "auto",
+			"Sidebar":          template.HTML(`<nav>Nav</nav>`),
+			"Main":             template.HTML(`<p>Main</p>`),
+			"Inspector":        template.HTML(`<section>Info</section>`),
+		}); err != nil {
+			t.Fatalf("app-shell InspectorOverlay error = %v", err)
+		}
+		if !strings.Contains(shellBuf.String(), `data-inspector-overlay="auto"`) {
+			t.Fatalf("missing data-inspector-overlay:\n%s", shellBuf.String())
+		}
+
+		if err := tpl.ExecuteTemplate(&ctxBuf, "sidebar-context-header", map[string]any{
+			"BackHref":  "/w/demo/studio",
+			"BackLabel": "←",
+			"Title":     "문서",
+			"Actions":   template.HTML(`<button type="button">+</button>`),
+		}); err != nil {
+			t.Fatalf("sidebar-context-header error = %v", err)
+		}
+		for _, want := range []string{`data-ui-component="sidebar-context-header"`, `href="/w/demo/studio"`, `문서`, `<button type="button">+</button>`} {
+			if !strings.Contains(ctxBuf.String(), want) {
+				t.Fatalf("sidebar-context-header missing %q:\n%s", want, ctxBuf.String())
+			}
+		}
+
+		if err := tpl.ExecuteTemplate(&subBuf, "detail-subbar", map[string]any{
+			"BackHref":  "/w/demo/decisions",
+			"BackLabel": "목록",
+			"Title":     "결정 #42",
+			"Meta":      "확정",
+			"PrevHref":  "/w/demo/decisions/41",
+			"NextHref":  "/w/demo/decisions/43",
+		}); err != nil {
+			t.Fatalf("detail-subbar error = %v", err)
+		}
+		for _, want := range []string{`data-ui-component="detail-subbar"`, `href="/w/demo/decisions"`, `결정 #42`, `href="/w/demo/decisions/41"`, `href="/w/demo/decisions/43"`} {
+			if !strings.Contains(subBuf.String(), want) {
+				t.Fatalf("detail-subbar missing %q:\n%s", want, subBuf.String())
+			}
+		}
+	})
 }

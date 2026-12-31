@@ -434,6 +434,7 @@ type AppShellArgs struct {
 	Header, MobileBrand, Sidebar          template.HTML
 	Main, Inspector, Footer               template.HTML
 	SidebarCollapsed, InspectorCollapsed  bool
+	InspectorOverlay                      string
 	StickyPanes, Sticky                   bool
 	SidebarLabel, InspectorLabel          string
 	Attrs                                 map[string]string
