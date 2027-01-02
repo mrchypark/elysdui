@@ -5,7 +5,7 @@ import "strings"
 // BasicNames is the deliberately reviewed public template list in COMPONENTS.md.
 // Assets, branding hooks, and private implementation helpers are not components.
 func BasicNames() []string {
-	return strings.Fields(`input textarea select radio-group checkbox switch slider button field-label field-description datalist badge progress separator kbd kbd-group clearable-input password-input pin-input tag-input key-value-input file-dropzone date-picker color-picker hotkey-input signature-pad combobox multi-select selectable-list dialog tabs card stack grid code-block avatar alert empty-state accordion breadcrumb timeline menu table data-table chart calendar map-view coordinate-display page-container page-header filter-bar form-grid alert-dialog banner button-group input-group segmented-control selectable-card selectable-card-group skeleton spinner avatar-group status-dot drawer nav-tree`)
+	return strings.Fields(`input textarea select radio-group checkbox switch slider button field-label field-description datalist badge progress separator kbd kbd-group clearable-input password-input pin-input tag-input key-value-input file-dropzone date-picker color-picker hotkey-input signature-pad combobox multi-select selectable-list dialog tabs card stack grid code-block avatar alert empty-state accordion breadcrumb timeline menu table data-table chart calendar map-view coordinate-display page-container page-header filter-bar form-grid alert-dialog banner button-group input-group segmented-control selectable-card selectable-card-group skeleton spinner avatar-group status-dot drawer nav-tree sidebar-context-header detail-subbar`)
 }
 func BasicFixtures() []Fixture {
 	options := []map[string]any{{"Value": "alpha", "Label": "Caller Alpha", "Selected": true}, {"Value": "beta", "Label": "Caller Beta", "Disabled": true}}
@@ -163,6 +163,16 @@ func BasicFixtures() []Fixture {
 					},
 				},
 			}
+		case "sidebar-context-header":
+			p["BackHref"], p["BackLabel"], p["BackAriaLabel"] = "/workspace", "←", "Back to workspace"
+			p["Title"] = "Caller documents"
+			p["Actions"] = "+"
+		case "detail-subbar":
+			p["BackHref"], p["BackLabel"], p["BackAriaLabel"] = "/decisions", "List", "Back to list"
+			p["Title"], p["Meta"] = "Caller decision #42", "Confirmed"
+			p["PrevHref"], p["NextHref"] = "/decisions/41", "/decisions/43"
+			p["PrevLabel"], p["NextLabel"], p["PagerLabel"] = "↑", "↓", "Item navigation"
+			p["Actions"] = "Edit"
 		}
 		out = append(out, Fixture{Name: "basic/" + name, Template: name, Source: "basic:" + name, Props: p})
 	}
