@@ -667,8 +667,8 @@ fn catalogue_registry_covers_all_contracts_and_catalogue_fixtures() {
     assert_eq!(registry.primaries, 624);
     assert_eq!(registry.qualified_names, 1313);
     assert_eq!(registry.chapters, 44);
-    assert_eq!(registry.basic_templates, 65);
-    assert_eq!(registry.len(), 1378);
+    assert_eq!(registry.basic_templates, 67);
+    assert_eq!(registry.len(), 1380);
 
     let fixtures = load_catalogue_fixtures();
     assert!(!fixtures.is_empty(), "catalogue fixtures must be generated");

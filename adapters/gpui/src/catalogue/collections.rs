@@ -40,6 +40,8 @@ impl CatalogueView {
                 | "basic/app-toolbar"
                 | "basic/app-sidebar"
                 | "basic/app-inspector"
+                | "basic/sidebar-context-header"
+                | "basic/detail-subbar"
                 | "basic/workbench"
                 | "basic/studio-layout"
                 | "basic/graph"
@@ -612,6 +614,238 @@ impl CatalogueView {
                     card = card.child(self.render_node(child, &eid, window, cx, view));
                 }
                 card.into_any_element()
+            }
+            "basic/sidebar-context-header" => {
+                let back_href =
+                    prop_str_any(node, &["backHref", "BackHref"]).filter(|s| !s.is_empty());
+                let back_label = prop_str_any(node, &["backLabel", "BackLabel"])
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| "←".into());
+                let switcher_text =
+                    prop_str_any(node, &["switcher", "Switcher"]).filter(|s| !s.is_empty());
+                let title = prop_str_any(node, &["title", "Title"])
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| best_title(node));
+
+                let mut leading = h_stack().flex_1().min_w_0().items_center().gap_1();
+                if let Some(href) = back_href {
+                    let v = view.clone();
+                    let nid = node.id.clone();
+                    let ntype = node.node_type.clone();
+                    let selector = format!("cat-sidebar-context-header-back-{}", node.id);
+                    leading = leading.child(
+                        Button::new(SharedString::from(format!("{eid}-back")), back_label)
+                            .debug_selector(move || selector.clone())
+                            .variant(ButtonVariant::Ghost)
+                            .size(ControlSize::Sm)
+                            .on_click(move |_, _, cx| {
+                                let _ = v.update(cx, |this, cx| {
+                                    this.trigger_event(&nid, &ntype, "ely:action", json!(href), cx);
+                                });
+                            }),
+                    );
+                }
+                if let Some(items) = node.slots.get("switcher") {
+                    for child in items {
+                        leading = leading.child(self.render_node(child, &eid, window, cx, view));
+                    }
+                } else if let Some(switcher) = switcher_text {
+                    leading = leading.child(Label::new(switcher));
+                } else if !title.is_empty() {
+                    leading = leading.child(div().min_w_0().truncate().child(Label::new(title)));
+                }
+
+                let mut actions = h_stack().flex_none().items_center().gap_1();
+                let mut has_actions = false;
+                if let Some(items) = node.slots.get("actions") {
+                    for child in items {
+                        has_actions = true;
+                        actions = actions.child(self.render_node(child, &eid, window, cx, view));
+                    }
+                } else {
+                    let rendered = self.render_nav_header_actions(
+                        node,
+                        &format!("{eid}-action"),
+                        node.props
+                            .get("actions")
+                            .or_else(|| node.props.get("Actions")),
+                        view,
+                    );
+                    if !rendered.is_empty() {
+                        has_actions = true;
+                        actions = actions.children(rendered);
+                    }
+                }
+                for child in &node.children {
+                    has_actions = true;
+                    actions = actions.child(self.render_node(child, &eid, window, cx, view));
+                }
+
+                let mut row = h_stack()
+                    .debug_selector({
+                        let id = node.id.clone();
+                        move || format!("cat-sidebar-context-header-{id}")
+                    })
+                    .w_full()
+                    .min_w_0()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .pb_2()
+                    .mb_2()
+                    .border_b_1()
+                    .border_color(cx.theme().colors.border)
+                    .child(leading);
+                if has_actions {
+                    row = row.child(actions);
+                }
+                row.into_any_element()
+            }
+            "basic/detail-subbar" => {
+                let back_href =
+                    prop_str_any(node, &["backHref", "BackHref"]).filter(|s| !s.is_empty());
+                let back_label = prop_str_any(node, &["backLabel", "BackLabel"])
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| "←".into());
+                let switcher_text =
+                    prop_str_any(node, &["switcher", "Switcher"]).filter(|s| !s.is_empty());
+                let title = prop_str_any(node, &["title", "Title"])
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| best_title(node));
+                let meta_text = prop_str_any(node, &["meta", "Meta"]).filter(|s| !s.is_empty());
+                let prev_href =
+                    prop_str_any(node, &["prevHref", "PrevHref"]).filter(|s| !s.is_empty());
+                let next_href =
+                    prop_str_any(node, &["nextHref", "NextHref"]).filter(|s| !s.is_empty());
+                let prev_label = prop_str_any(node, &["prevLabel", "PrevLabel"])
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| "↑".into());
+                let next_label = prop_str_any(node, &["nextLabel", "NextLabel"])
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| "↓".into());
+
+                let mut leading = h_stack().flex_1().min_w_0().items_center().gap_2();
+                if let Some(href) = back_href {
+                    let v = view.clone();
+                    let nid = node.id.clone();
+                    let ntype = node.node_type.clone();
+                    let selector = format!("cat-detail-subbar-back-{}", node.id);
+                    leading = leading.child(
+                        Button::new(SharedString::from(format!("{eid}-back")), back_label)
+                            .debug_selector(move || selector.clone())
+                            .variant(ButtonVariant::Ghost)
+                            .size(ControlSize::Sm)
+                            .on_click(move |_, _, cx| {
+                                let _ = v.update(cx, |this, cx| {
+                                    this.trigger_event(&nid, &ntype, "ely:action", json!(href), cx);
+                                });
+                            }),
+                    );
+                }
+                if let Some(items) = node.slots.get("switcher") {
+                    for child in items {
+                        leading = leading.child(self.render_node(child, &eid, window, cx, view));
+                    }
+                } else if let Some(switcher) = switcher_text {
+                    leading = leading.child(Label::new(switcher));
+                } else if !title.is_empty() {
+                    leading = leading.child(div().min_w_0().truncate().child(Label::new(title)));
+                }
+                if let Some(items) = node.slots.get("meta") {
+                    for child in items {
+                        leading = leading.child(self.render_node(child, &eid, window, cx, view));
+                    }
+                } else if let Some(meta) = meta_text {
+                    leading = leading.child(Caption::new(meta));
+                }
+
+                let mut trailing = h_stack().flex_none().items_center().gap_2();
+                let mut has_trailing = false;
+                if prev_href.is_some() || next_href.is_some() {
+                    has_trailing = true;
+                    let prev_sel = format!("cat-detail-subbar-prev-{}", node.id);
+                    let mut prev_btn =
+                        Button::new(SharedString::from(format!("{eid}-prev")), prev_label)
+                            .debug_selector(move || prev_sel.clone())
+                            .variant(ButtonVariant::Outline)
+                            .size(ControlSize::Sm)
+                            .disabled(prev_href.is_none());
+                    if let Some(href) = prev_href {
+                        let v = view.clone();
+                        let nid = node.id.clone();
+                        let ntype = node.node_type.clone();
+                        prev_btn = prev_btn.on_click(move |_, _, cx| {
+                            let _ = v.update(cx, |this, cx| {
+                                this.trigger_event(&nid, &ntype, "ely:action", json!(href), cx);
+                            });
+                        });
+                    }
+
+                    let next_sel = format!("cat-detail-subbar-next-{}", node.id);
+                    let mut next_btn =
+                        Button::new(SharedString::from(format!("{eid}-next")), next_label)
+                            .debug_selector(move || next_sel.clone())
+                            .variant(ButtonVariant::Outline)
+                            .size(ControlSize::Sm)
+                            .disabled(next_href.is_none());
+                    if let Some(href) = next_href {
+                        let v = view.clone();
+                        let nid = node.id.clone();
+                        let ntype = node.node_type.clone();
+                        next_btn = next_btn.on_click(move |_, _, cx| {
+                            let _ = v.update(cx, |this, cx| {
+                                this.trigger_event(&nid, &ntype, "ely:action", json!(href), cx);
+                            });
+                        });
+                    }
+
+                    trailing = trailing.child(ButtonGroup::new().button(prev_btn).button(next_btn));
+                }
+
+                if let Some(items) = node.slots.get("actions") {
+                    for child in items {
+                        has_trailing = true;
+                        trailing = trailing.child(self.render_node(child, &eid, window, cx, view));
+                    }
+                } else {
+                    let rendered = self.render_nav_header_actions(
+                        node,
+                        &format!("{eid}-action"),
+                        node.props
+                            .get("actions")
+                            .or_else(|| node.props.get("Actions")),
+                        view,
+                    );
+                    if !rendered.is_empty() {
+                        has_trailing = true;
+                        trailing = trailing.children(rendered);
+                    }
+                }
+                for child in &node.children {
+                    has_trailing = true;
+                    trailing = trailing.child(self.render_node(child, &eid, window, cx, view));
+                }
+
+                let mut row = h_stack()
+                    .debug_selector({
+                        let id = node.id.clone();
+                        move || format!("cat-detail-subbar-{id}")
+                    })
+                    .w_full()
+                    .min_w_0()
+                    .flex_wrap()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .py_2()
+                    .mb_3()
+                    .border_b_1()
+                    .border_color(cx.theme().colors.border)
+                    .child(leading);
+                if has_trailing {
+                    row = row.child(trailing);
+                }
+                row.into_any_element()
             }
             "basic/workbench" | "basic/studio-layout" => {
                 let mut row = h_stack().gap_4().w_full();
@@ -2108,6 +2342,10 @@ impl CatalogueView {
         }
         out
     }
+}
+
+fn prop_str_any(node: &ScreenNode, keys: &[&str]) -> Option<String> {
+    keys.iter().find_map(|key| prop_str(node, key))
 }
 
 fn nav_prop_str(obj: &serde_json::Map<String, Value>, keys: &[&str]) -> Option<String> {

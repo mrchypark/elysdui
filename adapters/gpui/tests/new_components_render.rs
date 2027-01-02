@@ -258,3 +258,88 @@ fn interactive_new_components_emit_events_and_update_state(cx: &mut TestAppConte
         );
     });
 }
+
+#[gpui::test]
+fn sidebar_context_header_and_detail_subbar_render_and_emit_actions(cx: &mut TestAppContext) {
+    let (view, vcx) = open_screen(
+        json!([
+            {
+                "id": "ctx-hdr",
+                "type": "basic/sidebar-context-header",
+                "props": {
+                    "backHref": "/w/demo/studio",
+                    "backLabel": "←",
+                    "title": "Documents",
+                    "actions": "+"
+                }
+            },
+            {
+                "id": "det-sub",
+                "type": "basic/detail-subbar",
+                "props": {
+                    "backHref": "/w/demo/decisions",
+                    "backLabel": "List",
+                    "title": "Decision #42",
+                    "meta": "Confirmed",
+                    "prevHref": "/w/demo/decisions/41",
+                    "nextHref": "/w/demo/decisions/43"
+                }
+            }
+        ]),
+        cx,
+    );
+
+    assert!(
+        vcx.debug_bounds("cat-sidebar-context-header-ctx-hdr")
+            .is_some()
+    );
+    assert!(vcx.debug_bounds("cat-detail-subbar-det-sub").is_some());
+
+    let ctx_back = vcx
+        .debug_bounds("cat-sidebar-context-header-back-ctx-hdr")
+        .expect("sidebar-context-header back button bounds");
+    vcx.simulate_click(ctx_back.center(), Modifiers::none());
+    vcx.run_until_parked();
+
+    let prev_btn = vcx
+        .debug_bounds("cat-detail-subbar-prev-det-sub")
+        .expect("detail-subbar prev button bounds");
+    vcx.simulate_click(prev_btn.center(), Modifiers::none());
+    vcx.run_until_parked();
+
+    let next_btn = vcx
+        .debug_bounds("cat-detail-subbar-next-det-sub")
+        .expect("detail-subbar next button bounds");
+    vcx.simulate_click(next_btn.center(), Modifiers::none());
+    vcx.run_until_parked();
+
+    vcx.read_entity(&view, |view, _| {
+        assert!(
+            view.events().iter().any(|e| {
+                e.node_id == "ctx-hdr"
+                    && e.event == "ely:action"
+                    && e.value == json!("/w/demo/studio")
+            }),
+            "sidebar-context-header back click missing: {:?}",
+            view.events()
+        );
+        assert!(
+            view.events().iter().any(|e| {
+                e.node_id == "det-sub"
+                    && e.event == "ely:action"
+                    && e.value == json!("/w/demo/decisions/41")
+            }),
+            "detail-subbar prev click missing: {:?}",
+            view.events()
+        );
+        assert!(
+            view.events().iter().any(|e| {
+                e.node_id == "det-sub"
+                    && e.event == "ely:action"
+                    && e.value == json!("/w/demo/decisions/43")
+            }),
+            "detail-subbar next click missing: {:?}",
+            view.events()
+        );
+    });
+}
